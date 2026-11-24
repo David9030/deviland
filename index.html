@@ -832,6 +832,42 @@ function mostrarToastMovil(msg, duracion = 1500) {
 // ============================================
 let enMapaNevado = false;
 let portalANevado = null;
+let musicaPausadaNevado = false;
+let volumenMusicaAntesNevado = null;
+
+function silenciarSonidosMapaPrincipal() {
+    if (!currentScene || !currentScene.sound) return;
+    const sm = currentScene.sound;
+    try { if (sm.masterMuteNode) sm.masterMuteNode.gain.value = 0; } catch (e) {}
+    const musica = sm.get('musicaFondo');
+    if (musica && musica.isPlaying) {
+        try { volumenMusicaAntesNevado = musica.volume; musica.pause(); musicaPausadaNevado = true; } catch (e) {}
+    }
+    try {
+        sm.sounds.forEach(s => { if (s !== musica && s.isPlaying) s.stop(); });
+    } catch (e) {}
+    window._sonidosPosicionalesActivos = [];
+    if (window._timerSonidosPosicionales) {
+        try { window._timerSonidosPosicionales.remove(false); } catch (e) {}
+        window._timerSonidosPosicionales = null;
+    }
+}
+
+function reanudarSonidosMapaPrincipal() {
+    if (!currentScene || !currentScene.sound) return;
+    const sm = currentScene.sound;
+    try { if (sm.masterMuteNode) sm.masterMuteNode.gain.value = 1; } catch (e) {}
+    if (!musicaPausadaNevado) return;
+    musicaPausadaNevado = false;
+    const musica = sm.get('musicaFondo');
+    if (!musica) return;
+    try {
+        if (volumenMusicaAntesNevado !== null) musica.setVolume(volumenMusicaAntesNevado);
+        volumenMusicaAntesNevado = null;
+        if (musica.isPaused) musica.resume();
+        else if (!musica.isPlaying) musica.play();
+    } catch (e) {}
+}
 
 // ============================================
 // NUEVO SISTEMA DE MERCADO
@@ -1328,11 +1364,13 @@ function initControlesVolumen() {
 }
 
 function reproducirSonido(sonido, volumen = null) {
+    if (enMapaNevado) return;
     if (!sonido || !currentScene || !currentScene.sound) return;
     const vol = volumen !== null ? volumen : window.volumenFX;
     try { if (sonido && typeof sonido.setVolume === 'function') { sonido.setVolume(vol); sonido.play(); } } catch(e) {}
 }
 function reproducirSonidoKey(key, volumen = null) {
+    if (enMapaNevado) return null;
     if (!currentScene || !currentScene.sound) return null;
     const vol = volumen !== null ? volumen : window.volumenFX;
     try {
@@ -1834,6 +1872,7 @@ function teletransportarANevado() {
     document.getElementById('loading-ui').style.display = 'flex';
     document.getElementById('loading-bar').style.width = '0%';
     setTimeout(() => {
+        silenciarSonidosMapaPrincipal();
         if (currentScene.input && currentScene.input.keyboard) currentScene.input.keyboard.resetKeys();
         currentScene.scene.launch('nevado');
         currentScene.scene.pause();
@@ -1862,6 +1901,7 @@ function volverDesdeNevado(nevadoScene) {
         if (socket && socket.connected) socket.emit('playerMovement', { x: player.x, y: player.y, dir: 'Abajo', isMoving: false, timestamp: Date.now(), auraVisible: false });
     }
     document.body.classList.add('juego-activo');
+    reanudarSonidosMapaPrincipal();
     mostrarMensaje('🏠 ¡Has vuelto al inicio del mapa principal!', 'exito');
     guardarPartida();
 }
@@ -3519,7 +3559,7 @@ if (currentScene && currentScene.sound) {
         window.ultimoSonidoFireball = ahora;
         // Volumen según distancia al origen del proyectil (enemigos lejanos suenan bajo)
         const volProy = window.volumenFX * (player ? factorVolumenPorDistancia(origenX, origenY) : 1);
-        if (volProy > 0.01) currentScene.sound.play('fireballsound', { volume: volProy, allowMultiple: true });
+        if (!enMapaNevado && volProy > 0.01) currentScene.sound.play('fireballsound', { volume: volProy, allowMultiple: true });
     }
 }
 
@@ -3571,6 +3611,7 @@ function registrarSonidoPosicional(sonido, x, y, volBase) {
 }
 
 function reproducirSonidoPosicional(key, x, y, volumenBase = null, extra = null) {
+    if (enMapaNevado) return null;
     if (!currentScene || !currentScene.sound || !player) return null;
     if (x === undefined || y === undefined) return null;
 
@@ -8585,7 +8626,7 @@ socket.on('esqueletoAttackAnim', (data) => {
             const puedeSonar = !window._ultimoSonidoEsqueleto
                 || (ahora - window._ultimoSonidoEsqueleto > COOLDOWN_MINIMO);
 
-            if (puedeSonar) {
+            if (puedeSonar && !enMapaNevado) {
                 // Chequear distancia
                 let suena = true;
                 let factorEsp = 1;
@@ -8670,7 +8711,7 @@ socket.on('esqueletoAttackAnim', (data) => {
             const puedeSonar = !window._ultimoSonidoMuerteEsq
                 || (ahora - window._ultimoSonidoMuerteEsq > COOLDOWN_MINIMO_MUERTE);
 
-            if (puedeSonar) {
+            if (puedeSonar && !enMapaNevado) {
                 let suena = true;
                 if (player && player.active && data.x !== undefined && data.y !== undefined) {
                     const dist = Phaser.Math.Distance.Between(player.x, player.y, data.x, data.y);
