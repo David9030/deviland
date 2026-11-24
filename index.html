@@ -1336,6 +1336,20 @@ function reproducirSonido(sonido, volumen = null) {
     const vol = volumen !== null ? volumen : window.volumenFX;
     try { if (sonido && typeof sonido.setVolume === 'function') { sonido.setVolume(vol); sonido.play(); } } catch(e) {}
 }
+function reproducirSonidoKey(key, volumen = null) {
+    if (!currentScene || !currentScene.sound) return null;
+    const vol = volumen !== null ? volumen : window.volumenFX;
+    try {
+        let sonido = currentScene.sound.get(key);
+        if (!sonido) {
+            if (!currentScene.cache.audio.exists(key)) return null;
+            sonido = currentScene.sound.add(key);
+        }
+        sonido.setVolume(vol);
+        sonido.play();
+        return sonido;
+    } catch (e) { return null; }
+}
 function toggleFullscreen() {
     const doc = document.documentElement;
     const isFull = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
@@ -1864,8 +1878,7 @@ function recogerMoneda(moneda) {
 if (currentScene && currentScene.sound) {
     if (!window.ultimoSonidoMoneda || Date.now() - window.ultimoSonidoMoneda > 80) {
         window.ultimoSonidoMoneda = Date.now();
-        const sonido = currentScene.sound.get('sonidoMoneda');
-        if (sonido) reproducirSonido(sonido, window.volumenFX);
+        reproducirSonidoKey('sonidoMoneda', window.volumenFX);
     }
 }
     if (moneda.texto) moneda.texto.destroy();
@@ -1881,8 +1894,7 @@ function recogerPocionSuelo(drop) {
 if (currentScene && currentScene.sound) {
     if (!window.ultimoSonidoBolsa || Date.now() - window.ultimoSonidoBolsa > 80) {
         window.ultimoSonidoBolsa = Date.now();
-        const sonido = currentScene.sound.get('sonidoUpbag');
-        if (sonido) reproducirSonido(sonido, window.volumenFX);
+        reproducirSonidoKey('sonidoUpbag', window.volumenFX);
     }
 }
     if (drop.texto) drop.texto.destroy();
@@ -1908,7 +1920,7 @@ function recogerDrop(drop) {
         }
     }
     mostrarMensaje(`⚔️ +${drop.itemNombre}`, 'exito');
-if (currentScene && currentScene.sound) { if (!window.ultimoSonidoBolsa || Date.now() - window.ultimoSonidoBolsa > 80) { window.ultimoSonidoBolsa = Date.now(); const sonido = currentScene.sound.get('sonidoUpbag'); if (sonido) reproducirSonido(sonido, window.volumenFX); } }
+if (currentScene && currentScene.sound) { if (!window.ultimoSonidoBolsa || Date.now() - window.ultimoSonidoBolsa > 80) { window.ultimoSonidoBolsa = Date.now(); reproducirSonidoKey('sonidoUpbag', window.volumenFX); } }
     if (drop.texto) drop.texto.destroy();
     currentScene.tweens.add({ targets: drop, scale: 0, alpha: 0, duration: 200, onComplete: () => { drop.destroy(); const index = dropsSuelo.indexOf(drop); if (index !== -1) dropsSuelo.splice(index, 1); } });
     actualizarStatsUI(); guardarPartida();
@@ -4498,11 +4510,9 @@ socket.on('oroPilarGenerado', (data) => {
         mercadoEl.textContent = getOroActual();
     }
     if (currentScene && currentScene.sound) {
-        const s = currentScene.sound.get('sonidoMoneda');
-        if (s) { s.setVolume(window.volumenFX * 0.5); s.play(); }
+        reproducirSonidoKey('sonidoMoneda', window.volumenFX * 0.5);
     }
 });
-
     // ═══ RECOMPENSAS: LOGIN DIARIO + TIEMPO CONECTADO ═══
     let recompensasEstadoCliente = null;
     let _recompensasRecibidoEn = 0;
@@ -4587,8 +4597,7 @@ socket.on('oroPilarGenerado', (data) => {
     }
     function sonidoRecompensa() {
         if (!currentScene || !currentScene.sound) return;
-        const s = currentScene.sound.get('sonidoMoneda');
-        if (s) { s.setVolume((window.volumenFX || 0.5) * 0.5); s.play(); }
+        reproducirSonidoKey('sonidoMoneda', (window.volumenFX || 0.5) * 0.5);
     }
 
     socket.on('recompensasEstado', (data) => { renderizarRecompensasUI(data); });
