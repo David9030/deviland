@@ -3419,8 +3419,9 @@ if (currentScene && currentScene.sound) {
     const ahora = Date.now();
     if (!window.ultimoSonidoFireball || ahora - window.ultimoSonidoFireball > 200) {
         window.ultimoSonidoFireball = ahora;
-        // Reproducir con allowMultiple para que se superpongan
-        currentScene.sound.play('fireballsound', { volume: window.volumenFX, allowMultiple: true });
+        // Volumen según distancia al origen del proyectil (enemigos lejanos suenan bajo)
+        const volProy = window.volumenFX * (player ? factorVolumenPorDistancia(origenX, origenY) : 1);
+        if (volProy > 0.01) currentScene.sound.play('fireballsound', { volume: volProy, allowMultiple: true });
     }
 }
 
@@ -3431,29 +3432,68 @@ if (currentScene && currentScene.sound) {
         socket.emit('crearProyectil', { origenX, origenY, targetX, targetY, damage });
     }
 }
-function reproducirSonidoPosicional(key, x, y, volumenBase = null) {
-    if (!currentScene || !currentScene.sound || !player) return;
-    if (x === undefined || y === undefined) return;
+const SONIDO_ALCANCE_MAX = 800;
+const SONIDO_ALCANCE_PLENO = 200;
 
-    const ALCANCE_MAX = 800;
+function factorVolumenPorDistancia(x, y) {
+    if (!player || x === undefined || y === undefined) return 1;
     const dist = Phaser.Math.Distance.Between(player.x, player.y, x, y);
-    if (dist > ALCANCE_MAX) return;
+    if (dist <= SONIDO_ALCANCE_PLENO) return 1;
+    if (dist >= SONIDO_ALCANCE_MAX) return 0;
+    return 1 - (dist - SONIDO_ALCANCE_PLENO) / (SONIDO_ALCANCE_MAX - SONIDO_ALCANCE_PLENO);
+}
 
-    const factor = 1 - (dist / ALCANCE_MAX);
+function actualizarSonidosPosicionales() {
+    const lista = window._sonidosPosicionalesActivos;
+    if (!lista) return;
+    for (let i = lista.length - 1; i >= 0; i--) {
+        const reg = lista[i];
+        const s = reg.sonido;
+        if (!s || !s.isPlaying || !player) { lista.splice(i, 1); continue; }
+        const factor = factorVolumenPorDistancia(reg.x, reg.y);
+        if (factor <= 0) { try { s.stop(); } catch (e) {} lista.splice(i, 1); continue; }
+        try { s.setVolume(reg.volBase * factor); } catch (e) {}
+    }
+    if (lista.length === 0 && window._timerSonidosPosicionales) {
+        try { window._timerSonidosPosicionales.remove(false); } catch (e) {}
+        window._timerSonidosPosicionales = null;
+    }
+}
+
+function registrarSonidoPosicional(sonido, x, y, volBase) {
+    if (!sonido || !currentScene || !(sonido.duration >= 1.5)) return;
+    if (!window._sonidosPosicionalesActivos) window._sonidosPosicionalesActivos = [];
+    const lista = window._sonidosPosicionalesActivos;
+    const existente = lista.findIndex(r => r.sonido === sonido);
+    if (existente !== -1) lista.splice(existente, 1);
+    lista.push({ sonido, x, y, volBase });
+    if (!window._timerSonidosPosicionales) {
+        window._timerSonidosPosicionales = currentScene.time.addEvent({ delay: 120, loop: true, callback: actualizarSonidosPosicionales });
+    }
+}
+
+function reproducirSonidoPosicional(key, x, y, volumenBase = null, extra = null) {
+    if (!currentScene || !currentScene.sound || !player) return null;
+    if (x === undefined || y === undefined) return null;
+
     const volBase = volumenBase !== null ? volumenBase : window.volumenFX;
+    const factor = factorVolumenPorDistancia(x, y);
+    if (factor <= 0) return null;
     const volumenFinal = volBase * factor;
-    if (volumenFinal < 0.01) return;
+    if (volumenFinal < 0.01) return null;
 
     try {
-        const s = currentScene.sound.get(key);
-        if (s) {
-            if (s.isPlaying) s.stop();
-            s.setVolume(volumenFinal);
-            s.play();
-        } else {
-            currentScene.sound.play(key, { volume: volumenFinal });
+        let s = currentScene.sound.get(key);
+        if (!s) {
+            if (!currentScene.cache.audio.exists(key)) return null;
+            s = currentScene.sound.add(key);
         }
-    } catch(e) {}
+        if (s.isPlaying) s.stop();
+        s.setVolume(volumenFinal);
+        s.play(extra || undefined);
+        registrarSonidoPosicional(s, x, y, volBase);
+        return s;
+    } catch(e) { return null; }
 }
 function crearTextoDmg(esc, x, y, txt, col, sz) {
     if (!esc) return;
@@ -6576,7 +6616,7 @@ socket.on('playerHeartbeat', (info) => {
         mostrarMensaje(texto, 'exito');
         if (socket && socket.connected) socket.emit('guardarMateriales', { materiales: materialesInventario });
     });
-    socket.on('dropItem', (data) => { const statsConTextoVerde = { ...data.stats, calidad: data.calidad, textoVerde: data.textoVerde || false, textoDorado: data.textoDorado || false }; if (data.itemId === 'hachadehierroleg') crearDropHachaDeHierro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'espada') crearDropEspada(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'escudo') crearDropEscudo(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'armadura') crearDropArmadura(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'anillo') { const drop = currentScene.add.image(data.x, data.y, 'anillo_drop'); drop.setScale(0.8); drop.setDepth(data.y); drop.itemId = data.itemId; drop.idBase = data.itemId; drop.itemNombre = data.nombre; drop.itemTipo = data.tipo; drop.itemIcono = data.icono; drop.itemStats = data.stats; drop.recogida = false; drop.id = 'drop_' + Date.now() + '_' + Math.random(); drop.timestamp = Date.now(); const texto = currentScene.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5); texto.setVisible(false); drop.texto = texto; drop.setInteractive({ useHandCursor: true }); drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerDrop(drop) : mostrarMensaje(`❌ Debes acercarte más para recoger ${drop.itemNombre}`, 'error'); }); dropsSuelo.push(drop); } else if (data.tipo === 'collar') crearDropCollar(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'arma_magica' || (data.itemId && (data.itemId.includes('bastondefuego') || data.itemId.includes('bastonderayo')))) crearDropBaston(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else crearDropHachaDeHierro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); if (data.calidad === 'LEGENDARIA' || data.textoDorado) { if (currentScene && currentScene.sound) { const sonidoLeg = currentScene.sound.get('sonidoLegendario'); if (sonidoLeg) { reproducirSonido(sonidoLeg, Math.min(1.0, window.volumenFX * 4)); } else { currentScene.sound.play('sonidoLegendario', { volume: Math.min(1.0, window.volumenFX * 4) }); } } } });
+    socket.on('dropItem', (data) => { const statsConTextoVerde = { ...data.stats, calidad: data.calidad, textoVerde: data.textoVerde || false, textoDorado: data.textoDorado || false }; if (data.itemId === 'hachadehierroleg') crearDropHachaDeHierro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'espada') crearDropEspada(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'escudo') crearDropEscudo(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'armadura') crearDropArmadura(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'anillo') { const drop = currentScene.add.image(data.x, data.y, 'anillo_drop'); drop.setScale(0.8); drop.setDepth(data.y); drop.itemId = data.itemId; drop.idBase = data.itemId; drop.itemNombre = data.nombre; drop.itemTipo = data.tipo; drop.itemIcono = data.icono; drop.itemStats = data.stats; drop.recogida = false; drop.id = 'drop_' + Date.now() + '_' + Math.random(); drop.timestamp = Date.now(); const texto = currentScene.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5); texto.setVisible(false); drop.texto = texto; drop.setInteractive({ useHandCursor: true }); drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerDrop(drop) : mostrarMensaje(`❌ Debes acercarte más para recoger ${drop.itemNombre}`, 'error'); }); dropsSuelo.push(drop); } else if (data.tipo === 'collar') crearDropCollar(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (data.tipo === 'arma_magica' || (data.itemId && (data.itemId.includes('bastondefuego') || data.itemId.includes('bastonderayo')))) crearDropBaston(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else crearDropHachaDeHierro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); if (data.calidad === 'LEGENDARIA' || data.textoDorado) { reproducirSonidoPosicional('sonidoLegendario', data.x, data.y, Math.min(1.0, window.volumenFX * 4)); } });
     socket.on('dropPocion', (data) => { if (!currentScene) return; if (data.tipo === 'hp') { const drop = currentScene.add.image(data.x, data.y, 'frascohpdrop'); drop.setScale(0.8); drop.setDepth(data.y); drop.tipo = 'hp'; drop.cantidad = data.cantidad || 1; drop.recogida = false; drop.itemNombre = 'Pocion de Vida'; drop.timestamp = Date.now(); const texto = currentScene.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5); texto.setVisible(false); drop.texto = texto; drop.setInteractive({ useHandCursor: true }); drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerPocionSuelo(drop) : mostrarMensaje(`❌ Muy lejos`, 'error'); }); dropsSuelo.push(drop); } else { const drop = currentScene.add.image(data.x, data.y, 'frascompdrop'); drop.setScale(0.8); drop.setDepth(data.y); drop.tipo = 'mana'; drop.cantidad = data.cantidad || 1; drop.recogida = false; drop.itemNombre = 'Pocion de Mana'; drop.timestamp = Date.now(); const texto = currentScene.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5); texto.setVisible(false); drop.texto = texto; drop.setInteractive({ useHandCursor: true }); drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerPocionSuelo(drop) : mostrarMensaje(`❌ Muy lejos`, 'error'); }); dropsSuelo.push(drop); } });
     socket.on('barbaroAsesinato', (data) => { if (data.playerId === socket.id && barbaroTieneHacha && pClassName === 'BARBARO') { if (barbaroContadorAsesinatos < 10) barbaroContadorAsesinatos++; if (barbaroContadorAsesinatos >= 10) { mostrarMensaje(`🔥 ¡HABILIDAD ESPECIAL DISPONIBLE! 🔥`, 'exito'); if (player) player.setTint(0xff6600); } } });
 // ===============================================================
@@ -7880,7 +7920,7 @@ socket.on('demonlordAtkVisual', (d) => {
         flama.setScale(2.5);
         flama.setDepth(99999);
         if (currentScene.anims.exists('fuego_demonlord_anim')) { flama.play('fuego_demonlord_anim'); }
-        if (currentScene.sound) { const s = currentScene.sound.get('flame2'); if (s) { s.setVolume(window.volumenFX * 0.8); s.play(); } else currentScene.sound.play('flame2', { volume: window.volumenFX * 0.8 }); }
+        reproducirSonidoPosicional('flame2', data.origenX, data.origenY, window.volumenFX * 0.8);
         currentScene.tweens.add({ targets: flama, x: data.targetX, y: data.targetY, duration: 600, ease: 'Quad.easeIn', onComplete: () => { if (!flama || !flama.active) return; flama.destroy(); const impacto = currentScene.add.circle(data.targetX, data.targetY, 20, 0xff6600, 0.8); impacto.setDepth(data.targetY + 100); currentScene.tweens.add({ targets: impacto, radius: 60, alpha: 0, duration: 400, onComplete: () => { if (impacto && impacto.active) impacto.destroy(); } }); if (data.targetId === socket.id && player && player.isAlive) { crearTextoDmg(currentScene, player.x, player.y - 40, '🔥 ' + data.dano, '#ff6600', '22px'); } } });
         currentScene.time.delayedCall(1500, () => { if (flama && flama.active) flama.destroy(); });
     });
@@ -7965,16 +8005,8 @@ socket.on('demonlordAtkVisual', (d) => {
             window._marcaHechizoDemonlord = null;
         }
 
-        // 🔊 Sonido del hechizo de fuego
-        if (currentScene.sound) {
-            const sonidoFlame = currentScene.sound.get('flame2');
-            if (sonidoFlame) {
-                sonidoFlame.setVolume(window.volumenFX);
-                sonidoFlame.play();
-            } else {
-                currentScene.sound.play('flame2', { volume: window.volumenFX });
-            }
-        }
+        // 🔊 Sonido del hechizo de fuego (atenuado por distancia)
+        reproducirSonidoPosicional('flame2', x, y, window.volumenFX);
 
         // Animación de fuego (flama_1 a flama_8)
         const fuego = currentScene.add.sprite(x, y, 'flama_1');
@@ -8002,11 +8034,8 @@ socket.on('demonlordAtkVisual', (d) => {
         currentScene.cameras.main.shake(300, 0.015);
         currentScene.cameras.main.flash(200, 255, 100, 0, false);
 
-        // Sonido de explosión
-        if (currentScene.sound) {
-            const s = currentScene.sound.get('fireballimpact');
-            if (s) { s.setVolume(window.volumenFX * 1.5); s.play(); }
-        }
+        // Sonido de explosión (atenuado por distancia)
+        reproducirSonidoPosicional('fireballimpact', x, y, window.volumenFX * 1.5);
 
         // Destruir el fuego después de 2s
         currentScene.time.delayedCall(2000, () => {
@@ -8049,16 +8078,8 @@ socket.on('demonlordAtkVisual', (d) => {
             if (jugadoresCerca.length > 0) return;
         }
 
-        // 🔊 Sonido de risa
-        if (currentScene.sound) {
-            const sonidoRisa = currentScene.sound.get('risademonlord');
-            if (sonidoRisa) {
-                sonidoRisa.setVolume(window.volumenFX * 1.2);
-                sonidoRisa.play();
-            } else {
-                currentScene.sound.play('risademonlord', { volume: window.volumenFX * 1.2 });
-            }
-        }
+        // 🔊 Sonido de risa (solo si el Demonlord está cerca)
+        reproducirSonidoPosicional('risademonlord', data.x, data.y, window.volumenFX * 1.2);
 
         // 🎭 Animación de risa (dl_laugh_*)
         demonlord_sprite._estaRiendo = true;
@@ -8172,14 +8193,9 @@ socket.on('demonlordAtkVisual', (d) => {
         window._marcaHechizoDemonlord = null;
     }
 
-    if (currentScene.sound) {
-        const sonidoHell = currentScene.sound.get('muereedemonlord');
-        if (sonidoHell) {
-            sonidoHell.setVolume(window.volumenFX);
-            sonidoHell.play();
-        } else {
-            currentScene.sound.play('muereedemonlord', { volume: window.volumenFX });
-        }
+    // 🔊 Sonido del ulti (Hell in the Earth) — solo audible si el Demonlord está cerca
+    if (demonlord_sprite && demonlord_sprite.active) {
+        reproducirSonidoPosicional('muereedemonlord', demonlord_sprite.x, demonlord_sprite.y, window.volumenFX);
     }
 
     if (window._hellMarcas) {
@@ -8270,12 +8286,7 @@ socket.on('demonlordAtkVisual', (d) => {
                 if (currentScene.sound && (Date.now() - window._ultimoSonidoHell > 80)) {
                     window._ultimoSonidoHell = Date.now();
                     const pitch = 0.9 + Math.random() * 0.25;
-                    try {
-                        currentScene.sound.play('flame2', {
-                            volume: window.volumenFX * 0.7,
-                            rate: pitch
-                        });
-                    } catch(e) { /* si no cargó, ignorar */ }
+                    reproducirSonidoPosicional('flame2', f.x, f.y, window.volumenFX * 0.7, { rate: pitch });
                 }
             });
         });
@@ -8295,15 +8306,9 @@ socket.on('demonlordDeath', (data) => {
             demonlord_sprite._hellFrameCongelado = false;
         }
         window._demonlordCasteando = false;
-        // 🔊 Sonido de muerte del Demonlord
-        if (currentScene && currentScene.sound) {
-            const sonidoMuerte = currentScene.sound.get('demonlordmuere');
-            if (sonidoMuerte) {
-                sonidoMuerte.setVolume(window.volumenFX);
-                sonidoMuerte.play();
-            } else {
-                currentScene.sound.play('demonlordmuere', { volume: window.volumenFX });
-            }
+        // 🔊 Sonido de muerte del Demonlord (solo si está cerca)
+        if (demonlord_sprite && demonlord_sprite.active) {
+            reproducirSonidoPosicional('demonlordmuere', demonlord_sprite.x, demonlord_sprite.y, window.volumenFX);
         }
  
         if (demonlord_sprite && demonlord_sprite.active) {
@@ -8485,6 +8490,7 @@ socket.on('esqueletoAttackAnim', (data) => {
             if (puedeSonar) {
                 // Chequear distancia
                 let suena = true;
+                let factorEsp = 1;
                 if (player && player.active) {
                     const esqQueAtaca = window.esqueletosGrupo.getChildren().find(
                         e => e.esqueletoId === data.id && e.active && !e.estaMuerto
@@ -8494,6 +8500,7 @@ socket.on('esqueletoAttackAnim', (data) => {
                             player.x, player.y, esqQueAtaca.x, esqQueAtaca.y
                         );
                         if (dist > DIST_MAXIMA) suena = false;
+                        else factorEsp = factorVolumenPorDistancia(esqQueAtaca.x, esqQueAtaca.y);
                     } else {
                         suena = false;
                     }
@@ -8502,9 +8509,10 @@ socket.on('esqueletoAttackAnim', (data) => {
                 if (suena && Math.random() < PROBABILIDAD) {
                     window._ultimoSonidoEsqueleto = ahora;
                     const pitch = 0.9 + Math.random() * 0.2;   // 0.90 – 1.10
+                    const volEsp = window.volumenFX * 0.7 * factorEsp;
                     try {
-                        currentScene.sound.play('skeletonAttack', {
-                            volume: window.volumenFX * 0.7,
+                        if (volEsp > 0.01) currentScene.sound.play('skeletonAttack', {
+                            volume: volEsp,
                             rate: pitch
                         });
                     } catch(e) { /* si no cargó, ignorar */ }
@@ -8573,9 +8581,11 @@ socket.on('esqueletoAttackAnim', (data) => {
                 if (suena && Math.random() < PROBABILIDAD_MUERTE) {
                     window._ultimoSonidoMuerteEsq = ahora;
                     const pitch = 0.9 + Math.random() * 0.2;   // 0.90 – 1.10
+                    const factorMuerte = (data.x !== undefined && data.y !== undefined) ? factorVolumenPorDistancia(data.x, data.y) : 1;
+                    const volMuerte = window.volumenFX * 0.8 * factorMuerte;
                     try {
-                        currentScene.sound.play('esqueletoMuere', {
-                            volume: window.volumenFX * 0.8,
+                        if (volMuerte > 0.01) currentScene.sound.play('esqueletoMuere', {
+                            volume: volMuerte,
                             rate: pitch
                         });
                     } catch(e) { /* si no cargó, ignorar */ }
@@ -8654,7 +8664,7 @@ socket.on('esqueletoAttackAnim', (data) => {
         window.esqueletosGrupo.add(img); 
     });
     
-socket.on('esqueletoRevive', (data) => { if (!currentScene) return; if (window.esqueletosGrupo) window.esqueletosGrupo.getChildren().filter(e => e.esqueletoId === data.id).forEach(e => e.destroy()); if (ultimoEsqueletoClickeado === data.id) ultimoEsqueletoClickeado = null; if (currentScene && currentScene.sound) { const sLevanta = currentScene.sound.get('esqueletoLevanta'); if (sLevanta) { sLevanta.setVolume(window.volumenFX); sLevanta.play(); } else { currentScene.sound.play('esqueletoLevanta', { volume: window.volumenFX }); } } const img = currentScene.physics.add.sprite(data.x, data.y, 'ns_default_idle_S_0').setScale(1.34); img.esqueletoId = data.id; img.isAlly = true; img.currentDir = 'Abajo'; img.setCollideWorldBounds(true); img.setSize(10, 10); img.setOffset(123, 123); img.body.setImmovable(true); img.estaAtacando = true; img.estaMuerto = false; img.setTint(0x88ff88); const reviveAnim = `ns_revive_S`; if (currentScene.anims.exists(reviveAnim)) { img.play(reviveAnim, true); img.once('animationcomplete', () => { if (img && img.active && !img.estaMuerto) { img.estaAtacando = false; img.play(`ns_idle_S`, true); } }); } else { img.play('ns_idle_S', true); img.estaAtacando = false; } img.setInteractive(new Phaser.Geom.Circle(128, 128, 40), Phaser.Geom.Circle.Contains); img.on('pointerdown', () => { if (!img.estaMuerto) { mostrarMensaje(`❌ Ese esqueleto está vivo`, 'error'); return; } ultimoEsqueletoClickeado = data.id; mostrarMensaje(`💀 Esqueleto aliado muerto seleccionado`, 'info'); }); window.esqueletosGrupo.add(img); mostrarMensaje(`💀 ¡Esqueleto aliado revivido!`, 'exito'); if (data.esCosechado) { img.esCosechado = true; let segundosRestantes = 60; const textoTimer = currentScene.add.text(img.x, img.y - 60, '⏱️ 60s', { fontSize: '12px', fill: '#aa88ff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(100000); img.textoTimer = textoTimer; const intervalTimer = setInterval(() => { if (!img || !img.active) { clearInterval(intervalTimer); if (textoTimer && textoTimer.active) textoTimer.destroy(); return; } segundosRestantes--; if (textoTimer && textoTimer.active) { textoTimer.setText('⏱️ ' + segundosRestantes + 's'); textoTimer.setPosition(img.x, img.y - 60); if (segundosRestantes <= 10) textoTimer.setFill('#ff4444'); else if (segundosRestantes <= 30) textoTimer.setFill('#ffaa00'); } if (segundosRestantes <= 0) { clearInterval(intervalTimer); if (textoTimer && textoTimer.active) textoTimer.destroy(); } }, 1000); img.intervalTimer = intervalTimer; } });
+socket.on('esqueletoRevive', (data) => { if (!currentScene) return; if (window.esqueletosGrupo) window.esqueletosGrupo.getChildren().filter(e => e.esqueletoId === data.id).forEach(e => e.destroy()); if (ultimoEsqueletoClickeado === data.id) ultimoEsqueletoClickeado = null; reproducirSonidoPosicional('esqueletoLevanta', data.x, data.y, window.volumenFX); const img = currentScene.physics.add.sprite(data.x, data.y, 'ns_default_idle_S_0').setScale(1.34); img.esqueletoId = data.id; img.isAlly = true; img.currentDir = 'Abajo'; img.setCollideWorldBounds(true); img.setSize(10, 10); img.setOffset(123, 123); img.body.setImmovable(true); img.estaAtacando = true; img.estaMuerto = false; img.setTint(0x88ff88); const reviveAnim = `ns_revive_S`; if (currentScene.anims.exists(reviveAnim)) { img.play(reviveAnim, true); img.once('animationcomplete', () => { if (img && img.active && !img.estaMuerto) { img.estaAtacando = false; img.play(`ns_idle_S`, true); } }); } else { img.play('ns_idle_S', true); img.estaAtacando = false; } img.setInteractive(new Phaser.Geom.Circle(128, 128, 40), Phaser.Geom.Circle.Contains); img.on('pointerdown', () => { if (!img.estaMuerto) { mostrarMensaje(`❌ Ese esqueleto está vivo`, 'error'); return; } ultimoEsqueletoClickeado = data.id; mostrarMensaje(`💀 Esqueleto aliado muerto seleccionado`, 'info'); }); window.esqueletosGrupo.add(img); mostrarMensaje(`💀 ¡Esqueleto aliado revivido!`, 'exito'); if (data.esCosechado) { img.esCosechado = true; let segundosRestantes = 60; const textoTimer = currentScene.add.text(img.x, img.y - 60, '⏱️ 60s', { fontSize: '12px', fill: '#aa88ff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(100000); img.textoTimer = textoTimer; const intervalTimer = setInterval(() => { if (!img || !img.active) { clearInterval(intervalTimer); if (textoTimer && textoTimer.active) textoTimer.destroy(); return; } segundosRestantes--; if (textoTimer && textoTimer.active) { textoTimer.setText('⏱️ ' + segundosRestantes + 's'); textoTimer.setPosition(img.x, img.y - 60); if (segundosRestantes <= 10) textoTimer.setFill('#ff4444'); else if (segundosRestantes <= 30) textoTimer.setFill('#ffaa00'); } if (segundosRestantes <= 0) { clearInterval(intervalTimer); if (textoTimer && textoTimer.active) textoTimer.destroy(); } }, 1000); img.intervalTimer = intervalTimer; } });
 window.invocadoresGrupo = currentScene.add.group(); function crearInvocadorCliente(info) { if (!currentScene) return; const letra = dirALetraMagoCliente(info.dir || 'down'); const img = currentScene.physics.add.sprite(info.x, info.y, `mago_enemigo_idle_${letra}_0`).setScale(0.5); img.invocadorId = info.id; img.currentDir = info.dir || 'down'; img.estado = info.estado || 'idle'; img.setCollideWorldBounds(true); img.setSize(30, 30); img.setOffset(110, 90); img.body.setImmovable(true); img.estaAtacando = false; img.estaMuerto = false; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) img.play(animIdle, true); img.setInteractive(); window.invocadoresGrupo.add(img); return img; } function dirALetraMagoCliente(dir) { return { 'Derecha': 'right', 'Arriba': 'up', 'Abajo': 'down', 'Izquierda': 'left', 'right': 'right', 'up': 'up', 'down': 'down', 'left': 'left' }[dir] || 'down'; } window.dirALetraMagoCliente = dirALetraMagoCliente; socket.on('invocadoresIniciales', (data) => { if (!data || !Array.isArray(data)) return; data.forEach(inv => { if (inv.isAlive) crearInvocadorCliente(inv); }); }); socket.on('invocadorNew', (data) => { if (!currentScene) return; let existe = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (existe) { existe.setPosition(data.x, data.y); existe.setVisible(true); existe.estaMuerto = false; existe.setAlpha(1); return; } crearInvocadorCliente({ id: data.id, x: data.x, y: data.y, dir: 'down', estado: 'idle' }); }); socket.on('invocadorMoved', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; const letra = window.dirALetraMagoCliente(data.dir); inv.currentDir = data.dir; inv.estado = data.estado || 'idle'; inv.setPosition(data.x, data.y); inv.setDepth(data.y); if (inv.estaAtacando) return; if (inv.estaMuerto) return; const animKey = data.isMoving ? `mago_enemigo_walk_${letra}` : `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animKey)) inv.play(animKey, true); }); socket.on('invocadorAttack', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; currentScene.tweens.add({ targets: inv, scale: 0.65, duration: 200, ease: 'Power2' }); const letra = window.dirALetraMagoCliente(data.dir); const animAtk = `mago_enemigo_attack_with_staff_${letra}`; if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; currentScene.tweens.add({ targets: inv, scale: 0.5, duration: 200, ease: 'Power2' }); const animIdle = `mago_enemigo_idle_${letra}`; if (!inv.estaMuerto && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorFuria', (data) => { if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (data.esqueletosIds.includes(esq.esqueletoId)) { esq.setTint(0xff3333); } }); } }); socket.on('invocadorFuriaEnd', (data) => { if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (esq.isAlly) esq.setTint(0x88ff88); else esq.clearTint(); }); } }); socket.on('invocadorEscape', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estado = 'huir'; }); socket.on('invocadorTeleportStart', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir); const animTp = `mago_enemigo_levantarse_inv_${letra}`; if (currentScene.anims.exists(animTp)) inv.play(animTp, true); }); socket.on('invocadorTeleportEnd', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.setPosition(data.x, data.y); const letra = inv.currentDir ? window.dirALetraMagoCliente(inv.currentDir) : 'down'; const animLev = `mago_enemigo_levantarse_${letra}`; if (currentScene.anims.exists(animLev)) inv.play(animLev, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorDeath', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaMuerto = true; const letra = window.dirALetraMagoCliente(inv.currentDir || 'down'); const animDie = `mago_enemigo_die_${letra}`; if (currentScene.anims.exists(animDie)) inv.play(animDie, true); inv.once('animationcomplete', () => { inv.setVisible(false); }); });
     socket.on('invocadorAttackMelee', (data) => { if (!currentScene || !data) return; const inv = window.invocadoresGrupo && window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv || !inv.active || inv.estaMuerto) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir || inv.currentDir); inv.currentDir = data.dir || inv.currentDir; const animAtk = `mago_enemigo_attack_${letra}`; if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (inv.active && !inv.estaMuerto && currentScene && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); });
     socket.on('invocadorAttackHit', (data) => { if (!currentScene || !data || !player) return; if (data.targetId === socket.id && player.isAlive) { crearTextoDmg(currentScene, player.x, player.y - 40, `${Math.floor(data.damage)}`, '#ff4444', '18px'); if (currentScene.cameras && currentScene.cameras.main) currentScene.cameras.main.shake(100, 0.004); } else { const dist = Phaser.Math.Distance.Between(player.x, player.y, data.x, data.y); if (dist < 600) crearTextoDmg(currentScene, data.x, data.y - 40, `${Math.floor(data.damage)}`, '#ff8888', '16px'); } });
