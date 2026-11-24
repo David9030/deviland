@@ -832,10 +832,6 @@ function mostrarToastMovil(msg, duracion = 1500) {
 // ============================================
 let enMapaNevado = false;
 let portalANevado = null;
-let portalAPrincipal = null;
-let mapaNevadoGroup = null;
-let nieveParticulas = null;
-let nieveEmitterNevado = null;
 
 // ============================================
 // NUEVO SISTEMA DE MERCADO
@@ -1703,7 +1699,7 @@ function iniciarJuego() {
     juegoIniciado = true;
     setInterval(() => regenerarMana(), 5000);
     setInterval(() => regenerarAguante(), 800);
-    new Phaser.Game({ type: Phaser.AUTO, width: window.innerWidth, height: window.innerHeight, render: { antialias: false, roundPixels: true, powerPreference: 'high-performance' }, physics: { default: 'arcade' }, scene: { preload: preload, create: create, update: update } });
+    new Phaser.Game({ type: Phaser.AUTO, width: window.innerWidth, height: window.innerHeight, render: { antialias: false, roundPixels: true, powerPreference: 'high-performance' }, physics: { default: 'arcade' }, scene: [{ key: 'default', preload: preload, create: create, update: update }, NevadoScene] });
 }
 
 function iniciarJuegoConCarga(g) {
@@ -1711,7 +1707,7 @@ function iniciarJuegoConCarga(g) {
     window.guardadoPendiente = g;
     setInterval(() => regenerarMana(), 5000);
     setInterval(() => regenerarAguante(), 800);
-    new Phaser.Game({ type: Phaser.AUTO, width: window.innerWidth, height: window.innerHeight, render: { antialias: false, roundPixels: true, powerPreference: 'high-performance' }, physics: { default: 'arcade' }, scene: { preload: preload, create: create, update: update } });
+    new Phaser.Game({ type: Phaser.AUTO, width: window.innerWidth, height: window.innerHeight, render: { antialias: false, roundPixels: true, powerPreference: 'high-performance' }, physics: { default: 'arcade' }, scene: [{ key: 'default', preload: preload, create: create, update: update }, NevadoScene] });
 }
 
 // ============================================
@@ -1730,42 +1726,144 @@ function crearPortales() {
 }
 
 
-function crearMapaNevado() {
-    if (!currentScene) return;
-    enMapaNevado = true;
-    if (currentScene.ground) { currentScene.ground.setTexture('suelo_nieve'); }
-    if (currentScene.arbolesTransicionGroup) { currentScene.arbolesTransicionGroup.getChildren().forEach(tree => { tree.setVisible(false); }); }
-    mapaNevadoGroup = currentScene.add.group();
-    for (let i = 0; i < 100; i++) { const x = Math.random() * 3000; const y = Math.random() * 800; const tree = currentScene.add.image(x, y, 'pino_con_nieve'); tree.setOrigin(0.5, 1); tree.setDepth(y); tree.setScale(0.7 + Math.random() * 0.5); mapaNevadoGroup.add(tree); }
-    if (nieveParticulas) { nieveParticulas.destroy(); nieveParticulas = null; }
-    if (!currentScene.textures.exists('particula_nieve')) { const graphics = currentScene.add.graphics(); graphics.fillStyle(0xffffff, 1); graphics.fillCircle(4, 4, 4); graphics.generateTexture('particula_nieve', 8, 8); graphics.destroy(); }
-    nieveParticulas = currentScene.add.particles(player.x, player.y - 400, 'particula_nieve', { x: { min: -window.innerWidth/2, max: window.innerWidth/2 }, y: { min: -window.innerHeight/2, max: window.innerHeight/2 }, speedY: { min: 15, max: 40 }, speedX: { min: -10, max: 10 }, scale: { start: 1.2, end: 0.1 }, alpha: { start: 0.8, end: 0 }, tint: [0xffffff, 0xeeeeff, 0xddddff, 0xccccff], lifespan: 5000, frequency: 30, quantity: 3, maxParticles: 150, blendMode: 'NORMAL', rotate: { min: 0, max: 360 } });
-    nieveParticulas.setDepth(9999);
-    portalAPrincipal = currentScene.add.circle(1500, 750, 15, 0x00ff00, 0.8);
-    portalAPrincipal.setDepth(10000);
-    portalAPrincipal.setInteractive({ useHandCursor: true });
-    const textoPortalVuelta = currentScene.add.text(1500, 725, '🏠 VOLVER', { fontSize: '10px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(10001);
-    currentScene.tweens.add({ targets: portalAPrincipal, alpha: 0.4, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    portalAPrincipal.on('pointerdown', () => { if (!player || !player.isAlive) return; if (Phaser.Math.Distance.Between(player.x, player.y, portalAPrincipal.x, portalAPrincipal.y) < 80) { volverAMapaPrincipal(); } else { mostrarMensaje('❌ Debes acercarte más al portal', 'error'); } });
-    player.setPosition(1500, 100);
-    player.setDepth(100);
+// ============================================
+// ESCENA INDEPENDIENTE: CIUDAD NEVADA
+// ============================================
+class NevadoScene extends Phaser.Scene {
+    constructor() { super({ key: 'nevado' }); }
+
+    create() {
+        this.physics.world.setBounds(0, 0, 3000, 3000);
+        this.cameras.main.setBounds(0, 0, 3000, 3000);
+        this.cameras.main.setBackgroundColor('#dfe8f5');
+
+        this.add.tileSprite(1500, 1500, 3000, 3000, 'suelo_nieve').setDepth(-1000).setTint(0xdce8ff);
+
+        for (let i = 0; i < 220; i++) {
+            const x = 80 + Math.random() * 2840;
+            const y = 120 + Math.random() * 2880;
+            if (Math.abs(x - 1500) < 110 && y > 2420) continue;
+            this.add.image(x, y, 'pino_con_nieve')
+                .setOrigin(0.5, 1)
+                .setScale(0.8 + Math.random() * 0.7)
+                .setDepth(y);
+        }
+
+        this.add.particles(0, 0, 'particula_nieve', {
+            x: { min: 0, max: this.scale.width },
+            y: { min: -40, max: -10 },
+            speedY: { min: 30, max: 70 },
+            speedX: { min: -15, max: 15 },
+            scale: { start: 1.1, end: 0.15 },
+            alpha: { start: 0.9, end: 0 },
+            lifespan: 9000,
+            frequency: 35,
+            quantity: 2,
+            maxParticles: 180,
+            tint: [0xffffff, 0xeeeeff, 0xddddff]
+        }).setDepth(9999).setScrollFactor(0);
+
+        this.prefijoAnim = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
+        this.avatar = this.physics.add.sprite(1500, 2700, player.texture.key, player.frame.name)
+            .setScale(player ? player.scaleX : 1.5, player ? player.scaleY : 1.5)
+            .setCollideWorldBounds(true);
+        const anchoAvatar = this.avatar.width, altoAvatar = this.avatar.height;
+        this.avatar.body.setSize(14, 14);
+        this.avatar.body.setOffset(anchoAvatar / 2 - 7, altoAvatar / 2 - 7);
+        this.avatar.lastDir = 'Abajo';
+        this.avatar.setDepth(this.avatar.y);
+        if (this.anims.exists(this.prefijoAnim + '_idle_Abajo')) this.avatar.play(this.prefijoAnim + '_idle_Abajo', true);
+
+        this.nombreAvatar = this.add.text(this.avatar.x, this.avatar.y - 75, pName || '', { fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3 })
+            .setOrigin(0.5).setDepth(100000);
+
+        this.portalVuelta = this.add.circle(1500, 2500, 18, 0x00ff00, 0.8).setDepth(10000);
+        this.portalVuelta.setInteractive({ useHandCursor: true });
+        this.add.text(1500, 2475, '🏠 VOLVER', { fontSize: '11px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3 })
+            .setOrigin(0.5).setDepth(10001);
+        this.tweens.add({ targets: this.portalVuelta, alpha: 0.4, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.portalVuelta.on('pointerdown', () => {
+            if (Phaser.Math.Distance.Between(this.avatar.x, this.avatar.y, this.portalVuelta.x, this.portalVuelta.y) < 90) volverDesdeNevado(this);
+            else mostrarMensaje('❌ Debes acercarte más al portal', 'error');
+        });
+
+        this.cameras.main.startFollow(this.avatar, true, 0.1, 0.1);
+        this.teclasNevado = this.input.keyboard.addKeys({ w: 'W', a: 'A', s: 'S', d: 'D', shift: 'SHIFT' });
+        this.cursorNevado = this.input.keyboard.createCursorKeys();
+
+        mostrarMensaje('🌨️ Ciudad Nevada', 'exito');
+    }
+
+    update() {
+        if (!this.avatar || !this.avatar.body) return;
+        const el = document.activeElement;
+        const escribiendo = el && ['chat-input', 'team-invitar-input', 'liga-chat-input', 'liga-invitar-input', 'liga-nombre-input'].includes(el.id);
+        if (escribiendo) {
+            this.avatar.setVelocity(0, 0);
+            this.avatar.play(this.prefijoAnim + '_idle_' + this.avatar.lastDir, true);
+            return;
+        }
+        const t = this.teclasNevado, c = this.cursorNevado;
+        let vx = 0, vy = 0;
+        const vel = 240 * (t.shift && t.shift.isDown ? 1.6 : 1);
+        if (t.a.isDown || c.left.isDown) { vx = -vel; this.avatar.lastDir = 'Izquierda'; }
+        else if (t.d.isDown || c.right.isDown) { vx = vel; this.avatar.lastDir = 'Derecha'; }
+        if (t.w.isDown || c.up.isDown) { vy = -vel; this.avatar.lastDir = 'Arriba'; }
+        else if (t.s.isDown || c.down.isDown) { vy = vel; this.avatar.lastDir = 'Abajo'; }
+        const moviendo = vx !== 0 || vy !== 0;
+        this.avatar.setVelocity(vx, vy);
+        this.avatar.play(this.prefijoAnim + (moviendo ? '_walk_' : '_idle_') + this.avatar.lastDir, true);
+        this.avatar.setDepth(this.avatar.y);
+        this.nombreAvatar.setPosition(this.avatar.x, this.avatar.y - 75);
+    }
 }
+
+const SPAWN_MAPA_PRINCIPAL = { x: 857, y: 1197 };
 
 function teletransportarANevado() {
     if (!currentScene || enMapaNevado) return;
-    if (player && player.active) { localStorage.setItem('posicion_previa_mapa', JSON.stringify({ x: player.x, y: player.y })); }
+    enMapaNevado = true;
+    // Dejar al personaje del mapa principal a salvo en el inicio mientras recorre Nevada
+    if (player && player.active) {
+        player.setVelocity(0, 0);
+        player.setPosition(SPAWN_MAPA_PRINCIPAL.x, SPAWN_MAPA_PRINCIPAL.y);
+        player.setDepth(player.y);
+        if (socket && socket.connected) socket.emit('playerMovement', { x: player.x, y: player.y, dir: 'Abajo', isMoving: false, timestamp: Date.now(), auraVisible: false });
+    }
     document.body.classList.remove('juego-activo');
     document.getElementById('loading-ui').style.display = 'flex';
     document.getElementById('loading-bar').style.width = '0%';
-    setTimeout(() => { crearMapaNevado(); document.getElementById('loading-bar').style.width = '100%'; setTimeout(() => { ocultarPantallaCarga(); document.body.classList.add('juego-activo'); mostrarMensaje('🌨️ ¡Has entrado al mapa nevado!', 'exito'); }, 800); }, 300);
+    setTimeout(() => {
+        if (currentScene.input && currentScene.input.keyboard) currentScene.input.keyboard.resetKeys();
+        currentScene.scene.launch('nevado');
+        currentScene.scene.pause();
+        currentScene.scene.setVisible(false);
+        document.getElementById('loading-bar').style.width = '100%';
+        setTimeout(() => { ocultarPantallaCarga(); document.body.classList.add('juego-activo'); }, 600);
+    }, 300);
 }
 
-function volverAMapaPrincipal() {
-    if (!currentScene || !enMapaNevado) return;
-    document.body.classList.remove('juego-activo');
-    document.getElementById('loading-ui').style.display = 'flex';
-    document.getElementById('loading-bar').style.width = '0%';
-    setTimeout(() => { enMapaNevado = false; if (currentScene.ground) { currentScene.ground.setTexture('suelo'); } if (currentScene.arbolesTransicionGroup) { currentScene.arbolesTransicionGroup.getChildren().forEach(tree => { tree.setVisible(true); }); } if (mapaNevadoGroup) { mapaNevadoGroup.destroy(true); mapaNevadoGroup = null; } if (nieveParticulas) { nieveParticulas.destroy(); nieveParticulas = null; } if (portalAPrincipal) { portalAPrincipal.destroy(); portalAPrincipal = null; } const posicionPrevia = localStorage.getItem('posicion_previa_mapa'); if (posicionPrevia) { try { const pos = JSON.parse(posicionPrevia); player.setPosition(pos.x, pos.y); } catch(e) { player.setPosition(806, 1000); } } else { player.setPosition(806, 1000); } player.setDepth(player.y); document.getElementById('loading-bar').style.width = '100%'; setTimeout(() => { ocultarPantallaCarga(); document.body.classList.add('juego-activo'); mostrarMensaje('🏠 ¡Has vuelto al mapa principal!', 'exito'); }, 800); }, 300);
+function volverDesdeNevado(nevadoScene) {
+    if (!enMapaNevado) return;
+    enMapaNevado = false;
+    if (nevadoScene) nevadoScene.scene.stop();
+    if (!currentScene) return;
+    currentScene.scene.setVisible(true);
+    currentScene.scene.resume();
+    if (currentScene.input && currentScene.input.keyboard) currentScene.input.keyboard.resetKeys();
+    if (player && player.active) {
+        player.setVelocity(0, 0);
+        player.setPosition(SPAWN_MAPA_PRINCIPAL.x, SPAWN_MAPA_PRINCIPAL.y);
+        player.lastDir = 'Abajo';
+        player.setDepth(player.y);
+        const prefijo = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
+        if (currentScene.anims.exists(prefijo + '_idle_Abajo')) player.play(prefijo + '_idle_Abajo', true);
+        currentScene.cameras.main.centerOn(player.x, player.y);
+        if (socket && socket.connected) socket.emit('playerMovement', { x: player.x, y: player.y, dir: 'Abajo', isMoving: false, timestamp: Date.now(), auraVisible: false });
+    }
+    document.body.classList.add('juego-activo');
+    mostrarMensaje('🏠 ¡Has vuelto al inicio del mapa principal!', 'exito');
+    guardarPartida();
 }
 
 // ============================================
@@ -9168,7 +9266,6 @@ player.play(prefijoAnim + (moviendo ? '_walk_' : '_idle_') + player.lastDir, tru
         }
     }
     if (playerY < 400) { if (this.ground) this.ground.setTint(0xddddff); } else { if (this.ground) this.ground.clearTint(); }
-    if (enMapaNevado && nieveParticulas && nieveParticulas.active) { nieveParticulas.setPosition(player.x, player.y - 400); }
     if (player && player.isAlive) {
         for (let i = monedasSuelo.length - 1; i >= 0; i--) {
             const m = monedasSuelo[i];
