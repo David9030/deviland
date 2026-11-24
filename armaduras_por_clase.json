@@ -1,0 +1,19 @@
+﻿{
+  "_comment": "Fisicas = WARRIOR/CABALLERO/BARBARO | Magicas = MAGO/NECROMANCER/CLERIGO",
+  "fisicas": {
+    "clases": ["WARRIOR","CABALLERO","BARBARO"],
+    "items": {
+      "armadura_cuero":   { "defFisica": 10,  "defMagica": -5,  "icono": "armadura_de_cuero.png" },
+      "armadura_hierro":  { "defFisica": 25,  "defMagica": -10, "icono": "armadura_de_hierro.png" },
+      "armadura_pesada":  { "defFisica": 50,  "defMagica": -20, "icono": "armadura_pesada.png" },
+      "casco_de_hierro":  { "defFisica": 15,  "defMagica": -5,  "icono": "casco_de_hierro.png" },
+      "escudo_madera":    { "defFisica": 15,  "defMagica": -5,  "icono": "escudo_madera.png" }
+    }
+  },
+  "magicas": {
+    "clases": ["MAGO","NECROMANCER","CLERIGO"],
+    "items": {
+      "armadura_tela":    { "defFisica": -5,  "defMagica": 15,  "icono": "armadura_de_tela.png" }
+    }
+  }
+}

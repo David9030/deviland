@@ -1,0 +1,630 @@
+// ═══════════════════════════════════════════════════════════
+// GUARDIAS NPC — Caballeros de puerta + Clérigo de apoyo
+// Servidor autoritativo. Usa las MISMAS animaciones/eventos
+// que los jugadores (caballero y clérigo).
+// ═══════════════════════════════════════════════════════════
+
+let _ctx = null;
+
+const PUERTA_A = { x: 1190, y: 1355 };
+const PUERTA_B = { x: 662,  y: 1844 };
+
+const guardias = [];
+let _nextId = 1;
+let _tick = 0;
+
+// ── Utilidades ──
+function dist(x1,y1,x2,y2){ return Math.hypot(x2-x1, y2-y1); }
+function dirDesde(dx,dy){
+  if (Math.abs(dx) > Math.abs(dy)) return dx >= 0 ? 'right' : 'left';
+  return dy >= 0 ? 'down' : 'up';
+}
+
+// ── Spawn ──
+function crearCaballero(x, y, facing, puerta){
+  const g = {
+    id: 'guardia_' + (_nextId++),
+    tipo: 'caballero',
+    x, y, homeX: x, homeY: y,
+    dir: facing,
+    hp: 3000, maxHp: 3000,
+    estado: 'IDLE',
+    velocidad: 5,
+    puerta,
+    leash: 300,
+    rangoDeteccion: 1200,
+    rangoMelee: 35,
+    cooldownAtaque: 0,
+    cooldownFilo: 0,
+    waypoints: null, wpIndex: 0
+  };
+  guardias.push(g);
+  _ctx.io.emit('guardiaNew', { id: g.id, tipo: g.tipo, x: g.x, y: g.y, dir: g.dir, hp: g.hp, maxHp: g.maxHp });
+  return g;
+}
+
+function crearClerigo(x, y, waypoints){
+  const g = {
+    id: 'guardia_' + (_nextId++),
+    tipo: 'clerigo',
+    x, y, homeX: x, homeY: y,
+    dir: 'down',
+    hp: 300, maxHp: 300,
+    estado: 'IDLE',
+    velocidad: 4,
+    puerta: null,
+    leash: 400,
+    rangoCura: 250,
+    rangoBuff: 250,
+    _skillCooldownGlobal: 0,
+    _juicioCooldown: 0,
+    rangoHuida: 150,
+    rangoPhoton: 250,
+    rangoMelee: 60,
+    cooldowns: {},
+    waypoints: waypoints || [],
+    wpIndex: 0
+  };
+  guardias.push(g);
+  _ctx.io.emit('guardiaNew', { id: g.id, tipo: g.tipo, x: g.x, y: g.y, dir: g.dir, hp: g.hp, maxHp: g.maxHp });
+  return g;
+}
+
+// ── Init ──
+function init(io, ctx){
+  _ctx = { io, ...ctx, guardias: guardias };
+  // 2 caballeros en Puerta A (este)
+  crearCaballero(PUERTA_A.x - 30, PUERTA_A.y - 40, 'right', 'A');
+  crearCaballero(PUERTA_A.x - 30, PUERTA_A.y + 40, 'right', 'A');
+  // 2 caballeros en Puerta B (sur)
+  crearCaballero(PUERTA_B.x - 40, PUERTA_B.y + 30, 'down', 'B');
+  crearCaballero(PUERTA_B.x + 40, PUERTA_B.y + 30, 'down', 'B');
+  // Clérigo: spawn cerca de los caballeros de puerta A
+  const SPAWN_CLERIGO = { x: PUERTA_A.x - 100, y: PUERTA_A.y - 60 };
+  const wp = [
+    SPAWN_CLERIGO,
+    { x: PUERTA_A.x - 100, y: PUERTA_A.y },
+    { x: 1050, y: 1250 },
+    { x: 851,  y: 1057 },
+    { x: 750,  y: 1400 },
+    { x: PUERTA_B.x, y: PUERTA_B.y },
+    { x: 750,  y: 1400 },
+    { x: 851,  y: 1057 },
+    { x: 1050, y: 1250 },
+    SPAWN_CLERIGO
+  ];
+  crearClerigo(SPAWN_CLERIGO.x, SPAWN_CLERIGO.y, wp);
+  console.log('[GUARDIAS] ' + guardias.length + ' NPCs creados (4 caballeros + 1 clerigo)');
+}
+
+// ── Helpers de combate ──
+function esEnemigoDeCiudad(obj){
+  if (!obj || obj === null) return false;
+  if (obj.isAlly === true) return false;
+  if (obj.isAlive === false) return false;
+  return true;
+}
+
+function buscarEnemigoCercano(g){
+  let mejor = null, mejorDist = g.rangoDeteccion;
+  const arr = _ctx.esqueletos || [];
+  for (let i = 0; i < arr.length; i++){
+    const e = arr[i];
+    if (!esEnemigoDeCiudad(e)) continue;
+    if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x, e.y)) continue;
+    const d = dist(g.x, g.y, e.x, e.y);
+    if (d < mejorDist){ mejorDist = d; mejor = e; }
+  }
+  const inv = _ctx.invocadores || [];
+  for (let i = 0; i < inv.length; i++){
+    const e = inv[i];
+    if (!e || e.isAlive === false) continue;
+    if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x, e.y)) continue;
+    const d = dist(g.x, g.y, e.x, e.y);
+    if (d < mejorDist){ mejorDist = d; mejor = e; }
+  }
+  const dl = _ctx.demonlord;
+  if (dl && dl.isAlive && !(_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(dl.x, dl.y))){
+    const d = dist(g.x, g.y, dl.x, dl.y);
+    if (d < mejorDist){ mejorDist = d; mejor = dl; }
+  }
+  return mejor;
+}
+
+function danarEnemigo(g, target, dmg){
+  if (_ctx.esqueletos && _ctx.esqueletos.indexOf(target) !== -1 && _ctx.daniarEsqueleto){
+    _ctx.daniarEsqueleto(target, g.id, dmg, 'fisico');
+    return;
+  }
+  if (_ctx.invocadores && _ctx.invocadores.indexOf(target) !== -1 && _ctx.daniarInvocador){
+    _ctx.daniarInvocador(target.id, dmg, g.id);
+    return;
+  }
+  if (target === _ctx.demonlord){
+    target.hp = Math.max(0, (target.hp || 0) - dmg);
+    if (target.hp <= 0) target.isAlive = false;
+  }
+}
+
+// ── IA Caballero ──
+function updateCaballero(g, dt){
+  if (g.estado === 'DEAD') return;
+  g.cooldownAtaque -= dt;
+  g.cooldownFilo = (g.cooldownFilo || 0) - dt;
+
+  // FILO PENETRANTE: si está acorralado (3+ enemigos cerca)
+  if (g.cooldownFilo <= 0) {
+    let acorraladores = 0;
+    const arrFilo = _ctx.esqueletos || [];
+    for (let i = 0; i < arrFilo.length; i++) {
+      const e = arrFilo[i];
+      if (!esEnemigoDeCiudad(e)) continue;
+      if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x, e.y)) continue;
+      if (dist(g.x, g.y, e.x, e.y) <= 120) acorraladores++;
+    }
+    if (acorraladores >= 3) {
+      g.cooldownFilo = 8000;
+      g.dir = dirDesde(0, 1);
+      _ctx.io.emit('guardiaCast', { id: g.id, skill: 'filo_penetrante', dir: g.dir });
+      for (let i = 0; i < arrFilo.length; i++) {
+        const e = arrFilo[i];
+        if (!esEnemigoDeCiudad(e)) continue;
+        if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x, e.y)) continue;
+        if (dist(g.x, g.y, e.x, e.y) <= 150) { danarEnemigo(g, e, 80); }
+      }
+      console.log('[GUARDIA] ' + g.id + ' uso FILO PENETRANTE (' + acorraladores + ' enemigos)');
+      return;
+    }
+  }
+
+  const enemigo = buscarEnemigoCercano(g);
+
+  if (g.estado === 'IDLE'){
+    if (enemigo){ g.estado = 'CHASE'; }
+    else { return; }
+  }
+
+  if (g.estado === 'CHASE'){
+    if (!enemigo){
+      const otro = buscarEnemigoCercano(g);
+      if (!otro){ g.estado = 'RETURN'; return; }
+      enemigo = otro;
+    }
+    const dx = enemigo.x - g.x, dy = enemigo.y - g.y;
+    const d = Math.hypot(dx, dy);
+    g.dir = dirDesde(dx, dy);
+    if (d > g.rangoMelee){
+      const nx = g.x + (dx/d) * g.velocidad;
+      const ny = g.y + (dy/d) * g.velocidad;
+      if (dist(nx, ny, g.homeX, g.homeY) <= g.leash){
+        g.x = nx; g.y = ny;
+        emitirMovimiento(g, true);
+      } else { g.estado = 'RETURN'; }
+    } else {
+      g.estado = 'ATTACK';
+    }
+  }
+
+  if (g.estado === 'ATTACK'){
+    if (!enemigo){
+      const otro = buscarEnemigoCercano(g);
+      if (otro){ g.estado = 'CHASE'; return; }
+      g.estado = 'RETURN';
+      return;
+    }
+    const distActual = dist(g.x, g.y, enemigo.x, enemigo.y);
+    if (distActual > g.rangoMelee){
+      g.estado = 'CHASE';
+      return;
+    }
+    g.dir = dirDesde(enemigo.x - g.x, enemigo.y - g.y);
+    if (g.cooldownAtaque <= 0){
+      g.cooldownAtaque = 1000;
+      _ctx.io.emit('guardiaAttack', { id: g.id, targetId: enemigo.id || null, dir: g.dir });
+      danarEnemigo(g, enemigo, 100);
+    }
+    emitirMovimiento(g, false);
+  }
+
+  if (g.estado === 'RETURN'){
+    const dx = g.homeX - g.x, dy = g.homeY - g.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 4){
+      g.x = g.homeX; g.y = g.homeY;
+      g.dir = g.puerta === 'A' ? 'right' : 'down';
+      g.estado = 'IDLE';
+      emitirMovimiento(g, false);
+    } else {
+      g.dir = dirDesde(dx, dy);
+      g.x += (dx/d) * g.velocidad;
+      g.y += (dy/d) * g.velocidad;
+      emitirMovimiento(g, true);
+    }
+  }
+}
+
+// ── IA Clérigo ──
+function puedeUsar(g, key, cd){
+  const ahora = Date.now();
+  if (!g.cooldowns[key] || ahora - g.cooldowns[key] >= cd){
+    g.cooldowns[key] = ahora;
+    return true;
+  }
+  return false;
+}
+
+function jugadorAliadoCercano(g, radio, filtro){
+  let mejor = null, mejorVal = Infinity;
+  for (let id in _ctx.players){
+    const p = _ctx.players[id];
+    if (!p || !p.isAlive || p.hp <= 0) continue;
+    if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(p.x, p.y)) continue;
+    const d = dist(g.x, g.y, p.x, p.y);
+    if (d > radio) continue;
+    if (filtro && !filtro(p, d)) continue;
+    if (d < mejorVal){ mejorVal = d; mejor = p; }
+  }
+  return mejor;
+}
+
+function curarJugador(g, target){
+  const ahora = Date.now();
+  const curacion = Math.floor(target.maxHp * 0.30);
+  const hpAntes = target.hp;
+  target.hp = Math.min(target.maxHp, target.hp + curacion);
+  const real = target.hp - hpAntes;
+  _ctx.io.emit('clerigoCuraEffect', {
+    curadorId: g.id, curadorNombre: 'Clerigo Guardian',
+    targetId: target.id, targetNombre: target.name,
+    x: target.x, y: target.y, curacion: real
+  });
+  _ctx.io.to(target.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Clerigo Guardian te curo ' + real + ' HP' });
+  g.cooldowns['cura'] = ahora;
+}
+
+function aplicarBuff(g, target, tipo, valor, duracionMs){
+  if (!target.buffs) target.buffs = {};
+  target.buffs[tipo] = { fin: Date.now() + duracionMs, valor: valor };
+  _ctx.io.emit('clerigoBuffEffect', {
+    curadorId: g.id, curadorNombre: 'Clerigo Guardian',
+    targetId: target.id, targetNombre: target.name,
+    tipoBuff: tipo, valor: valor
+  });
+  _ctx.io.to(target.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Clerigo Guardian te aplico ' + tipo });
+  g.cooldowns[tipo] = Date.now();
+}
+
+function updateClerigo(g, dt){
+  if (g.estado === 'DEAD') return;
+  if (!g.estado) g.estado = 'IDLE';
+  if (g.estado === 'PATRULLA') g.estado = 'IDLE';
+  g.cooldownAtaque = (g.cooldownAtaque || 0) - dt;
+
+  // Buscar enemigo mas cercano
+  let enemigo = null, mejorD = 9999;
+  const arr = _ctx.esqueletos || [];
+  for (let i=0;i<arr.length;i++){
+    const e = arr[i];
+    if (!esEnemigoDeCiudad(e)) continue;
+    if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x,e.y)) continue;
+    const d = dist(g.x,g.y,e.x,e.y);
+    if (d < mejorD){ mejorD = d; enemigo = e; }
+  }
+  const invArr = _ctx.invocadores || [];
+  for (let i=0;i<invArr.length;i++){
+    const e = invArr[i];
+    if (!e || e.isAlive === false) continue;
+    if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x,e.y)) continue;
+    const d = dist(g.x,g.y,e.x,e.y);
+    if (d < mejorD){ mejorD = d; enemigo = e; }
+  }
+  if (_ctx.demonlord && _ctx.demonlord.isAlive && !(_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(_ctx.demonlord.x, _ctx.demonlord.y))) {
+    const d = dist(g.x, g.y, _ctx.demonlord.x, _ctx.demonlord.y);
+    if (d < mejorD) { mejorD = d; enemigo = _ctx.demonlord; }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // PRIORIDAD 1: HUIR si un enemigo le apunta y esta cerca (<200px)
+  // ═══════════════════════════════════════════════════════════
+  if (enemigo && mejorD < 200) {
+    let enemigoApuntandoAlClerigo = false;
+    for (let ti = 0; ti < arr.length; ti++) {
+      const et = arr[ti];
+      if (!esEnemigoDeCiudad(et)) continue;
+      if (dist(g.x, g.y, et.x, et.y) > 200) continue;
+      if (et.targetId === g.id) { enemigoApuntandoAlClerigo = true; break; }
+    }
+    if (enemigoApuntandoAlClerigo) {
+      huirDeEnemigo(g, enemigo);
+      return;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // PRIORIDAD 2: CURAR a aliado herido (<50% HP)
+  // ═══════════════════════════════════════════════════════════
+  if (puedeUsar(g, 'cura', 8000)) {
+    const herido = jugadorAliadoCercano(g, g.rangoCura, function(p){ return (p.hp / p.maxHp) < 0.5; });
+    if (herido) {
+      const dHerido = dist(g.x, g.y, herido.x, herido.y);
+      g.dir = dirDesde(herido.x - g.x, herido.y - g.y);
+      if (dHerido > 200) {
+        g.x += (herido.x - g.x) / dHerido * g.velocidad;
+        g.y += (herido.y - g.y) / dHerido * g.velocidad;
+        emitirMovimiento(g, true);
+        return;
+      }
+      _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_cura', targetId: herido.id, dir: g.dir });
+      curarJugador(g, herido);
+      return;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // PRIORIDAD 3: AUTO-BUFF de ataque magico (para pegar mas con Photon)
+  // ═══════════════════════════════════════════════════════════
+  if (puedeUsar(g, 'atkMagico', 20000)) {
+    if (!g.buffs || !g.buffs.atkMagico || Date.now() > g.buffs.atkMagico.fin) {
+      if (!g.buffs) g.buffs = {};
+      g.buffs.atkMagico = { fin: Date.now() + 15000, valor: 0.25 };
+      _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_atkmag', targetId: g.id, dir: g.dir });
+      _ctx.io.emit('clerigoBuffEffect', { curadorId: g.id, curadorNombre: 'Clerigo Guardian', targetId: g.id, targetNombre: 'Clerigo Guardian', tipoBuff: 'atkMagico', valor: 0.25 });
+      console.log('[GUARDIA] ' + g.id + ' se auto-buffeo con atkMagico (+25% dano)');
+      return;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // PRIORIDAD 4: BUFF a aliados en combate sin buff
+  // ═══════════════════════════════════════════════════════════
+  if (puedeUsar(g, 'atkFisico', 20000)) {
+    const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
+      return p.enCombate && !p.buffs?.atkFisico &&
+        (p.className === 'CABALLERO' || p.className === 'WARRIOR' || p.className === 'BARBARO');
+    });
+    if (obj) {
+      const dObj = dist(g.x, g.y, obj.x, obj.y);
+      g.dir = dirDesde(obj.x - g.x, obj.y - g.y);
+      if (dObj > 200) {
+        g.x += (obj.x - g.x) / dObj * g.velocidad;
+        g.y += (obj.y - g.y) / dObj * g.velocidad;
+        emitirMovimiento(g, true);
+        return;
+      }
+      _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_atkfis', targetId: obj.id, dir: g.dir });
+      aplicarBuff(g, obj, 'atkFisico', 0.25, 15000);
+      return;
+    }
+  }
+
+  if (puedeUsar(g, 'buffMagicoAliado', 20000)) {
+    const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
+      return p.enCombate && !p.buffs?.atkMagico &&
+        (p.className === 'MAGO' || p.className === 'NECROMANCER' || p.className === 'CLERIGO');
+    });
+    if (obj && obj.id !== g.id) {
+      const dObj = dist(g.x, g.y, obj.x, obj.y);
+      g.dir = dirDesde(obj.x - g.x, obj.y - g.y);
+      if (dObj > 200) {
+        g.x += (obj.x - g.x) / dObj * g.velocidad;
+        g.y += (obj.y - g.y) / dObj * g.velocidad;
+        emitirMovimiento(g, true);
+        return;
+      }
+      _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_atkmag', targetId: obj.id, dir: g.dir });
+      aplicarBuff(g, obj, 'atkMagico', 0.25, 15000);
+      return;
+    }
+  }
+
+  if (puedeUsar(g, 'deffis', 20000)) {
+    const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
+      return p.enCombate && !p.buffs?.defFisica;
+    });
+    if (obj) {
+      const dObj = dist(g.x, g.y, obj.x, obj.y);
+      g.dir = dirDesde(obj.x - g.x, obj.y - g.y);
+      if (dObj > 200) {
+        g.x += (obj.x - g.x) / dObj * g.velocidad;
+        g.y += (obj.y - g.y) / dObj * g.velocidad;
+        emitirMovimiento(g, true);
+        return;
+      }
+      _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_deffis', targetId: obj.id, dir: g.dir });
+      aplicarBuff(g, obj, 'defFisica', 0.20, 15000);
+      return;
+    }
+  }
+
+  if (puedeUsar(g, 'defmag', 20000)) {
+    const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
+      return p.enCombate && !p.buffs?.defMagica;
+    });
+    if (obj) {
+      const dObj = dist(g.x, g.y, obj.x, obj.y);
+      g.dir = dirDesde(obj.x - g.x, obj.y - g.y);
+      if (dObj > 200) {
+        g.x += (obj.x - g.x) / dObj * g.velocidad;
+        g.y += (obj.y - g.y) / dObj * g.velocidad;
+        emitirMovimiento(g, true);
+        return;
+      }
+      _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_defmag', targetId: obj.id, dir: g.dir });
+      aplicarBuff(g, obj, 'defMagica', 0.20, 15000);
+      return;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // PRIORIDAD 5: ORACION si hay 2+ aliados en combate
+  // ═══════════════════════════════════════════════════════════
+  if (puedeUsar(g, 'oracion', 30000)) {
+    let aliadosCombate = 0;
+    for (let id in _ctx.players) {
+      const p = _ctx.players[id];
+      if (!p || !p.isAlive) continue;
+      if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(p.x, p.y)) continue;
+      if (p.enCombate && dist(g.x, g.y, p.x, p.y) <= g.rangoBuff) aliadosCombate++;
+    }
+    if (aliadosCombate >= 2) {
+      _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_oracion', dir: g.dir });
+      for (let id in _ctx.players) {
+        const p = _ctx.players[id];
+        if (!p || !p.isAlive) continue;
+        if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(p.x, p.y)) continue;
+        if (dist(g.x, g.y, p.x, p.y) <= g.rangoBuff) {
+          if (!p.buffs) p.buffs = {};
+          p.buffs.oracion = { fin: Date.now() + 10000, danoBonus: 0.20, defBonus: 0.15 };
+        }
+      }
+      _ctx.io.emit('clerigoOracionEffect', { curadorId: g.id, curadorNombre: 'Clerigo Guardian', afectados: Object.keys(_ctx.players), x: g.x, y: g.y });
+      console.log('[GUARDIA] ' + g.id + ' uso ORACION (' + aliadosCombate + ' aliados en combate)');
+      return;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // PRIORIDAD 6: PHOTON si hay enemigo cerca (<500px)
+  // Cooldown 4s para no spamear
+  // ═══════════════════════════════════════════════════════════
+  if (enemigo && mejorD < 250) {
+    // Si el enemigo esta a mas de 200px, caminar hacia el hasta estar en rango de Photon
+    if (mejorD > 200) {
+      const dxE = enemigo.x - g.x, dyE = enemigo.y - g.y;
+      const dE = Math.hypot(dxE, dyE);
+      g.dir = dirDesde(dxE, dyE);
+      g.x += (dxE/dE) * g.velocidad;
+      g.y += (dyE/dE) * g.velocidad;
+      emitirMovimiento(g, true);
+      return;
+    }
+    g.dir = dirDesde(enemigo.x - g.x, enemigo.y - g.y);
+    if (g.cooldownAtaque <= 0 && puedeUsar(g, 'photon', 4000)) {
+      g.cooldownAtaque = 4000; // 4s de cooldown (antes 2000)
+      const enemigoRef = enemigo;
+      let dmgPhoton = 40;
+      if (g.buffs && g.buffs.atkMagico && Date.now() < g.buffs.atkMagico.fin) {
+        dmgPhoton = Math.floor(dmgPhoton * (1 + g.buffs.atkMagico.valor));
+      }
+      const RADIO_EXPLOSION = 60;
+      _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_photon', targetId: enemigoRef.id, dir: g.dir });
+      setTimeout(function(){
+        if (!g || g.estado === 'DEAD') return;
+        if (!enemigoRef || enemigoRef.isAlive === false) return;
+        const cx = enemigoRef.x, cy = enemigoRef.y;
+        _ctx.io.emit('clerigoPhotonEffect', {
+          curadorId: g.id,
+          curadorNombre: 'Clerigo Guardian',
+          targetId: enemigoRef.id,
+          targetNombre: enemigoRef.nombre || 'Enemigo',
+          targetX: cx, targetY: cy,
+          dano: dmgPhoton
+        });
+        let impactos = 0;
+        const arrDmg = _ctx.esqueletos || [];
+        for (let i = 0; i < arrDmg.length; i++) {
+          const e = arrDmg[i];
+          if (!e || e.isAlive === false || e.isAlly === true) continue;
+          if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x, e.y)) continue;
+          if (dist(cx, cy, e.x, e.y) <= RADIO_EXPLOSION) {
+            if (_ctx.daniarEsqueleto) _ctx.daniarEsqueleto(e, g.id, dmgPhoton, 'luz');
+            impactos++;
+          }
+        }
+        const invDmg = _ctx.invocadores || [];
+        for (let i = 0; i < invDmg.length; i++) {
+          const e = invDmg[i];
+          if (!e || e.isAlive === false) continue;
+          if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x, e.y)) continue;
+          if (dist(cx, cy, e.x, e.y) <= RADIO_EXPLOSION) {
+            if (_ctx.daniarInvocador) _ctx.daniarInvocador(e.id, dmgPhoton, g.id);
+            impactos++;
+          }
+        }
+        if (_ctx.demonlord && _ctx.demonlord.isAlive && dist(cx, cy, _ctx.demonlord.x, _ctx.demonlord.y) <= RADIO_EXPLOSION + 20) {
+          _ctx.demonlord.hp = Math.max(0, (_ctx.demonlord.hp || 0) - dmgPhoton);
+          if (_ctx.demonlord.hp <= 0) _ctx.demonlord.isAlive = false;
+          impactos++;
+        }
+        console.log('[GUARDIA] ' + g.id + ' lanzo PHOTON contra ' + (enemigoRef.id || 'demonlord') + ' (' + dmgPhoton + ' dmg a ' + impactos + ' enemigos)');
+      }, 800);
+    }
+    emitirMovimiento(g, false);
+    return;
+  } else {
+    // Hay enemigo pero cooldown de Photon no listo: patrullar (no quedarse quieto)
+    return clerigoSupport(g, dt);
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // PRIORIDAD 7: PATRULLAR
+  // ═══════════════════════════════════════════════════════════
+  return clerigoSupport(g, dt);
+}
+// ── SUPPORT: patrullar cuando no hay nada urgente ──
+function clerigoSupport(g, dt) {
+  const wp = g.waypoints[g.wpIndex];
+  if (!wp) return;
+  const dx = wp.x - g.x, dy = wp.y - g.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 6){
+    g.wpIndex = (g.wpIndex + 1) % g.waypoints.length;
+    emitirMovimiento(g, false);
+  } else {
+    g.dir = dirDesde(dx, dy);
+    g.x += (dx/d) * g.velocidad;
+    g.y += (dy/d) * g.velocidad;
+    emitirMovimiento(g, true);
+  }
+}
+function emitirMovimiento(g, isMoving){
+  _ctx.io.emit('guardiaMoved', { id: g.id, x: Math.round(g.x), y: Math.round(g.y), dir: g.dir, isMoving: !!isMoving });
+}
+
+// ── Update global ──
+function update(dt){
+  if (!_ctx) return;
+  _tick++;
+  for (let i = 0; i < guardias.length; i++){
+    const g = guardias[i];
+    if (g.tipo === 'caballero') updateCaballero(g, dt);
+    else updateClerigo(g, dt);
+  }
+  if (_tick % 5 === 0){
+    for (let i = 0; i < guardias.length; i++){
+      const g = guardias[i];
+      if (g.estado === 'DEAD') continue;
+      const seMovio = (g._lastX !== undefined) && (Math.abs(g.x - g._lastX) > 0.5 || Math.abs(g.y - g._lastY) > 0.5);
+      g._lastX = g.x;
+      g._lastY = g.y;
+      _ctx.io.emit('guardiaMoved', { id: g.id, x: Math.round(g.x), y: Math.round(g.y), dir: g.dir, isMoving: seMovio });
+    }
+  }
+}
+
+// ── DAÑAR GUARDIA ──
+function danarGuardia(g, dano, atacanteId){
+  if (!g || g.estado === 'DEAD') return;
+  g.hp = Math.max(0, g.hp - dano);
+  if (_ctx && _ctx.io) {
+    _ctx.io.emit('guardiaDamaged', { id: g.id, x: g.x, y: g.y, dmg: dano, hp: g.hp, maxHp: g.maxHp });
+  }
+  if (g.hp <= 0) {
+    g.estado = 'DEAD';
+    if (_ctx && _ctx.io) _ctx.io.emit('guardiaDeath', { id: g.id, x: g.x, y: g.y, tipo: g.tipo });
+    setTimeout(function(){
+      g.hp = g.maxHp;
+      g.estado = 'IDLE';
+      g.x = g.homeX;
+      g.y = g.homeY;
+      if (_ctx && _ctx.io) {
+        _ctx.io.emit('guardiaRespawn', { id: g.id, x: g.x, y: g.y, hp: g.hp, maxHp: g.maxHp });
+        _ctx.io.emit('guardiaNew', { id: g.id, tipo: g.tipo, x: g.x, y: g.y, dir: g.dir, hp: g.hp, maxHp: g.maxHp });
+      }
+      console.log('[GUARDIA] ' + g.id + ' respawneo');
+    }, 30000);
+    console.log('[GUARDIA] ' + g.id + ' murio');
+  }
+}
+
+module.exports = { init, update, guardias, danarGuardia };

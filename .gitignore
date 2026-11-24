@@ -7,14 +7,16 @@ package-lock.json
 *.bak_*
 *.bak*
 *.backup
-*.backup-*
+*.backup*
 _backups/
+saveserver.js.txt
 
 # Datos de persistencia
 inventarios.json
 pilares.json
 ligas.json
 academia_persistencia.json
+recompensas_persistencia.json
 
 # Logs
 server_log.txt
