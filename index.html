@@ -1787,19 +1787,43 @@ class NevadoScene extends Phaser.Scene {
                 .setDepth(y);
         }
 
-        this.add.particles(0, 0, 'particula_nieve', {
-            x: { min: 0, max: this.scale.width },
-            y: { min: -40, max: -10 },
-            speedY: { min: 30, max: 70 },
-            speedX: { min: -15, max: 15 },
-            scale: { start: 1.1, end: 0.15 },
-            alpha: { start: 0.9, end: 0 },
-            lifespan: 9000,
-            frequency: 35,
-            quantity: 2,
-            maxParticles: 180,
-            tint: [0xffffff, 0xeeeeff, 0xddddff]
+        // Nieve ambiente: pocos copos, lentos y sutiles
+        const anchoPantalla = this.scale.width;
+        const altoPantalla = this.scale.height;
+        const vidaFondo = Math.min(36000, Math.max(18000, Math.round((altoPantalla / 20) * 1000)));
+        this.nieveFondo = this.add.particles(0, 0, 'particula_nieve', {
+            x: { min: -20, max: anchoPantalla + 20 },
+            y: { min: -30, max: -10 },
+            speedY: { min: 16, max: 30 },
+            speedX: { min: -12, max: 12 },
+            scale: { min: 0.35, max: 0.7 },
+            alpha: { start: 0.6, end: 0.12 },
+            lifespan: vidaFondo,
+            frequency: 420,
+            quantity: 1,
+            maxParticles: 120,
+            tint: [0xffffff, 0xeef2ff, 0xdfe8ff]
         }).setDepth(9999).setScrollFactor(0);
+
+        // Copos grandes en primer plano: pocos y algo más rápidos para dar profundidad
+        this.nievePrimerPlano = this.add.particles(0, 0, 'particula_nieve', {
+            x: { min: -40, max: anchoPantalla + 40 },
+            y: { min: -60, max: -20 },
+            speedY: { min: 55, max: 95 },
+            speedX: { min: -22, max: 22 },
+            scale: { min: 1.0, max: 1.8 },
+            alpha: { start: 0.6, end: 0.1 },
+            lifespan: 13000,
+            frequency: 950,
+            quantity: 1,
+            maxParticles: 40,
+            tint: [0xffffff, 0xf2f6ff]
+        }).setDepth(200000).setScrollFactor(0);
+
+        // Ventisca: se crea un emisor efímero en cada ráfaga (con viento aleatorio)
+        this.ventiscaActual = null;
+        this.ventiscaActiva = false;
+        this.programarVentisca(true);
 
         this.prefijoAnim = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
         this.avatar = this.physics.add.sprite(1500, 2700, player.texture.key, player.frame.name)
@@ -1830,6 +1854,59 @@ class NevadoScene extends Phaser.Scene {
         this.cursorNevado = this.input.keyboard.createCursorKeys();
 
         mostrarMensaje('🌨️ Ciudad Nevada', 'exito');
+    }
+
+    programarVentisca(primer) {
+        const espera = primer ? Phaser.Math.Between(20000, 38000) : Phaser.Math.Between(32000, 65000);
+        this.time.delayedCall(espera, () => this.iniciarVentisca());
+    }
+
+    iniciarVentisca() {
+        if (!this.scene.isActive() || this.ventiscaActiva) return;
+        this.ventiscaActiva = true;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const dur = Phaser.Math.Between(6000, 11000);
+        this.ventiscaActual = this.add.particles(0, 0, 'particula_nieve', {
+            x: { min: -60, max: this.scale.width + 60 },
+            y: { min: -40, max: -10 },
+            speedY: { min: 85, max: 150 },
+            speedX: dir > 0 ? { min: 90, max: 170 } : { min: -170, max: -90 },
+            scale: { min: 0.5, max: 1.0 },
+            alpha: { start: 0.7, end: 0.08 },
+            lifespan: 8000,
+            frequency: 600,
+            quantity: 2,
+            maxParticles: 900,
+            tint: [0xffffff, 0xeef4ff]
+        }).setDepth(9998).setScrollFactor(0);
+        this.tweens.addCounter({
+            from: 600, to: 22, duration: 2000, ease: 'Sine.easeIn',
+            onUpdate: (tw) => { if (this.ventiscaActual) this.ventiscaActual.frequency = tw.getValue(); }
+        });
+        this.tweens.addCounter({
+            from: this.nievePrimerPlano.frequency, to: 380, duration: 2000, ease: 'Sine.easeIn',
+            onUpdate: (tw) => { this.nievePrimerPlano.frequency = tw.getValue(); }
+        });
+        this.time.delayedCall(dur, () => {
+            this.tweens.addCounter({
+                from: 22, to: 700, duration: 2200, ease: 'Sine.easeOut',
+                onUpdate: (tw) => { if (this.ventiscaActual) this.ventiscaActual.frequency = tw.getValue(); }
+            });
+            this.tweens.addCounter({
+                from: this.nievePrimerPlano.frequency, to: 950, duration: 2600, ease: 'Sine.easeOut',
+                onUpdate: (tw) => { this.nievePrimerPlano.frequency = tw.getValue(); }
+            });
+            this.time.delayedCall(2400, () => {
+                if (this.ventiscaActual) {
+                    try { this.ventiscaActual.stop(); } catch (e) {}
+                    this.time.delayedCall(4500, () => {
+                        if (this.ventiscaActual) { this.ventiscaActual.destroy(); this.ventiscaActual = null; }
+                    });
+                }
+                this.ventiscaActiva = false;
+                this.programarVentisca(false);
+            });
+        });
     }
 
     update() {
