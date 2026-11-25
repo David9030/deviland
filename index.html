@@ -2366,7 +2366,9 @@ class NevadoScene extends Phaser.Scene {
         }
         const t = this.teclasNevado, c = this.cursorNevado;
         let vx = 0, vy = 0;
-        const vel = 240 * (t.shift && t.shift.isDown ? 1.6 : 1);
+        // Misma velocidad que en el mapa principal
+        const velBase = getVelocidadActual();
+        const vel = (t.shift && t.shift.isDown ? velBase * 1.8 : velBase) * (playerAguante <= 0 ? 0.2 : 1);
         if (t.a.isDown || c.left.isDown) { vx = -vel; this.avatar.lastDir = 'Izquierda'; }
         else if (t.d.isDown || c.right.isDown) { vx = vel; this.avatar.lastDir = 'Derecha'; }
         if (t.w.isDown || c.up.isDown) { vy = -vel; this.avatar.lastDir = 'Arriba'; }
@@ -7997,34 +7999,40 @@ socket.on('meteoroVisualRemoto', (data) => {
 // ─── Photon: explosión + knockback (ya existente, sin cambios) ───
 socket.on('clerigoPhotonEffect', (data) => {
     if (!currentScene) return;
+    let escenaEfecto = currentScene;
+    if (data.mapa === 'nevado' && enMapaNevado && currentScene.scene) {
+        const nevEf = currentScene.scene.get('nevado');
+        if (nevEf && nevEf.scene.isActive()) escenaEfecto = nevEf;
+    }
+    if (!escenaEfecto) return;
     const origenX = data.targetX;
     const origenY = data.targetY - 20;
 
-    const photon = currentScene.add.sprite(origenX, origenY, 'photon_frame_1');
+    const photon = escenaEfecto.add.sprite(origenX, origenY, 'photon_frame_1');
     photon.setScale(0.85);
     photon.setDepth(data.targetY + 100);
     photon.setOrigin(0.5, 0.5);
     if (photon.body) {
         photon.body.enable = false;
         photon.body.setVelocity(0, 0);
-        currentScene.physics.world.remove(photon.body);
+        escenaEfecto.physics.world.remove(photon.body);
         photon.body = null;
     }
     photon.play('photon_explosion');
 
     photon.once('animationcomplete', () => {
         if (photon && photon.active) photon.destroy();
-        crearExplosionPhoton(origenX, origenY);
+        crearExplosionPhoton(origenX, origenY, escenaEfecto);
     });
 
-    currentScene.time.delayedCall(700, () => {
+    escenaEfecto.time.delayedCall(700, () => {
         if (photon && photon.active) {
             photon.destroy();
-            crearExplosionPhoton(origenX, origenY);
+            crearExplosionPhoton(origenX, origenY, escenaEfecto);
         }
     });
 
-    crearTextoDmg(currentScene, origenX, origenY - 30, `✨ ${data.dano}`, '#ffdd00', '26px');
+    crearTextoDmg(escenaEfecto, origenX, origenY - 30, `✨ ${data.dano}`, '#ffdd00', '26px');
 });
 
 // ─── Buffs del Clérigo ───
@@ -8093,14 +8101,15 @@ setInterval(() => {
 }, 1000);
 
 // ─── Explosión Photon (igual que antes, sin cambios) ───
-function crearExplosionPhoton(x, y) {
-    if (!currentScene) return;
+function crearExplosionPhoton(x, y, scene) {
+    const sc = scene || currentScene;
+    if (!sc) return;
     const RADIO_EXPLOSION = 45;
     const FUERZA_KNOCKBACK = 28;
 
-    const flash = currentScene.add.circle(x, y, 8, 0xffffff, 0.95);
+    const flash = sc.add.circle(x, y, 8, 0xffffff, 0.95);
     flash.setDepth(y + 200);
-    currentScene.tweens.add({
+    sc.tweens.add({
         targets: flash,
         radius: RADIO_EXPLOSION,
         alpha: 0,
@@ -8109,10 +8118,10 @@ function crearExplosionPhoton(x, y) {
         onComplete: () => { if (flash && flash.active) flash.destroy(); }
     });
 
-    const anillo = currentScene.add.circle(x, y, 6, 0xffffff, 0);
+    const anillo = sc.add.circle(x, y, 6, 0xffffff, 0);
     anillo.setStrokeStyle(4, 0xffffee, 0.9);
     anillo.setDepth(y + 201);
-    currentScene.tweens.add({
+    sc.tweens.add({
         targets: anillo,
         radius: RADIO_EXPLOSION * 1.1,
         alpha: 0,
@@ -8123,11 +8132,11 @@ function crearExplosionPhoton(x, y) {
 
     for (let i = 0; i < 8; i++) {
         const angulo = (i / 8) * Math.PI * 2;
-        const rayo = currentScene.add.line(0, 0, x, y, x + Math.cos(angulo) * 10, y + Math.sin(angulo) * 10, 0xffffcc, 0.9);
+        const rayo = sc.add.line(0, 0, x, y, x + Math.cos(angulo) * 10, y + Math.sin(angulo) * 10, 0xffffcc, 0.9);
         rayo.setLineWidth(2, 2);
         rayo.setDepth(y + 202);
         rayo.setOrigin(0, 0);
-        currentScene.tweens.add({
+        sc.tweens.add({
             targets: rayo,
             x: Math.cos(angulo) * RADIO_EXPLOSION,
             y: Math.sin(angulo) * RADIO_EXPLOSION,
@@ -8147,7 +8156,7 @@ function crearExplosionPhoton(x, y) {
             const fuerza = FUERZA_KNOCKBACK * factor;
             const angulo = Math.atan2(esq.y - y, esq.x - x);
             esq.setTint(0xffffaa);
-            currentScene.tweens.add({
+            sc.tweens.add({
                 targets: esq,
                 x: esq.x + Math.cos(angulo) * fuerza,
                 y: esq.y + Math.sin(angulo) * fuerza,
@@ -8169,7 +8178,7 @@ function crearExplosionPhoton(x, y) {
             const fuerza = FUERZA_KNOCKBACK * factor * 0.7;
             const angulo = Math.atan2(inv.y - y, inv.x - x);
             inv.setTint(0xffffaa);
-            currentScene.tweens.add({
+            sc.tweens.add({
                 targets: inv,
                 x: inv.x + Math.cos(angulo) * fuerza,
                 y: inv.y + Math.sin(angulo) * fuerza,

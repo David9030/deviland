@@ -5037,22 +5037,33 @@ socket.on('meteoroHit', (data) => {
 
         // â•â•â• FIX: buscar el enemigo MÃS CERCANO para el origen del rayo
         // (igual que trueno, pero DESPUÃ‰S danamos a TODOS en el radio de explosion)
+        const enNevado = (jugadoresEnMapa[socket.id] || 'principal') === 'nevado';
         let objetivoCentro = null, menorDist = 400, tipoCentro = null, idCentro = null;
-        for (let e of esqueletos) {
-            if (e.isAlive && !e.isAlly && e.mapa === 'principal') {
-                const d = getDistance(j.x, j.y, e.x, e.y);
-                if (d < menorDist) { menorDist = d; objetivoCentro = e; tipoCentro = 'esqueleto'; idCentro = e.id; }
+        if (enNevado) {
+            const px = (j.nevadoX !== undefined) ? j.nevadoX : 1500;
+            const py = (j.nevadoY !== undefined) ? j.nevadoY : 2700;
+            for (const el of elementales) {
+                if (!el.isAlive) continue;
+                const d = getDistance(px, py, el.x, el.y);
+                if (d < menorDist) { menorDist = d; objetivoCentro = el; tipoCentro = 'elemental'; idCentro = el.id; }
             }
-        }
-        for (let inv of invocadores) {
-            if (inv.isAlive) {
-                const d = getDistance(j.x, j.y, inv.x, inv.y);
-                if (d < menorDist) { menorDist = d; objetivoCentro = inv; tipoCentro = 'invocador'; idCentro = inv.id; }
+        } else {
+            for (let e of esqueletos) {
+                if (e.isAlive && !e.isAlly && e.mapa === 'principal') {
+                    const d = getDistance(j.x, j.y, e.x, e.y);
+                    if (d < menorDist) { menorDist = d; objetivoCentro = e; tipoCentro = 'esqueleto'; idCentro = e.id; }
+                }
             }
-        }
-        if (demonlord.isAlive && demonlord.hp > 0) {
-            const d = getDistance(j.x, j.y, demonlord.x, demonlord.y);
-            if (d < menorDist) { menorDist = d; objetivoCentro = demonlord; tipoCentro = 'demonlord'; idCentro = 'demonlord'; }
+            for (let inv of invocadores) {
+                if (inv.isAlive) {
+                    const d = getDistance(j.x, j.y, inv.x, inv.y);
+                    if (d < menorDist) { menorDist = d; objetivoCentro = inv; tipoCentro = 'invocador'; idCentro = inv.id; }
+                }
+            }
+            if (demonlord.isAlive && demonlord.hp > 0) {
+                const d = getDistance(j.x, j.y, demonlord.x, demonlord.y);
+                if (d < menorDist) { menorDist = d; objetivoCentro = demonlord; tipoCentro = 'demonlord'; idCentro = 'demonlord'; }
+            }
         }
         if (!objetivoCentro) { socket.emit('mensaje', 'âŒ No hay enemigos en rango (400px)'); return; }
 
@@ -5077,6 +5088,19 @@ socket.on('meteoroHit', (data) => {
 
         // â•â•â• Golpear a TODOS los esqueletos enemigos dentro del radio â•â•â•
         let impactos = 0;
+        if (enNevado) {
+            elementales.forEach(el => {
+                if (!el.isAlive) return;
+                if (getDistance(cx, cy, el.x, el.y) > RADIO_EXPLOSION) return;
+                el.hp = Math.max(0, el.hp - danoBase);
+                el.ultimoAtacanteId = socket.id;
+                if (!el.attackers) el.attackers = [];
+                if (!el.attackers.includes(socket.id)) el.attackers.push(socket.id);
+                io.emit('elementalDamaged', { id: el.id, x: Math.round(el.x), y: Math.round(el.y), dmg: danoBase, hp: el.hp, maxHp: el.maxHp });
+                impactos++;
+                if (el.hp <= 0) matarElemental(el, socket.id);
+            });
+        } else {
         esqueletos.forEach(e => {
             if (!e.isAlive || e.isAlly || e.mapa !== 'principal') return;
             const dist = getDistance(cx, cy, e.x, e.y);
@@ -5120,6 +5144,8 @@ socket.on('meteoroHit', (data) => {
             }
         }
 
+        }
+
         // â•â•â• Efecto visual en el punto de impacto â•â•â•
         io.emit('clerigoPhotonEffect', {
             curadorId: socket.id,
@@ -5128,6 +5154,7 @@ socket.on('meteoroHit', (data) => {
             targetType: tipoCentro,
             targetX: cx,
             targetY: cy,
+            mapa: enNevado ? 'nevado' : 'principal',
             dano: danoBase,
             impactos: impactos
         });
