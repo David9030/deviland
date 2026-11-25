@@ -604,6 +604,7 @@ const SAFE_ZONE_CLIENTE = { x: 851, y: 1057, radio: 220 };
 let estabaEnZonaSegura = false;
 
 function estaEnZonaSeguraCliente(x, y) {
+    if (enMapaNevado) return false;
     const dx = x - SAFE_ZONE_CLIENTE.x;
     const dy = y - SAFE_ZONE_CLIENTE.y;
     return Math.sqrt(dx*dx + dy*dy) <= SAFE_ZONE_CLIENTE.radio;
@@ -1854,6 +1855,8 @@ class NevadoScene extends Phaser.Scene {
         this.teclasNevado = this.input.keyboard.addKeys({ w: 'W', a: 'A', s: 'S', d: 'D', shift: 'SHIFT' });
         this.cursorNevado = this.input.keyboard.createCursorKeys();
         this.input.keyboard.on('keydown-SPACE', () => { if (enMapaNevado) this.atacarNevado(); });
+        this.input.keyboard.on('keydown-ESC', () => toggleInventario());
+        this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY) => { let nz = this.cameras.main.zoom; if (deltaY < 0) nz = Math.min(nz + 0.1, 2); else if (deltaY > 0) nz = Math.max(nz - 0.1, 0.5); this.cameras.main.setZoom(nz); });
         // Confirmar apuntado de skills (p. ej. Resurrección del clérigo) con click en Nevada
         this.input.on('pointerup', () => { if (modoApuntarActivo) desactivarModoApuntar(true); });
         this.avatarMuertoNevado = false;
@@ -2422,18 +2425,25 @@ function volverDesdeNevado(nevadoScene, silencioso = false) {
     currentScene.scene.resume();
     if (currentScene.input && currentScene.input.keyboard) currentScene.input.keyboard.resetKeys();
     if (player && player.active) {
+        let destinoX = SPAWN_MAPA_PRINCIPAL.x, destinoY = SPAWN_MAPA_PRINCIPAL.y;
+        let dirSalida = 'Abajo';
+        if (portalANevado && portalANevado.active) {
+            destinoX = portalANevado.x + 70;
+            destinoY = portalANevado.y;
+            dirSalida = 'Izquierda';
+        }
         player.setVelocity(0, 0);
-        player.setPosition(SPAWN_MAPA_PRINCIPAL.x, SPAWN_MAPA_PRINCIPAL.y);
-        player.lastDir = 'Abajo';
+        player.setPosition(destinoX, destinoY);
+        player.lastDir = dirSalida;
         player.setDepth(player.y);
         const prefijo = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
-        if (currentScene.anims.exists(prefijo + '_idle_Abajo')) player.play(prefijo + '_idle_Abajo', true);
+        if (currentScene.anims.exists(prefijo + '_idle_' + dirSalida)) player.play(prefijo + '_idle_' + dirSalida, true);
         currentScene.cameras.main.centerOn(player.x, player.y);
-        if (socket && socket.connected) socket.emit('playerMovement', { x: player.x, y: player.y, dir: 'Abajo', isMoving: false, timestamp: Date.now(), auraVisible: false });
+        if (socket && socket.connected) socket.emit('playerMovement', { x: player.x, y: player.y, dir: dirSalida, isMoving: false, timestamp: Date.now(), auraVisible: false });
     }
     document.body.classList.add('juego-activo');
     reanudarSonidosMapaPrincipal();
-    if (!silencioso) mostrarMensaje('🏠 ¡Has vuelto al inicio del mapa principal!', 'exito');
+    if (!silencioso) mostrarMensaje('🏠 ¡Has vuelto junto al portal de Ciudad Nevada!', 'exito');
     guardarPartida();
 }
 
