@@ -1852,8 +1852,76 @@ class NevadoScene extends Phaser.Scene {
         this.cameras.main.startFollow(this.avatar, true, 0.1, 0.1);
         this.teclasNevado = this.input.keyboard.addKeys({ w: 'W', a: 'A', s: 'S', d: 'D', shift: 'SHIFT' });
         this.cursorNevado = this.input.keyboard.createCursorKeys();
+        this.iniciarViento();
 
         mostrarMensaje('🌨️ Ciudad Nevada', 'exito');
+    }
+
+    iniciarViento() {
+        const ctx = this.sound && this.sound.context;
+        if (!ctx) { this.viento = null; return; }
+        try {
+            if (ctx.state === 'suspended') ctx.resume();
+            const sr = ctx.sampleRate;
+            const buffer = ctx.createBuffer(2, Math.floor(sr * 6), sr);
+            const nSeam = Math.floor(sr * 0.4);
+            for (let ch = 0; ch < 2; ch++) {
+                const data = buffer.getChannelData(ch);
+                let last = 0;
+                for (let i = 0; i < data.length; i++) {
+                    last = 0.97 * last + 0.03 * (Math.random() * 2 - 1);
+                    data[i] = Math.max(-1, Math.min(1, last * 4));
+                }
+                for (let i = 0; i < nSeam; i++) {
+                    const k = i / nSeam;
+                    data[i] = data[data.length - nSeam + i] * (1 - k) + data[i] * k;
+                }
+            }
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            src.loop = true;
+            const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 340; lp.Q.value = 0.5;
+            const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 950; bp.Q.value = 0.7;
+            const gLp = ctx.createGain(); gLp.gain.value = 1;
+            const gBp = ctx.createGain(); gBp.gain.value = 0.32;
+            const master = ctx.createGain(); master.gain.value = 0;
+            src.connect(lp); lp.connect(gLp); gLp.connect(master);
+            src.connect(bp); bp.connect(gBp); gBp.connect(master);
+            master.connect(ctx.destination);
+            const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
+            const lfoGain = ctx.createGain(); lfoGain.gain.value = 120;
+            lfo.connect(lfoGain); lfoGain.connect(lp.frequency);
+            const fx = Math.max(0, window.volumenFX !== undefined ? window.volumenFX : 0.6);
+            this.viento = { ctx, src, lp, bp, master, lfo, volBase: 0.03 * fx, volRafaga: 0.12 * fx };
+            master.gain.setTargetAtTime(this.viento.volBase, ctx.currentTime, 1.5);
+            src.start();
+            lfo.start();
+            this.events.once('shutdown', () => this.detenerViento());
+        } catch (e) { this.viento = null; }
+    }
+
+    ajustarViento(rafaga) {
+        const v = this.viento;
+        if (!v) return;
+        const t = v.ctx.currentTime;
+        try {
+            v.master.gain.setTargetAtTime(rafaga ? v.volRafaga : v.volBase, t, 1.4);
+            v.lp.frequency.setTargetAtTime(rafaga ? 780 : 340, t, 1.4);
+            v.bp.frequency.setTargetAtTime(rafaga ? 1300 : 950, t, 1.4);
+        } catch (e) {}
+    }
+
+    detenerViento() {
+        const v = this.viento;
+        if (!v) return;
+        this.viento = null;
+        const t = v.ctx.currentTime;
+        try {
+            v.master.gain.cancelScheduledValues(t);
+            v.master.gain.setTargetAtTime(0, t, 0.25);
+            v.src.stop(t + 0.9);
+            v.lfo.stop(t + 0.9);
+        } catch (e) {}
     }
 
     programarVentisca(primer) {
@@ -1864,6 +1932,7 @@ class NevadoScene extends Phaser.Scene {
     iniciarVentisca() {
         if (!this.scene.isActive() || this.ventiscaActiva) return;
         this.ventiscaActiva = true;
+        this.ajustarViento(true);
         const dir = Math.random() < 0.5 ? 1 : -1;
         const dur = Phaser.Math.Between(6000, 11000);
         this.ventiscaActual = this.add.particles(0, 0, 'particula_nieve', {
@@ -1888,6 +1957,7 @@ class NevadoScene extends Phaser.Scene {
             onUpdate: (tw) => { this.nievePrimerPlano.frequency = tw.getValue(); }
         });
         this.time.delayedCall(dur, () => {
+            this.ajustarViento(false);
             this.tweens.addCounter({
                 from: 22, to: 700, duration: 2200, ease: 'Sine.easeOut',
                 onUpdate: (tw) => { if (this.ventiscaActual) this.ventiscaActual.frequency = tw.getValue(); }
