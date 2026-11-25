@@ -2139,6 +2139,10 @@ class NevadoScene extends Phaser.Scene {
         const letra = this.dirArchivoElemental(d.dir);
         const estaca = this.add.sprite(d.x, d.y - 12, `estaca_${letra}_1`).setScale(0.9).setDepth(900000);
         estaca.play(`estaca_${letra}`, true);
+        // Como la fireball: orientar la estaca al angulo real del trayecto
+        const angulo = Math.atan2(d.toY - d.y, d.toX - d.x);
+        const anguloBase = { down: Math.PI / 2, up: -Math.PI / 2, right: 0, left: Math.PI }[letra] || 0;
+        estaca.setRotation(Phaser.Math.Angle.Wrap(angulo - anguloBase));
         const dur = Math.max(220, Number(d.duracion) || 520);
         this.tweens.add({
             targets: estaca, x: d.toX, y: d.toY - 18, duration: dur, ease: 'Linear',
