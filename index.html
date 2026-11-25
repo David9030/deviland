@@ -1845,6 +1845,7 @@ class NevadoScene extends Phaser.Scene {
             .setOrigin(0.5).setDepth(10001);
         this.tweens.add({ targets: this.portalVuelta, alpha: 0.4, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         this.portalVuelta.on('pointerdown', () => {
+            if (this.avatarMuertoNevado) { mostrarMensaje('❄️ Estás caído, esperá a que te revivan', 'error'); return; }
             if (Phaser.Math.Distance.Between(this.avatar.x, this.avatar.y, this.portalVuelta.x, this.portalVuelta.y) < 90) volverDesdeNevado(this);
             else mostrarMensaje('❌ Debes acercarte más al portal', 'error');
         });
@@ -1853,6 +1854,9 @@ class NevadoScene extends Phaser.Scene {
         this.teclasNevado = this.input.keyboard.addKeys({ w: 'W', a: 'A', s: 'S', d: 'D', shift: 'SHIFT' });
         this.cursorNevado = this.input.keyboard.createCursorKeys();
         this.input.keyboard.on('keydown-SPACE', () => { if (enMapaNevado) this.atacarNevado(); });
+        // Confirmar apuntado de skills (p. ej. Resurrección del clérigo) con click en Nevada
+        this.input.on('pointerup', () => { if (modoApuntarActivo) desactivarModoApuntar(true); });
+        this.avatarMuertoNevado = false;
         this.iniciarViento();
         this.registrarSocketsElementales();
 
@@ -2007,7 +2011,7 @@ class NevadoScene extends Phaser.Scene {
             elementalAttackMiss: (d) => this.falloElemental(d),
             elementalDamaged: (d) => this.danioElemental(d),
             elementalDeath: (d) => this.muerteElemental(d),
-            elementalExpulsa: () => this.expulsarDeNevado()
+            playerRespawn: (d) => this.manejarRespawnNevado(d)
         };
         for (const clave in this.socketHandlersNevado) socket.on(clave, this.socketHandlersNevado[clave]);
         socket.emit('cambiarMapa', { mapa: 'nevado' });
@@ -2246,7 +2250,7 @@ class NevadoScene extends Phaser.Scene {
     }
 
     atacarNevado(objetivoForzado) {
-        if (!this.scene.isActive() || !this.avatar || this.avatar.estaAtacandoNevado) return;
+        if (!this.scene.isActive() || !this.avatar || this.avatarMuertoNevado || this.avatar.estaAtacandoNevado) return;
         const ahora = Date.now();
         if (ahora - (this._ultimoAtaqueNevado || 0) < 600) return;
         this._ultimoAtaqueNevado = ahora;
@@ -2290,10 +2294,51 @@ class NevadoScene extends Phaser.Scene {
         }
     }
 
-    expulsarDeNevado() {
-        if (!enMapaNevado) return;
-        mostrarMensaje('❄️ El frío te ha derribado... vuelves al pueblo', 'error');
-        volverDesdeNevado(this);
+    morirAvatarNevado() {
+        if (!this.avatar || this.avatarMuertoNevado) return;
+        this.avatarMuertoNevado = true;
+        this.avatar.estaAtacandoNevado = false;
+        if (this.avatar.body) { this.avatar.body.setVelocity(0, 0); this.avatar.body.moves = false; }
+        const dir = this.avatar.lastDir || 'Abajo';
+        this.avatar.anims.stop();
+        if (this.anims.exists(this.prefijoAnim + '_die_' + dir)) this.avatar.play(this.prefijoAnim + '_die_' + dir, true);
+        else if (this.anims.exists(this.prefijoAnim + '_die_Abajo')) this.avatar.play(this.prefijoAnim + '_die_Abajo', true);
+        this.avatar.setTint(0x9aa7b8);
+        mostrarMensaje('❄️ El frío te derribó... esperá a un clérigo (o volvés al pueblo en unos segundos)', 'error');
+    }
+
+    revivirEnNevado(d) {
+        if (!d) return;
+        this.avatarMuertoNevado = false;
+        if (this.avatar) {
+            this.avatar.setAlpha(1);
+            this.avatar.clearTint();
+            if (this.avatar.body) this.avatar.body.moves = true;
+            this.avatar.setPosition(d.x, d.y);
+            this.avatar.setDepth(d.y);
+            this.avatar.estaAtacandoNevado = false;
+            const idleKey = this.prefijoAnim + '_idle_' + (this.avatar.lastDir || 'Abajo');
+            if (this.anims.exists(idleKey)) this.avatar.play(idleKey, true);
+        }
+        if (muerteTimer) { clearTimeout(muerteTimer); muerteTimer = null; }
+        if (window.textoCuentaMuerte) { window.textoCuentaMuerte.destroy(); window.textoCuentaMuerte = null; }
+        if (player) {
+            player.isAlive = true;
+            player.attacking = false;
+            player.clearTint();
+            if (player.body) { player.body.enable = true; player.body.moves = true; }
+        }
+        if (d.hp !== undefined) playerHP = d.hp;
+        if (d.mana !== undefined) playerMana = d.mana;
+        actualizarStatsUI();
+        guardarPartida();
+        mostrarMensaje('✨ ¡Un clérigo te revivió!', 'exito');
+    }
+
+    manejarRespawnNevado(d) {
+        if (!d || d.id !== socket.id) return;
+        if (d.mapa === 'nevado') { this.revivirEnNevado(d); return; }
+        if (enMapaNevado) volverDesdeNevado(this, true);
     }
 
     update() {
@@ -2303,6 +2348,11 @@ class NevadoScene extends Phaser.Scene {
         if (escribiendo) {
             this.avatar.setVelocity(0, 0);
             this.avatar.play(this.prefijoAnim + '_idle_' + this.avatar.lastDir, true);
+            return;
+        }
+        if (this.avatarMuertoNevado) {
+            this.avatar.setVelocity(0, 0);
+            this.nombreAvatar.setPosition(this.avatar.x, this.avatar.y - 75);
             return;
         }
         if (this.avatar.estaAtacandoNevado) {
@@ -2363,7 +2413,7 @@ function teletransportarANevado() {
     }, 300);
 }
 
-function volverDesdeNevado(nevadoScene) {
+function volverDesdeNevado(nevadoScene, silencioso = false) {
     if (!enMapaNevado) return;
     enMapaNevado = false;
     if (nevadoScene) nevadoScene.scene.stop();
@@ -2383,7 +2433,7 @@ function volverDesdeNevado(nevadoScene) {
     }
     document.body.classList.add('juego-activo');
     reanudarSonidosMapaPrincipal();
-    mostrarMensaje('🏠 ¡Has vuelto al inicio del mapa principal!', 'exito');
+    if (!silencioso) mostrarMensaje('🏠 ¡Has vuelto al inicio del mapa principal!', 'exito');
     guardarPartida();
 }
 
@@ -3012,6 +3062,10 @@ function actualizarStatsUI() {
         if (currentScene && currentScene.anims.exists(animMuerte)) { player.play(animMuerte, true); }
         else if (currentScene && currentScene.anims.exists(animMuerteFallback)) { player.play(animMuerteFallback, true); }
         mostrarMensaje(`💀 HAS MUERTO!`, 'error');
+        if (enMapaNevado && currentScene && currentScene.scene) {
+            const escenaNevadoMuerte = currentScene.scene.get('nevado');
+            if (escenaNevadoMuerte && escenaNevadoMuerte.morirAvatarNevado) escenaNevadoMuerte.morirAvatarNevado();
+        }
         if (socket && socket.connected) socket.emit('playerMurio', { id: socket.id });
         if (muerteTimer) clearTimeout(muerteTimer);
         muerteTimer = setTimeout(() => { revivirJugadorEnPosicion(857, 1197); }, 180000);
@@ -7644,15 +7698,20 @@ socket.on('clerigoResurreccionExito', (data) => {
 });
 socket.on('clerigoResurreccionEffect', (data) => {
     reproducirSonidoSkillClerigo('clerigo_resurreccion', true);
-    if (currentScene) {
-        crearEfectoResurreccion(data.x, data.y);
+    let escenaEfectoRes = currentScene;
+    if (data.mapa === 'nevado' && enMapaNevado && currentScene && currentScene.scene) {
+        const nevEf = currentScene.scene.get('nevado');
+        if (nevEf && nevEf.scene.isActive()) escenaEfectoRes = nevEf;
+    }
+    if (escenaEfectoRes) {
+        crearEfectoResurreccion(data.x, data.y, escenaEfectoRes);
     }
     if (data.targetId === socket.id) {
         mostrarMensaje('✨ ¡Has sido resucitado por ' + (data.curadorNombre || 'el Clérigo') + '!', 'exito');
     }
 
     // ═══ NUEVO: Levantar al jugador LOCALMENTE cuando la pluma toca el suelo ═══
-    if (data.targetId === socket.id && player && !player.isAlive) {
+    if (data.targetId === socket.id && player && !player.isAlive && !enMapaNevado) {
         setTimeout(() => {
             if (!player || player.isAlive) return;   // ya revivió por otra vía
             player.setPosition(data.x, data.y);      // ⬅️ posición exacta del cadáver
@@ -7748,7 +7807,8 @@ function crearEfectoPurificar(x, y) {
     }
 }
 
-function crearEfectoResurreccion(x, y) {
+function crearEfectoResurreccion(x, y, escenaEfecto) {
+    const currentScene = escenaEfecto || window.currentScene;
     if (!currentScene) return;
     const COLOR_PLUMA = 0xfff5e6;
     const COLOR_DORADO = 0xffff88;
@@ -8261,6 +8321,7 @@ socket.on('playerDeath', (data) => {
     });
 });
     socket.on('playerRespawn', (data) => {
+        if (data.mapa !== 'nevado') {
         if (data.id === socket.id && player && player.isAlive) return;
         if (data.id === socket.id && player && !player.isAlive) {
             if (estaMuriendo && muerteTimer) { return; }
@@ -8294,6 +8355,7 @@ if (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') {
             guardarPartida();
             socket.emit('solicitarEsqueletos');
             mostrarMensaje('? Has revivido!', 'exito');
+        }
         }
 otherPlayers.getChildren().forEach(other => {
     if (other.id === data.id) {

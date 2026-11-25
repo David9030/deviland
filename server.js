@@ -1806,6 +1806,8 @@ function revivirJugador(socketId) {
     const j = players[socketId];
     if (!j) return;
     j.isAlive = true;
+    j.muerteTimestamp = null;
+    j._respawnTimerActivo = false;
     j.defensaRotaFin = 0;
     j.defensaRotaInicio = 0;
 
@@ -3144,16 +3146,29 @@ function buscarObjetivoElemental(e) {
     return mejor ? { jugador: mejor, id: mejorId, dist: mejorDist } : null;
 }
 
+function matarJugadorEnNevado(jugadorId) {
+    const p = players[jugadorId];
+    if (!p || !p.isAlive) return;
+    p.isAlive = false;
+    p.hp = 0;
+    p.muerteTimestamp = Date.now();
+    emitirStatsJugador(jugadorId);
+    io.emit('playerDeath', { id: jugadorId, name: p.name, nevado: true });
+    esqueletos.forEach(e => { if (e.targetId === jugadorId) { e.targetId = null; e.targetType = null; } });
+    // Igual que en el mapa principal: esperar y revivir en el pueblo, salvo que un clerigo lo reviva antes
+    setTimeout(() => {
+        const jj = players[jugadorId];
+        if (jj && !jj.isAlive) revivirJugador(jugadorId);
+    }, CONFIG.PLAYER.RESPAWN_TIME);
+}
+
 function daniarJugadorElemental(jugadorId, danio, tipo, x, y) {
     const p = players[jugadorId];
     if (!p || !p.isAlive) return 0;
     const dmg = Math.max(0, Math.floor(calcularDanoFinal(jugadorId, danio, tipo)));
     if (dmg <= 0) return 0;
     if (p.hp - dmg <= 0) {
-        // El frío no mata desde Nevada: derriba y expulsa al pueblo con 1 HP
-        p.hp = 1;
-        emitirStatsJugador(jugadorId);
-        io.emit('elementalExpulsa', { id: jugadorId, x, y });
+        matarJugadorEnNevado(jugadorId);
         return dmg;
     }
     p.hp = Math.max(0, p.hp - dmg);
@@ -4865,12 +4880,15 @@ socket.on('clerigoPurificar', (data) => {
         if (target.isAlive) { socket.emit('mensaje', 'âŒ Ese jugador esta vivo'); return; }
         // ðŸ”“ SIN validacion de aliado: podes revivir a CUALQUIER jugador
         if (getDistance(j.x, j.y, target.x, target.y) > 200) { socket.emit('mensaje', 'âŒ Muy lejos'); return; }
+        const targetEnNevado = (jugadoresEnMapa[targetId] || 'principal') === 'nevado' && target.nevadoX !== undefined;
+        const curadorEnNevado = (jugadoresEnMapa[socket.id] || 'principal') === 'nevado' && j.nevadoX !== undefined;
+        if (targetEnNevado && curadorEnNevado && getDistance(j.nevadoX, j.nevadoY, target.nevadoX, target.nevadoY) > 200) { socket.emit('mensaje', '❌ Muy lejos'); return; }
         j.mana -= 100;
         j.cooldownResurreccion = ahora;
         
         // ðŸ”¥ FIX: capturar la posicion del CADÃVER antes de moverlo
-        const cadaverX = target.x;
-        const cadaverY = target.y;
+        const cadaverX = targetEnNevado ? target.nevadoX : target.x;
+        const cadaverY = targetEnNevado ? target.nevadoY : target.y;
         
         // Calcular HP y mana (pero NO mover todavia al target)
         const feBonus = getValorEspecialidad(socket.id, 'fe') * 5;
@@ -4884,20 +4902,28 @@ socket.on('clerigoPurificar', (data) => {
             targetId: targetId, 
             targetNombre: target.name, 
             hp: target.hp, 
-            x: cadaverX, 
-            y: cadaverY 
+            x: Math.round(cadaverX), 
+            y: Math.round(cadaverY),
+            mapa: targetEnNevado ? 'nevado' : 'principal'
         });
         
         // â±ï¸ Esperar a que la pluma toque el suelo (2.5s) ANTES de revivir
         setTimeout(() => {
             const t = players[targetId];
-            if (!t) return;
+            if (!t || t.isAlive) return;
+            const sigueEnNevado = (jugadoresEnMapa[targetId] || 'principal') === 'nevado' && t.nevadoX !== undefined;
             t.isAlive = true;
+            t.muerteTimestamp = null;
+            t._respawnTimerActivo = false;
             // ðŸ”¥ FIX: revivir EN LA POSICIÃ“N DEL CADÃVER (donde cayo la pluma)
-            t.x = cadaverX;
-            t.y = cadaverY;
+            if (!sigueEnNevado) {
+                t.x = cadaverX;
+                t.y = cadaverY;
+            }
             
-io.emit('playerRespawn', { id: targetId, x: t.x, y: t.y });
+io.emit('playerRespawn', sigueEnNevado
+    ? { id: targetId, x: Math.round(t.nevadoX), y: Math.round(t.nevadoY), mapa: 'nevado', hp: t.hp, mana: t.mana }
+    : { id: targetId, x: t.x, y: t.y });
 emitirStatsJugador(socket.id);
 emitirStatsJugador(targetId);
             io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `âœ¨ ${j.name} revivio a ${target.name} con ${t.hp} HP` });
