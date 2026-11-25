@@ -93,6 +93,7 @@ const CONFIG = {
     PORT: 10000,
     DEMONLORD: { MAX_HP: 5000, RESPAWN_TIME: 50000, SPEED: 6, ATTACK_COOLDOWN: 2000, ATTACK_DAMAGE: 200, VISION_RANGE: 400, EXP: 500 },
     SKELETON: { MAX_HP: 200, RESPAWN_TIME: 5000, SPEED: 6, ATTACK_COOLDOWN: 1000, ATTACK_DAMAGE: 30, VISION_RANGE: 400, EXP: 50, DEFENSE: 0 },
+    ELEMENTAL: { MAX_HP: 1300, RESPAWN_TIME: 14000, SPEED: 8, ATTACK_COOLDOWN: 1100, ATTACK_DAMAGE: 70, VISION_RANGE: 650, EXP: 260, CANTIDAD: 14, STAKE_COOLDOWN: 4200, STAKE_MIN_RANGE: 130, STAKE_DAMAGE: 60, STAKE_TRAVEL_MS: 520, ORO_MIN: 40, ORO_MAX: 95 },
     PLAYER: { MAX_HP: 500, RESPAWN_TIME: 10000, BASE_STATS: {
         barbaro: { fuerza: 18, defensaFisica: 10, defensaMagica: 0, agilidad: 7, vitalidad: 12, attackSpeed: 0.7, baseDamage: 60, mana: 50, velocidad: 100 },
         caballero: { fuerza: 12, defensaFisica: 15, defensaMagica: 0, agilidad: 6, vitalidad: 14, attackSpeed: 0.9, baseDamage: 45, mana: 60, velocidad: 90 },
@@ -247,6 +248,9 @@ let players = {};
 let ultimoAtaque = new Map();
 let demonlord = { id: 'demonlord', x: 2000, y: 2600, hp: CONFIG.DEMONLORD.MAX_HP, maxHp: CONFIG.DEMONLORD.MAX_HP, isAlive: true, dir: 'Abajo', attackCooldown: 0, attackers: [], isAttacking: false, currentTarget: null, aturdido: false, mapa: 'principal' };
 let esqueletos = [];
+let elementales = [];
+let nextElementalId = 1;
+let ultimoAtaqueElemental = new Map();
 let arboles = [];
 let rocas = [];
 let minas = [];
@@ -1902,6 +1906,31 @@ function generarArboles() { arboles = []; for (let i = 0; i < 15; i++) { arboles
 function generarRocas() { rocas = []; for (let i = 0; i < CONFIG.ROCAS.CANTIDAD_INICIAL; i++) { rocas.push({ id: 'roca_' + i, x: Math.random() * 2800 + 100, y: Math.random() * 2800 + 100, activo: true, mapa: 'principal' }); } }
 function generarMinas() { minas = []; for (let i = 0; i < CONFIG.MINAS.CANTIDAD_INICIAL; i++) { minas.push({ id: 'mina_' + i, x: Math.random() * 2800 + 100, y: Math.random() * 2800 + 100, activo: true, mapa: 'principal' }); } }
 function generarEsqueletosIniciales() { esqueletos = []; for (let i = 0; i < 100; i++) { const pos = posicionSpawnEnemigo(); esqueletos.push({ id: 'esqueleto_' + (nextSkeletonId++), x: pos.x, y: pos.y, hp: CONFIG.SKELETON.MAX_HP, maxHp: CONFIG.SKELETON.MAX_HP, isAlive: true, isAlly: false, ownerId: null, targetId: null, targetType: null, dir: 'Abajo', attackCooldown: 0, damageBonus: 0, baseDamage: CONFIG.SKELETON.ATTACK_DAMAGE, attackers: [], aturdido: false, mapa: 'principal' }); } return esqueletos; }
+function posicionSpawnElemental() {
+    for (let i = 0; i < 60; i++) {
+        const x = 140 + Math.random() * 2720;
+        const y = 140 + Math.random() * 2720;
+        if (Math.hypot(x - 1500, y - 2700) < 760) continue;
+        if (Math.hypot(x - 1500, y - 2500) < 520) continue;
+        return { x, y };
+    }
+    return { x: 300 + Math.random() * 2400, y: 300 + Math.random() * 1700 };
+}
+
+function generarElementales() {
+    elementales = [];
+    for (let i = 0; i < CONFIG.ELEMENTAL.CANTIDAD; i++) {
+        const pos = posicionSpawnElemental();
+        elementales.push({
+            id: 'elemental_' + (nextElementalId++),
+            x: pos.x, y: pos.y,
+            hp: CONFIG.ELEMENTAL.MAX_HP, maxHp: CONFIG.ELEMENTAL.MAX_HP,
+            isAlive: true, dir: 'Abajo', isMoving: false, estado: 'idle',
+            attackCooldown: 0, castCooldown: 2500 + Math.random() * 3500,
+            attackers: [], ultimoAtacanteId: null, mapa: 'nevado'
+        });
+    }
+}
 function generarInvocadores() { invocadores = []; for (let i = 0; i < CONFIG.INVOCADOR.CANTIDAD; i++) { const pos = posicionSpawnEnemigo(); invocadores.push({ id: 'invocador_' + (nextInvocadorId++), x: pos.x, y: pos.y, hp: CONFIG.INVOCADOR.MAX_HP, maxHp: CONFIG.INVOCADOR.MAX_HP, isAlive: true, dir: 'Abajo', estado: 'idle', attackCooldown: 0, furiaCooldown: 0, furiaActiva: false, furiaFin: 0, golpesRecibidos: [], escapeInicio: 0, teleportDestino: null, mapa: 'principal', esInvocador: true, velActual: CONFIG.INVOCADOR.SPEED, atacandoMelee: false, ultimoAtaqueMelee: 0 }); } console.log(`âœ… ${invocadores.length} invocadores generados`); }
 
 function buscarObjetivo(e) { const ahora = Date.now(); if (e.ultimoAtacante && e.ultimoAtacanteId && ahora - e.ultimoAtacante < 3000) { let atacante = players[e.ultimoAtacanteId] || esqueletos.find(s => s.id === e.ultimoAtacanteId) || (demonlord.id === e.ultimoAtacanteId ? demonlord : null) || invocadores.find(i => i.id === e.ultimoAtacanteId); if (atacante && atacante.isAlive !== false) { return { closest: atacante, closestDist: getDistance(e.x, e.y, atacante.x, atacante.y), closestType: 'aggro' }; } } let closest = null, closestDist = Infinity, closestType = null; for (let id in players) { let p = players[id]; if (p && p.isAlive && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { let d = getDistance(e.x, e.y, p.x, p.y); if (d < closestDist && d < CONFIG.SKELETON.VISION_RANGE) { closestDist = d; closest = p; closestType = 'player'; } } } for (let oe of esqueletos) { if (oe.isAlive && oe.isAlly && oe.id !== e.id) { let d = getDistance(e.x, e.y, oe.x, oe.y); if (d < closestDist && d < CONFIG.SKELETON.VISION_RANGE) { closestDist = d; closest = oe; closestType = 'ally_skeleton'; } } } // NUEVO: buscar guardias como objetivo
@@ -2088,11 +2117,12 @@ generarArboles();
 generarRocas();
 generarMinas();
 generarEsqueletosIniciales();
+generarElementales();
 generarInvocadores();
 
 generarPilares();   // â•â•â• NUEVO â•â•â•
 
-console.log(`Mundo generado: ${arboles.length} arboles, ${rocas.length} rocas, ${minas.length} minas, ${esqueletos.length} esqueletos`);
+console.log(`Mundo generado: ${arboles.length} arboles, ${rocas.length} rocas, ${minas.length} minas, ${esqueletos.length} esqueletos, ${elementales.length} elementales (Nevado)`);
 console.log(`Pilares: ${pilares.length} | Ligas: ${Object.keys(ligas).length}`);
 
 // ══════════════════════════════════════════════════════════════
@@ -3079,6 +3109,146 @@ setInterval(() => {
     if (cambiosHP.length) io.emit('esqueletosHP', cambiosHP);
 }, 1000);
 
+// ══════════════════════════════════════════════════════════════
+// ❄️ ELEMENTALES DE HIELO — SOLO CIUDAD NEVADA
+// ══════════════════════════════════════════════════════════════
+function emitirMovElemental(e, isMoving) {
+    const prev = e._netMov;
+    const ahora = Date.now();
+    if (prev && prev.x === e.x && prev.y === e.y && prev.dir === e.dir && prev.isMoving === !!isMoving && (ahora - prev.t) < 1000) return;
+    e._netMov = { x: e.x, y: e.y, dir: e.dir, isMoving: !!isMoving, t: ahora };
+    io.emit('elementalMoved', { id: e.id, x: Math.round(e.x), y: Math.round(e.y), dir: e.dir, isMoving: !!isMoving });
+}
+
+function hayJugadorEnNevado() {
+    for (let id in players) {
+        if (players[id] && players[id].isAlive && (jugadoresEnMapa[id] || 'principal') === 'nevado') return true;
+    }
+    return false;
+}
+
+function dirHaciaElemental(dx, dy) {
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'Derecha' : 'Izquierda') : (dy > 0 ? 'Abajo' : 'Arriba');
+}
+
+function buscarObjetivoElemental(e) {
+    let mejor = null, mejorId = null, mejorDist = Infinity;
+    for (let id in players) {
+        const p = players[id];
+        if (!p || !p.isAlive) continue;
+        if ((jugadoresEnMapa[id] || 'principal') !== 'nevado') continue;
+        if (p.nevadoX === undefined || p.nevadoY === undefined) continue;
+        const d = getDistance(e.x, e.y, p.nevadoX, p.nevadoY);
+        if (d < mejorDist && d <= CONFIG.ELEMENTAL.VISION_RANGE) { mejorDist = d; mejor = p; mejorId = id; }
+    }
+    return mejor ? { jugador: mejor, id: mejorId, dist: mejorDist } : null;
+}
+
+function daniarJugadorElemental(jugadorId, danio, tipo, x, y) {
+    const p = players[jugadorId];
+    if (!p || !p.isAlive) return 0;
+    const dmg = Math.max(0, Math.floor(calcularDanoFinal(jugadorId, danio, tipo)));
+    if (dmg <= 0) return 0;
+    if (p.hp - dmg <= 0) {
+        // El frío no mata desde Nevada: derriba y expulsa al pueblo con 1 HP
+        p.hp = 1;
+        emitirStatsJugador(jugadorId);
+        io.emit('elementalExpulsa', { id: jugadorId, x, y });
+        return dmg;
+    }
+    p.hp = Math.max(0, p.hp - dmg);
+    emitirStatsJugador(jugadorId);
+    return dmg;
+}
+
+function matarElemental(el, socketId) {
+    el.isAlive = false;
+    el.estado = 'idle';
+    const oroBase = CONFIG.ELEMENTAL.ORO_MIN + Math.floor(Math.random() * (CONFIG.ELEMENTAL.ORO_MAX - CONFIG.ELEMENTAL.ORO_MIN + 1));
+    const oro = aplicarOroExtra(socketId, oroBase);
+    io.emit('elementalDeath', { id: el.id, x: Math.round(el.x), y: Math.round(el.y), dir: el.dir, oro: oro, exp: CONFIG.ELEMENTAL.EXP });
+    darExpAJugadorYEquipo(socketId, CONFIG.ELEMENTAL.EXP);
+    setTimeout(() => {
+        if (el.isAlive) return;
+        const pos = posicionSpawnElemental();
+        el.x = pos.x; el.y = pos.y;
+        el.hp = CONFIG.ELEMENTAL.MAX_HP;
+        el.isAlive = true; el.dir = 'Abajo'; el.estado = 'idle';
+        el.attackCooldown = 0; el.castCooldown = 2500;
+        el.attackers = []; el.ultimoAtacanteId = null; el._netMov = null;
+        io.emit('elementalNew', { id: el.id, x: Math.round(el.x), y: Math.round(el.y), hp: el.hp, maxHp: el.maxHp, dir: el.dir });
+    }, CONFIG.ELEMENTAL.RESPAWN_TIME);
+}
+
+setInterval(() => {
+    if (!hayJugadorEnNevado()) return;
+    for (const el of elementales) {
+        if (!el.isAlive) continue;
+        if (el.attackCooldown > 0) el.attackCooldown -= 150;
+        if (el.castCooldown > 0) el.castCooldown -= 150;
+        if (el.estado === 'cast') { emitirMovElemental(el, false); continue; }
+        const obj = buscarObjetivoElemental(el);
+        if (!obj) { emitirMovElemental(el, false); continue; }
+        const p = obj.jugador;
+        const dx = p.nevadoX - el.x, dy = p.nevadoY - el.y, dist = Math.hypot(dx, dy);
+        el.dir = dirHaciaElemental(dx, dy);
+        // A los "perdidos" (jugadores lejos) les lanza una estaca de hielo
+        if (dist > CONFIG.ELEMENTAL.STAKE_MIN_RANGE && el.castCooldown <= 0) {
+            el.castCooldown = CONFIG.ELEMENTAL.STAKE_COOLDOWN;
+            el.estado = 'cast';
+            const objetivoId = obj.id;
+            io.emit('elementalCast', { id: el.id, x: Math.round(el.x), y: Math.round(el.y), dir: el.dir, targetId: objetivoId });
+            emitirMovElemental(el, false);
+            setTimeout(() => {
+                el.estado = 'idle';
+                if (!el.isAlive) return;
+                const p2 = players[objetivoId];
+                if (!p2 || !p2.isAlive || (jugadoresEnMapa[objetivoId] || 'principal') !== 'nevado' || p2.nevadoX === undefined) return;
+                const origenX = el.x, origenY = el.y;
+                const destinoX = p2.nevadoX, destinoY = p2.nevadoY;
+                el.dir = dirHaciaElemental(destinoX - origenX, destinoY - origenY);
+                io.emit('elementalStake', { id: el.id, x: Math.round(origenX), y: Math.round(origenY), toX: Math.round(destinoX), toY: Math.round(destinoY), dir: el.dir, duracion: CONFIG.ELEMENTAL.STAKE_TRAVEL_MS });
+                setTimeout(() => {
+                    const p3 = players[objetivoId];
+                    if (!p3 || !p3.isAlive || (jugadoresEnMapa[objetivoId] || 'principal') !== 'nevado' || p3.nevadoX === undefined) return;
+                    if (getDistance(p3.nevadoX, p3.nevadoY, destinoX, destinoY) > 85) {
+                        io.emit('elementalStakeMiss', { targetId: objetivoId, x: Math.round(destinoX), y: Math.round(destinoY) });
+                        return;
+                    }
+                    const dmgReal = daniarJugadorElemental(objetivoId, CONFIG.ELEMENTAL.STAKE_DAMAGE, 'magico', destinoX, destinoY);
+                    io.emit('elementalStakeHit', { targetId: objetivoId, x: Math.round(destinoX), y: Math.round(destinoY), damage: dmgReal });
+                }, CONFIG.ELEMENTAL.STAKE_TRAVEL_MS);
+            }, 420);
+            continue;
+        }
+        if (dist > 46) {
+            const vel = CONFIG.ELEMENTAL.SPEED;
+            el.x = Math.min(Math.max(el.x + (dx / dist) * vel, 60), 2940);
+            el.y = Math.min(Math.max(el.y + (dy / dist) * vel, 60), 2940);
+            emitirMovElemental(el, true);
+            continue;
+        }
+        emitirMovElemental(el, false);
+        // Cuerpo a cuerpo exacto al esqueleto
+        if (el.attackCooldown <= 0) {
+            el.attackCooldown = CONFIG.ELEMENTAL.ATTACK_COOLDOWN;
+            const objetivoId = obj.id;
+            io.emit('elementalAttackAnim', { id: el.id, x: Math.round(el.x), y: Math.round(el.y), dir: el.dir, targetId: objetivoId });
+            setTimeout(() => {
+                if (!el.isAlive) return;
+                const p2 = players[objetivoId];
+                if (!p2 || !p2.isAlive || (jugadoresEnMapa[objetivoId] || 'principal') !== 'nevado' || p2.nevadoX === undefined) return;
+                if (getDistance(el.x, el.y, p2.nevadoX, p2.nevadoY) > 80) {
+                    io.emit('elementalAttackMiss', { id: el.id, targetId: objetivoId, x: Math.round(el.x), y: Math.round(el.y) });
+                    return;
+                }
+                const dmgReal = daniarJugadorElemental(objetivoId, CONFIG.ELEMENTAL.ATTACK_DAMAGE, 'fisico', el.x, el.y);
+                io.emit('elementalAttackHit', { id: el.id, targetId: objetivoId, x: Math.round(el.x), y: Math.round(el.y), damage: dmgReal });
+            }, 280);
+        }
+    }
+}, 150);
+
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // â•â•â• DRENAJE PASIVO DEL BASTÃ“N DE SANGRE (sin cambios) â•â•â•
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -3821,6 +3991,55 @@ socket.on('playerMovement', (data) => {
     });
 });
     socket.on('truenoRemoto', (data) => { socket.broadcast.emit('truenoVisual', data); });
+
+    // ❄️ CIUDAD NEVADA (mapa separado del lado del cliente)
+    socket.on('cambiarMapa', (data) => {
+        const p = players[socket.id];
+        if (!p) return;
+        const mapa = (data && data.mapa === 'nevado') ? 'nevado' : 'principal';
+        jugadoresEnMapa[socket.id] = mapa;
+        if (mapa === 'nevado') {
+            if (p.nevadoX === undefined || p.nevadoY === undefined) { p.nevadoX = 1500; p.nevadoY = 2700; }
+            socket.emit('elementalesIniciales', elementales.filter(e => e.isAlive).map(e => ({ id: e.id, x: Math.round(e.x), y: Math.round(e.y), hp: e.hp, maxHp: e.maxHp, dir: e.dir })));
+        } else {
+            p.nevadoX = undefined; p.nevadoY = undefined; p.nevadoDir = undefined;
+        }
+    });
+
+    socket.on('nevadoPos', (data) => {
+        const p = players[socket.id];
+        if (!p || !data) return;
+        if ((jugadoresEnMapa[socket.id] || 'principal') !== 'nevado') return;
+        const x = Number(data.x), y = Number(data.y);
+        if (!isFinite(x) || !isFinite(y)) return;
+        p.nevadoX = Math.min(Math.max(x, 0), 3000);
+        p.nevadoY = Math.min(Math.max(y, 0), 3000);
+        p.nevadoDir = data.dir || 'Abajo';
+    });
+
+    socket.on('atacarElemental', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || !data) return;
+        if ((jugadoresEnMapa[socket.id] || 'principal') !== 'nevado') return;
+        const el = elementales.find(e => e.id === data.id && e.isAlive);
+        if (!el) return;
+        const ahora = Date.now();
+        if (ahora - (ultimoAtaqueElemental.get(socket.id) || 0) < 300) return;
+        ultimoAtaqueElemental.set(socket.id, ahora);
+        const px = (j.nevadoX !== undefined) ? j.nevadoX : Number(data.x);
+        const py = (j.nevadoY !== undefined) ? j.nevadoY : Number(data.y);
+        if (!isFinite(px) || !isFinite(py)) return;
+        if (getDistance(el.x, el.y, px, py) > 130) return;
+        let dano = Math.max(1, Math.floor(Number(data.damageBonus) || j.ataqueFisico || 50));
+        if (data.esCritico) dano = Math.floor(dano * 1.5);
+        if (data.esSuperCritico) dano = Math.floor(dano * 3);
+        el.hp = Math.max(0, el.hp - dano);
+        el.ultimoAtacanteId = socket.id;
+        if (!el.attackers) el.attackers = [];
+        if (!el.attackers.includes(socket.id)) el.attackers.push(socket.id);
+        io.emit('elementalDamaged', { id: el.id, x: Math.round(el.x), y: Math.round(el.y), dmg: dano, hp: el.hp, maxHp: el.maxHp });
+        if (el.hp <= 0) matarElemental(el, socket.id);
+    });
 
     socket.on('playerAttack', (data) => {
         const j = players[socket.id];

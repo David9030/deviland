@@ -1852,7 +1852,9 @@ class NevadoScene extends Phaser.Scene {
         this.cameras.main.startFollow(this.avatar, true, 0.1, 0.1);
         this.teclasNevado = this.input.keyboard.addKeys({ w: 'W', a: 'A', s: 'S', d: 'D', shift: 'SHIFT' });
         this.cursorNevado = this.input.keyboard.createCursorKeys();
+        this.input.keyboard.on('keydown-SPACE', () => { if (enMapaNevado) this.atacarNevado(); });
         this.iniciarViento();
+        this.registrarSocketsElementales();
 
         mostrarMensaje('🌨️ Ciudad Nevada', 'exito');
     }
@@ -1979,6 +1981,317 @@ class NevadoScene extends Phaser.Scene {
         });
     }
 
+    // ❄️ ELEMENTALES DE HIELO
+    dirArchivoElemental(dir) {
+        return { 'Abajo': 'down', 'Arriba': 'up', 'Izquierda': 'left', 'Derecha': 'right', down: 'down', up: 'up', left: 'left', right: 'right' }[dir] || 'down';
+    }
+
+    elementalPorId(id) {
+        if (!this.elementalesGrupo || !this.elementalesGrupo.children) return null;
+        return this.elementalesGrupo.getChildren().find(e => e.elementalId === id) || null;
+    }
+
+    registrarSocketsElementales() {
+        this.elementalesGrupo = this.add.group();
+        this.monedasNevado = [];
+        this.socketHandlersNevado = {
+            elementalesIniciales: (lista) => this.crearElementalesIniciales(lista),
+            elementalNew: (d) => this.crearElemental(d),
+            elementalMoved: (d) => this.moverElemental(d),
+            elementalAttackAnim: (d) => this.animarAtaqueElemental(d),
+            elementalCast: (d) => this.animarCasteoElemental(d),
+            elementalStake: (d) => this.lanzarEstaca(d),
+            elementalStakeHit: (d) => this.impactoEstaca(d, true),
+            elementalStakeMiss: (d) => this.impactoEstaca(d, false),
+            elementalAttackHit: (d) => this.golpeElemental(d),
+            elementalAttackMiss: (d) => this.falloElemental(d),
+            elementalDamaged: (d) => this.danioElemental(d),
+            elementalDeath: (d) => this.muerteElemental(d),
+            elementalExpulsa: () => this.expulsarDeNevado()
+        };
+        for (const clave in this.socketHandlersNevado) socket.on(clave, this.socketHandlersNevado[clave]);
+        socket.emit('cambiarMapa', { mapa: 'nevado' });
+        this.enviarPosicionNevado(true);
+        window.ataqueNevado = () => this.atacarNevado();
+        this.events.once('shutdown', () => {
+            for (const clave in this.socketHandlersNevado) socket.off(clave, this.socketHandlersNevado[clave]);
+            this.socketHandlersNevado = null;
+            window.ataqueNevado = null;
+            if (socket && socket.connected) socket.emit('cambiarMapa', { mapa: 'principal' });
+        });
+    }
+
+    enviarPosicionNevado(forzar) {
+        const ahora = Date.now();
+        if (!forzar && ahora - (this._ultimoEnvioPos || 0) < 140) return;
+        this._ultimoEnvioPos = ahora;
+        if (socket && socket.connected && this.avatar) {
+            socket.emit('nevadoPos', { x: Math.round(this.avatar.x), y: Math.round(this.avatar.y), dir: this.avatar.lastDir });
+        }
+    }
+
+    crearElementalesIniciales(lista) {
+        if (!Array.isArray(lista)) return;
+        lista.forEach(d => this.crearElemental(d));
+    }
+
+    crearElemental(d) {
+        if (!d || !this.elementalesGrupo || !this.elementalesGrupo.children) return null;
+        this.elementalesGrupo.getChildren().filter(e => e.elementalId === d.id).forEach(e => {
+            if (e.barraVida) { e.barraVida.destroy(); e.barraVida = null; }
+            if (e.barraFondo) { e.barraFondo.destroy(); e.barraFondo = null; }
+            e.destroy();
+        });
+        const letra = this.dirArchivoElemental(d.dir || 'Abajo');
+        const el = this.physics.add.sprite(d.x, d.y, `elemental_idle_${letra}_1`).setScale(0.65);
+        el.elementalId = d.id;
+        el.currentDir = d.dir || 'Abajo';
+        el.hp = d.hp || 1300;
+        el.maxHp = d.maxHp || 1300;
+        el.estaAtacando = false;
+        el.estaMuerto = false;
+        el.setCollideWorldBounds(true);
+        el.body.setSize(18, 18);
+        el.body.setOffset(121, 143);
+        el.body.setImmovable(true);
+        el.setDepth(d.y);
+        el.play(`ele_idle_${letra}`, true);
+        el.setInteractive(new Phaser.Geom.Circle(128, 128, 52), Phaser.Geom.Circle.Contains);
+        el.on('pointerdown', () => {
+            if (!el.estaMuerto && this.avatar && Phaser.Math.Distance.Between(this.avatar.x, this.avatar.y, el.x, el.y) <= 130) {
+                this.atacarNevado(el);
+            }
+        });
+        this.elementalesGrupo.add(el);
+        this.actualizarBarraElemental(el);
+        return el;
+    }
+
+    actualizarBarraElemental(el) {
+        if (!el || !el.active) return;
+        const ancho = 46, alto = 5, yBarra = el.y - 58;
+        if (!el.barraFondo) {
+            el.barraFondo = this.add.rectangle(el.x, yBarra, ancho, alto, 0x000000, 0.55).setOrigin(0, 0.5).setDepth(199998);
+        }
+        if (!el.barraVida) {
+            el.barraVida = this.add.rectangle(el.x, yBarra, ancho, alto, 0x66ccff, 1).setOrigin(0, 0.5).setDepth(199999);
+        }
+        const pct = Math.max(0, Math.min(1, el.hp / el.maxHp));
+        const xBarra = el.x - ancho / 2;
+        el.barraFondo.setPosition(xBarra, yBarra);
+        el.barraVida.setPosition(xBarra, yBarra);
+        el.barraVida.width = Math.max(0, ancho * pct);
+        const visible = !el.estaMuerto;
+        el.barraFondo.setVisible(visible);
+        el.barraVida.setVisible(visible);
+    }
+
+    moverElemental(d) {
+        const el = this.elementalPorId(d.id);
+        if (!el || !el.active || el.estaMuerto) return;
+        el.setPosition(d.x, d.y);
+        el.setDepth(d.y);
+        el.currentDir = d.dir;
+        if (!el.estaAtacando) {
+            const letra = this.dirArchivoElemental(d.dir);
+            const animKey = d.isMoving ? `ele_walk_${letra}` : `ele_idle_${letra}`;
+            if (!el.anims.currentAnim || el.anims.currentAnim.key !== animKey) el.play(animKey, true);
+        }
+        this.actualizarBarraElemental(el);
+    }
+
+    animarAtaqueElemental(d) {
+        const el = this.elementalPorId(d.id);
+        if (!el || !el.active || el.estaMuerto) return;
+        el.estaAtacando = true;
+        el.currentDir = d.dir || el.currentDir;
+        const letra = this.dirArchivoElemental(el.currentDir);
+        if (el.anims.isPlaying) el.anims.stop();
+        el.play(`ele_atk_${letra}`, true);
+        el.once('animationcomplete', () => {
+            if (!el.active || el.estaMuerto) return;
+            el.estaAtacando = false;
+            el.play(`ele_idle_${letra}`, true);
+        });
+    }
+
+    animarCasteoElemental(d) {
+        const el = this.elementalPorId(d.id);
+        if (!el || !el.active || el.estaMuerto) return;
+        el.estaAtacando = true;
+        el.currentDir = d.dir || el.currentDir;
+        const letra = this.dirArchivoElemental(el.currentDir);
+        if (el.anims.isPlaying) el.anims.stop();
+        el.play(`ele_cast_${letra}`, true);
+        el.setTint(0xbfe9ff);
+        this.tweens.add({ targets: el, alpha: 0.75, duration: 180, yoyo: true, repeat: 1 });
+        el.once('animationcomplete', () => {
+            if (!el.active || el.estaMuerto) return;
+            el.clearTint();
+            el.setAlpha(1);
+            el.estaAtacando = false;
+            el.play(`ele_idle_${letra}`, true);
+        });
+    }
+
+    lanzarEstaca(d) {
+        if (!d) return;
+        const letra = this.dirArchivoElemental(d.dir);
+        const estaca = this.add.sprite(d.x, d.y - 12, `estaca_${letra}_1`).setScale(0.9).setDepth(900000);
+        estaca.play(`estaca_${letra}`, true);
+        const dur = Math.max(220, Number(d.duracion) || 520);
+        this.tweens.add({
+            targets: estaca, x: d.toX, y: d.toY - 18, duration: dur, ease: 'Linear',
+            onComplete: () => { if (estaca && estaca.active) estaca.destroy(); }
+        });
+    }
+
+    impactoEstaca(d, acierto) {
+        if (!d) return;
+        const impacto = this.add.circle(d.x, d.y - 15, 15, 0x9fe8ff, 0.6).setDepth(900001);
+        this.tweens.add({ targets: impacto, alpha: 0, scale: 2.3, duration: 380, onComplete: () => { if (impacto && impacto.active) impacto.destroy(); } });
+        if (!acierto || !this.avatar || d.targetId !== socket.id) return;
+        crearTextoDmg(this, this.avatar.x, this.avatar.y - 30, `${Math.floor(d.damage || 0)}`, '#7fd7ff', '18px');
+        this.cameras.main.shake(120, 0.004);
+    }
+
+    golpeElemental(d) {
+        if (!d || !this.avatar || d.targetId !== socket.id) return;
+        crearTextoDmg(this, this.avatar.x, this.avatar.y - 30, `${Math.floor(d.damage || 0)}`, '#ff8866', '20px');
+        this.cameras.main.shake(100, 0.003);
+    }
+
+    falloElemental(d) {
+        if (!d || !this.avatar || d.targetId !== socket.id) return;
+        crearTextoDmg(this, this.avatar.x, this.avatar.y - 30, 'FALLO', '#ffff88', '14px');
+    }
+
+    danioElemental(d) {
+        const el = this.elementalPorId(d.id);
+        if (!el) return;
+        if (d.hp !== undefined) el.hp = d.hp;
+        if (d.maxHp) el.maxHp = d.maxHp;
+        crearTextoDmg(this, el.x, el.y - 62, `${Math.floor(d.dmg || 0)}`, '#ffffff', '16px');
+        this.actualizarBarraElemental(el);
+    }
+
+    muerteElemental(d) {
+        const el = this.elementalPorId(d.id);
+        if (el) {
+            el.estaMuerto = true;
+            el.estaAtacando = false;
+            if (el.barraVida) { el.barraVida.destroy(); el.barraVida = null; }
+            if (el.barraFondo) { el.barraFondo.destroy(); el.barraFondo = null; }
+            const letra = this.dirArchivoElemental(d.dir || el.currentDir);
+            if (this.anims.exists(`ele_die_${letra}`)) {
+                if (el.anims.isPlaying) el.anims.stop();
+                el.play(`ele_die_${letra}`, true);
+                el.once('animationcomplete', () => {
+                    this.time.delayedCall(1500, () => { if (el && el.active) el.destroy(); });
+                });
+            } else {
+                el.destroy();
+            }
+        }
+        if (d.oro) this.crearMonedaNevado(d.x, d.y, d.oro);
+        if (d.exp) mostrarMensaje(`✨ +${d.exp} EXP`, 'exito');
+    }
+
+    crearMonedaNevado(x, y, cantidad) {
+        if (!cantidad) return;
+        const m = this.add.sprite(x, y, 'gold_0000').setScale(0.85).setDepth(y);
+        m.cantidad = cantidad;
+        m.recogida = false;
+        m.play('gold_spin');
+        const texto = this.add.text(x, y - 22, `${cantidad} Oro`, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(y + 5);
+        texto.setVisible(false);
+        m.texto = texto;
+        m.setInteractive({ useHandCursor: true });
+        m.on('pointerdown', () => {
+            if (!this.avatar || m.recogida) return;
+            if (Phaser.Math.Distance.Between(this.avatar.x, this.avatar.y, m.x, m.y) > 60) {
+                mostrarMensaje('❌ Debes acercarte más para recoger el oro', 'error');
+                return;
+            }
+            m.recogida = true;
+            agregarItemAlInventario('oro', 'moneda', 'Oro', '💰', m.cantidad, true);
+            progresoNpcMision('oro', m.cantidad);
+            mostrarMensaje(`💰 +${m.cantidad} ORO`, 'exito');
+            if (texto && texto.active) texto.destroy();
+            this.tweens.add({ targets: m, scale: 0, alpha: 0, duration: 200, onComplete: () => { if (m && m.active) m.destroy(); } });
+            actualizarStatsUI();
+            guardarPartida();
+        });
+        this.monedasNevado.push(m);
+        return m;
+    }
+
+    calcularDanioAtaqueNevado() {
+        const statsClase = classStats[pClassName] || classStats['WARRIOR'] || {};
+        let ataqueFisicoTotal = (statsClase.ataqueFisico || 0) + (playerStats.fuerza || 0);
+        const armaItem = equipamiento.arma ? encontrarItemPorId(equipamiento.arma) : null;
+        if (armaItem && armaItem.ataqueFisico) ataqueFisicoTotal += armaItem.ataqueFisico;
+        const corteBonus = (playerStats.corte || 0) * 0.01;
+        const buffDañoPilar = obtenerBuffPilarJugadorCliente('daño');
+        let damageBonus = Math.floor(ataqueFisicoTotal * (1 + corteBonus) * (1 + buffDañoPilar));
+        if (pClassName === 'BARBARO') damageBonus = Math.floor(damageBonus * (1 + (playerStats.furia || 0) * 0.01));
+        const chanceCritico = Math.floor((playerStats.agilidad || 0) / 10);
+        const esCritico = Math.random() * 100 < chanceCritico;
+        if (esCritico) damageBonus = Math.floor(damageBonus * 1.5);
+        return { damageBonus, esCritico, esSuperCritico: false };
+    }
+
+    atacarNevado(objetivoForzado) {
+        if (!this.scene.isActive() || !this.avatar || this.avatar.estaAtacandoNevado) return;
+        const ahora = Date.now();
+        if (ahora - (this._ultimoAtaqueNevado || 0) < 600) return;
+        this._ultimoAtaqueNevado = ahora;
+        this.avatar.estaAtacandoNevado = true;
+        this.avatar.setVelocity(0, 0);
+        const prefijoAtk = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
+        if (this.anims.exists(prefijoAtk + '_atk_' + this.avatar.lastDir)) {
+            this.avatar.play(prefijoAtk + '_atk_' + this.avatar.lastDir, true);
+            this.avatar.once('animationcomplete', () => {
+                if (!this.avatar) return;
+                this.avatar.estaAtacandoNevado = false;
+                const idleKey = prefijoAtk + '_idle_' + this.avatar.lastDir;
+                if (this.anims.exists(idleKey)) this.avatar.play(idleKey, true);
+            });
+        } else {
+            this.avatar.estaAtacandoNevado = false;
+        }
+        let objetivo = objetivoForzado;
+        if (!objetivo || !objetivo.active || objetivo.estaMuerto) {
+            let mejor = null, mejorDist = 130;
+            if (this.elementalesGrupo) {
+                this.elementalesGrupo.getChildren().forEach(el => {
+                    if (!el.active || el.estaMuerto) return;
+                    const d = Phaser.Math.Distance.Between(this.avatar.x, this.avatar.y, el.x, el.y);
+                    if (d < mejorDist) { mejorDist = d; mejor = el; }
+                });
+            }
+            objetivo = mejor;
+        }
+        if (!objetivo) return;
+        const danio = this.calcularDanioAtaqueNevado();
+        if (socket && socket.connected) {
+            socket.emit('atacarElemental', {
+                id: objetivo.elementalId,
+                damageBonus: danio.damageBonus,
+                esCritico: danio.esCritico,
+                esSuperCritico: danio.esSuperCritico,
+                x: Math.round(this.avatar.x),
+                y: Math.round(this.avatar.y)
+            });
+        }
+    }
+
+    expulsarDeNevado() {
+        if (!enMapaNevado) return;
+        mostrarMensaje('❄️ El frío te ha derribado... vuelves al pueblo', 'error');
+        volverDesdeNevado(this);
+    }
+
     update() {
         if (!this.avatar || !this.avatar.body) return;
         const el = document.activeElement;
@@ -1986,6 +2299,12 @@ class NevadoScene extends Phaser.Scene {
         if (escribiendo) {
             this.avatar.setVelocity(0, 0);
             this.avatar.play(this.prefijoAnim + '_idle_' + this.avatar.lastDir, true);
+            return;
+        }
+        if (this.avatar.estaAtacandoNevado) {
+            this.avatar.setVelocity(0, 0);
+            this.nombreAvatar.setPosition(this.avatar.x, this.avatar.y - 75);
+            this.enviarPosicionNevado();
             return;
         }
         const t = this.teclasNevado, c = this.cursorNevado;
@@ -2000,6 +2319,17 @@ class NevadoScene extends Phaser.Scene {
         this.avatar.play(this.prefijoAnim + (moviendo ? '_walk_' : '_idle_') + this.avatar.lastDir, true);
         this.avatar.setDepth(this.avatar.y);
         this.nombreAvatar.setPosition(this.avatar.x, this.avatar.y - 75);
+        this.enviarPosicionNevado();
+        if (this.monedasNevado) {
+            this.monedasNevado.forEach(m => {
+                if (m && m.active && m.texto && m.texto.active) {
+                    m.texto.setVisible(Phaser.Math.Distance.Between(this.avatar.x, this.avatar.y, m.x, m.y) < 100);
+                }
+            });
+        }
+        if (this.elementalesGrupo) {
+            this.elementalesGrupo.getChildren().forEach(el => { if (el.active && el.barraFondo) this.actualizarBarraElemental(el); });
+        }
     }
 }
 
@@ -5598,6 +5928,22 @@ Object.keys(clerigoAnimsPreload).forEach(anim => {
             }
         });
     });
+    // ❄️ ELEMENTAL DE HIELO (solo Ciudad Nevada)
+    const elementalAnimsPreload = { idle: 4, walk: 4, attack: 2, cast: 2, die: 2 };
+    const elementalDirsPreload = ['down', 'left', 'right', 'up'];
+    Object.keys(elementalAnimsPreload).forEach(anim => {
+        elementalDirsPreload.forEach(dir => {
+            for (let i = 1; i <= elementalAnimsPreload[anim]; i++) {
+                this.load.image(`elemental_${anim}_${dir}_${i}`, `elemental/${anim}/${dir}/1 (${i}).png`);
+            }
+        });
+    });
+    // ❄️ ESTACA DE HIELO (proyectil del elemental)
+    elementalDirsPreload.forEach(dir => {
+        for (let i = 1; i <= 8; i++) {
+            this.load.image(`estaca_${dir}_${i}`, `estacadehielo/${dir}/1 (${i}).png`);
+        }
+    });
     this.load.spritesheet('flame_sprite', 'flame_sprite.png', { frameWidth: 256, frameHeight: 256, endFrame: 5 });
     this.load.spritesheet('trueno_sprite', 'trueno_sprite.png', { frameWidth: 64, frameHeight: 256 });
     // ═══ Photon: cargar 11 frames individuales desde carpeta Photon/ ═══
@@ -5901,6 +6247,21 @@ const clerigoAnimsConfig = {
         const reviveNs = [];
         for (let i = 7; i >= 0; i--) reviveNs.push({ key: `ns_special_death_${dir}_${i}` });
         this.anims.create({ key: `ns_revive_${dir}`, frames: reviveNs, frameRate: 8, repeat: 0 });
+    });
+
+    // ❄️ Animaciones del Elemental (idle lento, walk un poco más rápida)
+    const dirsElemental = ['down', 'left', 'right', 'up'];
+    dirsElemental.forEach(dir => {
+        const idleEl = [], walkEl = [], atkEl = [], castEl = [], dieEl = [], estacaEl = [];
+        for (let i = 1; i <= 4; i++) { idleEl.push({ key: `elemental_idle_${dir}_${i}` }); walkEl.push({ key: `elemental_walk_${dir}_${i}` }); }
+        for (let i = 1; i <= 2; i++) { atkEl.push({ key: `elemental_attack_${dir}_${i}` }); castEl.push({ key: `elemental_cast_${dir}_${i}` }); dieEl.push({ key: `elemental_die_${dir}_${i}` }); }
+        for (let i = 1; i <= 8; i++) estacaEl.push({ key: `estaca_${dir}_${i}` });
+        this.anims.create({ key: `ele_idle_${dir}`, frames: idleEl, frameRate: 4, repeat: -1 });
+        this.anims.create({ key: `ele_walk_${dir}`, frames: walkEl, frameRate: 9, repeat: -1 });
+        this.anims.create({ key: `ele_atk_${dir}`, frames: atkEl, frameRate: 12, repeat: 0 });
+        this.anims.create({ key: `ele_cast_${dir}`, frames: castEl, frameRate: 8, repeat: 0 });
+        this.anims.create({ key: `ele_die_${dir}`, frames: dieEl, frameRate: 7, repeat: 0 });
+        this.anims.create({ key: `estaca_${dir}`, frames: estacaEl, frameRate: 18, repeat: -1 });
     });
     const texturaEsqueleto = this.textures.get('esqueleto'); if (texturaEsqueleto) { texturaEsqueleto.setFilter(Phaser.Textures.FilterMode.LINEAR); }
         // ═══ Animación Espadas Giratorias ═══
@@ -6558,6 +6919,7 @@ setTimeout(() => {
     };
     window.simularAtaque = () => {
         if (!player || !player.isAlive) return; 
+        if (enMapaNevado) { if (window.ataqueNevado) window.ataqueNevado(); return; }
         // 🏛️ ZONA SEGURA
         if (estaEnZonaSeguraCliente(player.x, player.y)) {
             mostrarMensaje('❌ No podés atacar en la zona segura', 'error');
