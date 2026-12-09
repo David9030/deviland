@@ -1977,7 +1977,11 @@ function regenerarMana() {
 
 function regenerarAguante() {
     if (!juegoIniciado || !player || !player.isAlive || !player.body) return;
-    if (!player.attacking && (Math.abs(player.body.velocity.x) < 10 && Math.abs(player.body.velocity.y) < 10)) {
+    const escenaNevado = esCombateNevado() ? escenaCombateActual() : null;
+    const cuerpo = escenaNevado ? escenaNevado.avatar : player;
+    if (!cuerpo.body || (escenaNevado && escenaNevado.avatarMuertoNevado)) return;
+    const atacando = escenaNevado ? cuerpo.estaAtacandoNevado : player.attacking;
+    if (!atacando && (Math.abs(cuerpo.body.velocity.x) < 10 && Math.abs(cuerpo.body.velocity.y) < 10)) {
         let regen = 3 + Math.floor((playerStats.vitalidad || 0) / 5);
         playerAguante = Math.min(playerMaxAguante, playerAguante + regen);
     }
