@@ -437,7 +437,7 @@ function updateClerigo(g, dt){
       if (!g.buffs) g.buffs = {};
       g.buffs.atkMagico = { fin: Date.now() + 15000, valor: 0.25 };
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_atkmag', targetId: g.id, dir: g.dir });
-      _ctx.io.emit('clerigoBuffEffect', { curadorId: g.id, curadorNombre: 'Clerigo Guardian', targetId: g.id, targetNombre: 'Clerigo Guardian', tipoBuff: 'atkMagico', valor: 0.25 });
+      _ctx.io.emit('clerigoBuffEffect', { curadorId: g.id, curadorNombre: 'Clerigo Guardian', targetId: g.id, targetNombre: 'Clerigo Guardian', tipoBuff: 'atkMagico', valor: 0.25, mapa: 'principal' });
       console.log('[GUARDIA] ' + g.id + ' se auto-buffeo con atkMagico (+25% dano)');
       return;
     }
