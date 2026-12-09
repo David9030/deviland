@@ -935,7 +935,6 @@ let volumenMusicaAntesNevado = null;
 function silenciarSonidosMapaPrincipal() {
     if (!currentScene || !currentScene.sound) return;
     const sm = currentScene.sound;
-    try { if (sm.masterMuteNode) sm.masterMuteNode.gain.value = 0; } catch (e) {}
     const musica = sm.get('musicaFondo');
     if (musica && musica.isPlaying) {
         try { volumenMusicaAntesNevado = musica.volume; musica.pause(); musicaPausadaNevado = true; } catch (e) {}
@@ -1565,13 +1564,11 @@ function initControlesVolumen() {
 }
 
 function reproducirSonido(sonido, volumen = null) {
-    if (enMapaNevado) return;
     if (!sonido || !currentScene || !currentScene.sound) return;
     const vol = volumen !== null ? volumen : window.volumenFX;
     try { if (sonido && typeof sonido.setVolume === 'function') { sonido.setVolume(vol); sonido.play(); } } catch(e) {}
 }
 function reproducirSonidoKey(key, volumen = null) {
-    if (enMapaNevado) return null;
     if (!currentScene || !currentScene.sound) return null;
     const vol = volumen !== null ? volumen : window.volumenFX;
     try {
@@ -2789,6 +2786,13 @@ function actualizarJugadoresNevado(escena, delta) {
     });
 }
 
+function sonarRecogidaNevado(key) {
+    const marca = key === 'sonidoMoneda' ? 'ultimoSonidoMoneda' : 'ultimoSonidoBolsa';
+    if (window[marca] && Date.now() - window[marca] <= 80) return;
+    window[marca] = Date.now();
+    reproducirSonidoKey(key, Math.min(1, window.volumenFX * 1.5));
+}
+
 function animarAtaqueJugadorNevado(data) {
     const escena = resolverEscenaEfecto('nevado');
     const jugador = escena?.jugadoresNevado?.[data?.playerId];
@@ -3423,6 +3427,7 @@ class NevadoScene extends Phaser.Scene {
             agregarItemAlInventario('oro', 'moneda', 'Oro', '💰', m.cantidad, true);
             progresoNpcMision(tipoProgresoMision('oro'), m.cantidad);
             mostrarMensaje(`💰 +${m.cantidad} ORO`, 'exito');
+            sonarRecogidaNevado('sonidoMoneda');
             if (texto && texto.active) texto.destroy();
             this.tweens.add({ targets: m, scale: 0, alpha: 0, duration: 200, onComplete: () => { if (m && m.active) m.destroy(); } });
             actualizarStatsUI();
@@ -3467,6 +3472,7 @@ class NevadoScene extends Phaser.Scene {
             if (!agregarItemAlInventarioEquipo(drop.idBase, drop.itemTipo, drop.itemNombre, drop.itemIcono, 1, drop.itemStats)) return;
             drop.recogida = true;
             mostrarMensaje(`⚔️ +${drop.itemNombre}`, 'exito');
+            sonarRecogidaNevado('sonidoUpbag');
             if (texto && texto.active) texto.destroy();
             this.tweens.add({ targets: drop, scale: 0, alpha: 0, duration: 200, onComplete: () => {
                 if (drop && drop.active) drop.destroy();
@@ -3501,6 +3507,7 @@ class NevadoScene extends Phaser.Scene {
             drop.recogida = true;
             if (esVida) agregarItemAlInventario('pocion_1', 'pocion', 'Pocion de Vida', 'pocion_img', drop.cantidad, true);
             else agregarItemAlInventario('pocion_mana', 'pocion_mana', 'Poción de Maná', 'pocion_mana_img', drop.cantidad, true);
+            sonarRecogidaNevado('sonidoUpbag');
             if (texto && texto.active) texto.destroy();
             this.tweens.add({ targets: drop, scale: 0, alpha: 0, duration: 200, onComplete: () => {
                 if (drop && drop.active) drop.destroy();
@@ -3542,11 +3549,16 @@ class NevadoScene extends Phaser.Scene {
     atacarNevado(objetivoForzado) {
         if (!this.scene.isActive() || !this.avatar || this.avatarMuertoNevado || this.avatar.estaAtacandoNevado) return;
         const ahora = Date.now();
-        if (ahora - (this._ultimoAtaqueNevado || 0) < 600) return;
-        this._ultimoAtaqueNevado = ahora;
+        if (ahora - ultimoAtaqueNormal < COOLDOWN_ATAQUE_NORMAL) { const tr = ((COOLDOWN_ATAQUE_NORMAL - (ahora - ultimoAtaqueNormal)) / 1000).toFixed(1); mostrarMensaje(`⏳ Espera ${tr}s`, 'error'); return; }
+        if (playerAguante < 5) { mostrarMensaje('❌ Sin aguante', 'error'); return; }
+        playerAguante -= 5; actualizarStatsUI();
+        ultimoAtaqueNormal = ahora;
         this.avatar.estaAtacandoNevado = true;
         this.avatar.setVelocity(0, 0);
         const prefijoAtk = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
+        const nombreSonidoAtk = (pClassName === 'WARRIOR' || pClassName === 'CABALLERO') ? 'espadas_giratorias_sound' : 'sonidoAtaque';
+        const sonidoAtk = this.sound.get(nombreSonidoAtk);
+        if (sonidoAtk) reproducirSonido(sonidoAtk, window.volumenFX); else this.sound.play(nombreSonidoAtk, { volume: window.volumenFX });
         if (this.anims.exists(prefijoAtk + '_atk_' + this.avatar.lastDir)) {
             this.avatar.play(prefijoAtk + '_atk_' + this.avatar.lastDir, true);
             this.avatar.once('animationcomplete', () => {
@@ -3643,6 +3655,20 @@ class NevadoScene extends Phaser.Scene {
         actualizarVisualGritoGuerra(this);
         actualizarJugadoresNevado(this, delta);
         actualizarEspadasGiratorias();
+        if (!this.avatarMuertoNevado) {
+            if (!window.regeneracionTimer) window.regeneracionTimer = 0;
+            window.regeneracionTimer++;
+            if (window.regeneracionTimer % 120 === 0 && pClassName !== 'MAGO' && pClassName !== 'NECROMANCER') {
+                const regenHP = 2 + (playerStats.regeneracion || 0) * 1.0;
+                if (playerHP < playerMaxHP) { playerHP = Math.min(playerMaxHP, playerHP + regenHP); actualizarStatsUI(); }
+            }
+            if (opcionesAuto.autoCurar && player && player.isAlive && playerHP < playerMaxHP * 0.5) {
+                if (!window.ultimaCuracionAuto || Date.now() - window.ultimaCuracionAuto > 2000) {
+                    const slotPocionHP = pocionesEquipadas.findIndex(p => p && (p.tipo === 'hp' || p.tipo === 'pocion'));
+                    if (slotPocionHP !== -1) { window.ultimaCuracionAuto = Date.now(); usarPocionSlot(slotPocionHP); }
+                }
+            }
+        }
         if (this.aroSacrificioNevado?.active) {
             this.aroSacrificioNevado.setPosition(this.avatar.x, this.avatar.y - 10);
             this.aroSacrificioNevado.setDepth(this.avatar.y - 2);
@@ -10297,9 +10323,8 @@ socket.on('clerigoBuffEffect', (data) => {
         defMagica: 'clerigo_buff_defmag'
     };
     const skillIdSonido = mapaBuffSkill[data.tipoBuff];
-    if (skillIdSonido) reproducirSonidoSkillClerigo(skillIdSonido, true);
-
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
+    if (skillIdSonido && escena) reproducirSonidoSkillClerigo(skillIdSonido, true);
     if (escena && data.targetId && data.x !== undefined) {
         const coloresBuff = {
             atkFisico: 0xff6666,
@@ -11803,7 +11828,7 @@ this.events.on('update', (time, delta) => {
 });
     window.addEventListener('beforeunload', () => guardarPartida());
     setInterval(() => { if (player && player.active) guardarPartida(); }, 30000);
-    setInterval(function() { if (!player || !player.isAlive) return; var distCuervo = Phaser.Math.Distance.Between(player.x, player.y, 520, 950); var ahora = Date.now(); if (distCuervo < 400 && ahora - cuervoUltimoSonido > cuervoCooldown) { var prob = distCuervo < 200 ? 0.15 : 0.05; if (Math.random() < prob) { cuervoUltimoSonido = ahora; cuervoCooldown = 240000 + Math.floor(Math.random() * 120000); if (currentScene && currentScene.sound) { var s = currentScene.sound.get('cuervo'); if (s) { s.setVolume(window.volumenFX * 0.6); s.play(); } else { currentScene.sound.play('cuervo', { volume: window.volumenFX * 0.6 }); } } } } }, 10000);
+    setInterval(function() { if (!player || !player.isAlive || enMapaNevado) return; var distCuervo = Phaser.Math.Distance.Between(player.x, player.y, 520, 950); var ahora = Date.now(); if (distCuervo < 400 && ahora - cuervoUltimoSonido > cuervoCooldown) { var prob = distCuervo < 200 ? 0.15 : 0.05; if (Math.random() < prob) { cuervoUltimoSonido = ahora; cuervoCooldown = 240000 + Math.floor(Math.random() * 120000); if (currentScene && currentScene.sound) { var s = currentScene.sound.get('cuervo'); if (s) { s.setVolume(window.volumenFX * 0.6); s.play(); } else { currentScene.sound.play('cuervo', { volume: window.volumenFX * 0.6 }); } } } } }, 10000);
     setInterval(() => { if (socket && socket.connected && demonlord_sprite && demonlord_sprite.active && demonlordHP > 0 && Phaser.Math.Distance.Between(player.x, player.y, demonlord_sprite.x, demonlord_sprite.y) < 500) { socket.emit('solicitarDemonlordHP'); } }, 2000);
     this.input.keyboard.on('keydown-ONE', () => { if (skillsEquipadas[0]) usarSkill(skillsEquipadas[0]); });
     this.input.keyboard.on('keydown-TWO', () => { if (skillsEquipadas[1]) usarSkill(skillsEquipadas[1]); });
@@ -14165,7 +14190,7 @@ candidatos.forEach(a => {
       g.play(animKey, true);
       _aplicarEscalaJugador(g, g.tipoGuardia, animKey);
       // 🔊 Sonido de ataque (solo caballeros, con fallback)
-      if (g.tipoGuardia === "caballero" && currentScene.sound) {
+      if (g.tipoGuardia === "caballero" && currentScene.sound && !enMapaNevado) {
         try {
           var sAtk = currentScene.sound.get("sonidoAtaque");
           if (sAtk) {
@@ -14366,7 +14391,7 @@ function _handlerJuicioCast(data){
     });
 
     // 7) Sonido de casteo
-    if (currentScene.sound) {
+    if (currentScene.sound && !enMapaNevado) {
         try { currentScene.sound.play('sonido_cura', { volume: 0.3 }); } catch(e) {}
     }
     console.log('[JUICIO] Casteo iniciado con efectos Mystic Cage. Centro:', data.centroX, data.centroY);
@@ -14438,7 +14463,7 @@ function _handlerJuicioExplosion(data){
     currentScene.cameras.main.shake(600, 0.03);
 
     // 7) Sonido
-    if (currentScene.sound) {
+    if (currentScene.sound && !enMapaNevado) {
         try { currentScene.sound.play('truenosound', { volume: 0.8 }); } catch(e) {}
     }
 
