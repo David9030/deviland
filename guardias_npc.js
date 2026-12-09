@@ -579,7 +579,8 @@ function updateClerigo(g, dt){
           targetNombre: enemigoRef.nombre || 'Enemigo',
           targetX: cx,
           targetY: cy,
-          dano: dmgPhoton
+          dano: dmgPhoton,
+          mapa: 'principal'
         });
         let impactos = 0;
         const arrDmg = _ctx.esqueletos || [];

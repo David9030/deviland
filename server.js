@@ -2857,7 +2857,7 @@ function aplicarMaldicionAEnemigo(objetivo, ownerId) {
     if (!objetivo || !objetivo.isAlive) return false;
     if (!objetivo.buffs) objetivo.buffs = {};
     objetivo.buffs.maldicion = { fin: Date.now() + MALDICION_DURACION, valor: MALDICION_VALOR };
-    io.emit('maldicionEnemigo', { id: objetivo.id, x: Math.round(objetivo.x || 0), y: Math.round(objetivo.y || 0), duracion: MALDICION_DURACION });
+    io.emit('maldicionEnemigo', { id: objetivo.id, x: Math.round(objetivo.x || 0), y: Math.round(objetivo.y || 0), duracion: MALDICION_DURACION, mapa: objetivo.mapa || mapaDeJugador(ownerId) || 'principal' });
     const perdida = Math.max(0, Math.floor((objetivo.maxHp || 0) * MALDICION_VALOR));
     if (perdida > 0) {
         if (objetivo.id === 'demonlord') {
@@ -4202,7 +4202,7 @@ setInterval(() => {
                         if (j && tieneHachaLegendaria(j)) { j.contraGolpeContador = (j.contraGolpeContador||0)+1; j.contraGolpeDanioAcumulado = (j.contraGolpeDanioAcumulado||0)+damage; if (j.contraGolpeContador >= 10) { j.contraGolpeBonus = Math.floor(j.contraGolpeDanioAcumulado*0.15); j.contraGolpeCargado = true; io.emit('contraGolpeCargado', { playerId: j.id }); j.contraGolpeContador = 0; j.contraGolpeDanioAcumulado = 0; io.to(j.id).emit('chatMessage', { type:'system', name:'Sistema', msg:`Contra-golpe listo! +${j.contraGolpeBonus} de dano.` }); } }
                         let danoReflejado = false;
                         if (j && j.className === 'CABALLERO') { const inv = inventariosJugadores[closestRef.id]; const escId = j.equipamiento?.escudo; if (escId && inv && inv.items) { const esc = inv.items.find(i => i.id === escId); if (esc && esc.nombre && esc.nombre.includes('Escudo Espejo')) { const prob = esc.nombre.includes('+++') ? 0.30 : (esc.nombre.includes('++') ? 0.20 : 0.15); if (Math.random() < prob) { demonlord.hp = Math.max(0, demonlord.hp - damage); io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: damage }); danoReflejado = true; } } } }
-                        if (!danoReflejado) { if (angelBloqueaDano(closestRef.id)) { io.emit('angelAbsorbe', { jugadorId: closestRef.id, x: closestRef.x, y: closestRef.y }); demonlord._atacandoServer = false; return; } closestRef.hp = Math.max(0, closestRef.hp - damage); emitirStatsJugador(closestRef.id); intentarMaldicionDesdeEnemigo(closestRef.id, 'demonlord'); }
+                        if (!danoReflejado) { if (angelBloqueaDano(closestRef.id)) { io.emit('angelAbsorbe', { jugadorId: closestRef.id, x: closestRef.x, y: closestRef.y, mapa: 'principal' }); demonlord._atacandoServer = false; return; } closestRef.hp = Math.max(0, closestRef.hp - damage); emitirStatsJugador(closestRef.id); intentarMaldicionDesdeEnemigo(closestRef.id, 'demonlord'); }
                         io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: danoReflejado ? 0 : Math.max(0, Math.floor(damage)), golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                         if (closestRef.hp <= 0) {
                             closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now();
@@ -4508,7 +4508,7 @@ setInterval(() => {
                         if (esqueletoRef.esBossEvento) intentarRupturaDefensaBoss(j);
                         damage = Math.max(0, Math.floor(calcularDanoFinal(closestRef.id, danioBase, 'fisico')));
                         if (j && tieneHachaLegendaria(j)) { j.contraGolpeContador = (j.contraGolpeContador||0)+1; j.contraGolpeDanioAcumulado = (j.contraGolpeDanioAcumulado||0)+damage; if (j.contraGolpeContador >= 10) { j.contraGolpeBonus = Math.floor(j.contraGolpeDanioAcumulado*0.15); j.contraGolpeCargado = true; io.emit('contraGolpeCargado', { playerId: j.id }); j.contraGolpeContador = 0; j.contraGolpeDanioAcumulado = 0; io.to(j.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Contra-golpe listo! +${j.contraGolpeBonus} de dano.` }); } }
-                        if (angelBloqueaDano(closestRef.id)) { io.emit('angelAbsorbe', { jugadorId: closestRef.id, x: closestRef.x, y: closestRef.y }); return; } closestRef.hp = Math.max(0, closestRef.hp - damage); emitirStatsJugador(closestRef.id); intentarMaldicionDesdeEnemigo(closestRef.id, 'esqueleto');
+                        if (angelBloqueaDano(closestRef.id)) { io.emit('angelAbsorbe', { jugadorId: closestRef.id, x: closestRef.x, y: closestRef.y, mapa: 'principal' }); return; } closestRef.hp = Math.max(0, closestRef.hp - damage); emitirStatsJugador(closestRef.id); intentarMaldicionDesdeEnemigo(closestRef.id, 'esqueleto');
                         if (j && j.className === 'CABALLERO') { const inv = inventariosJugadores[closestRef.id]; const escId = j.equipamiento?.escudo; if (escId && inv && inv.items) { const esc = inv.items.find(i => i.id === escId); if (esc && esc.nombre && esc.nombre.includes('Escudo Espejo')) { const prob = esc.nombre.includes('+++') ? 0.30 : (esc.nombre.includes('++') ? 0.20 : 0.15); if (Math.random() < prob) { const ese = esqueletos.find(e => e.id === esqueletoRef.id); if (ese) { ese.hp = Math.max(0, ese.hp - damage); io.emit('enemyDamaged', { id: ese.id, x: ese.x, y: ese.y, dmg: damage }); } } } } }
                     } else if (closestRef.esElementalInvocado) { damage = daniarObjetivoElemental(closestRef, danioBase, null, esqueletoRef.ownerId); }
                     else if (closestRef.id === 'demonlord') { damage = 0; io.emit('esqueletoAttackHit', { id: esqueletoRef.id, targetId: closestRef.id, damage: 0, espadaX: hitboxRef.x + hitboxRef.w/2, espadaY: hitboxRef.y + hitboxRef.h/2 }); return; }
@@ -4948,7 +4948,7 @@ setInterval(() => {
                             return;
                         }
                         const danoFinal = calcularDanoFinal(jugadorRef.id, damage, 'fisico');
-                        if (angelBloqueaDano(jugadorRef.id)) { io.emit('angelAbsorbe', { jugadorId: jugadorRef.id, x: jugadorRef.x, y: jugadorRef.y }); inv.atacandoMelee = false; return; }
+                        if (angelBloqueaDano(jugadorRef.id)) { io.emit('angelAbsorbe', { jugadorId: jugadorRef.id, x: jugadorRef.x, y: jugadorRef.y, mapa: 'principal' }); inv.atacandoMelee = false; return; }
 jugadorRef.hp = Math.max(0, jugadorRef.hp - danoFinal);
 emitirStatsJugador(jugadorRef.id);
 io.emit('invocadorAttackHit', { targetId: jugadorRef.id, damage: danoFinal, x: jugadorRef.x, y: jugadorRef.y });
@@ -5861,7 +5861,7 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
 }
         if (j.contraGolpeCargado && j.contraGolpeBonus > 0) {
             danoTotal += j.contraGolpeBonus;
-            io.emit('contraGolpeActivado', { playerId: socket.id, x: j.x, y: j.y, bonus: j.contraGolpeBonus });
+            io.emit('contraGolpeActivado', { playerId: socket.id, x: j.x, y: j.y, bonus: j.contraGolpeBonus, mapa: 'principal' });
             io.emit('contraGolpeUsado', { playerId: socket.id });
             j.contraGolpeCargado = false; j.contraGolpeBonus = 0;
         }
@@ -5944,7 +5944,7 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
         let danoTotal = data.damageBonus || 0;
         if (j.contraGolpeCargado && j.contraGolpeBonus > 0) {
             danoTotal += j.contraGolpeBonus;
-            io.emit('contraGolpeActivado', { playerId: socket.id, x: j.x, y: j.y, bonus: j.contraGolpeBonus });
+            io.emit('contraGolpeActivado', { playerId: socket.id, x: j.x, y: j.y, bonus: j.contraGolpeBonus, mapa: 'principal' });
             io.emit('contraGolpeUsado', { playerId: socket.id });
             j.contraGolpeCargado = false; j.contraGolpeBonus = 0;
         }

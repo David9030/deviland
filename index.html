@@ -10526,7 +10526,7 @@ socket.on('maldicionVisual', (data) => {
 });
 
 socket.on('maldicionEnemigo', (data) => {
-    const escena = (typeof escenaCombateActual === 'function') ? escenaCombateActual() : currentScene;
+    const escena = (data && data.mapa) ? resolverEscenaEfecto(data.mapa) : ((typeof escenaCombateActual === 'function') ? escenaCombateActual() : currentScene);
     if (escena && data.x !== undefined) crearTextoDmg(escena, data.x, data.y - 30, '☠', '#b06cff', '16px');
 });
 socket.on('maldicionResistida', (data) => {
