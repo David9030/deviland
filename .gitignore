@@ -40,3 +40,5 @@ _backup_limpieza_*/
 _*.txt
 
 navidad_evento.json
+
+node_modules/
