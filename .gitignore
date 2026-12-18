@@ -1,6 +1,5 @@
 ﻿# Dependencias
 node_modules/
-package-lock.json
 
 # Backups
 *.bak
@@ -10,13 +9,6 @@ package-lock.json
 *.backup*
 _backups/
 saveserver.js.txt
-
-# Datos de persistencia
-inventarios.json
-pilares.json
-ligas.json
-academia_persistencia.json
-recompensas_persistencia.json
 
 # Logs
 server_log.txt
@@ -37,8 +29,3 @@ Thumbs.db
 
 # Backups de limpieza y archivos temporales
 _backup_limpieza_*/
-_*.txt
-
-navidad_evento.json
-
-node_modules/

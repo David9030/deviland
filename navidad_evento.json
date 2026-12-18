@@ -1,0 +1,56 @@
+{
+  "Arathor": {
+    "caramelos": 219,
+    "regalosAbiertos": 0,
+    "piezas": {
+      "gorro": 1,
+      "guante": 1,
+      "calcetin": 3
+    }
+  },
+  "Roberth": {
+    "caramelos": 17,
+    "piezas": {
+      "gorro": 32,
+      "guante": 8,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 0
+  },
+  "lezard": {
+    "caramelos": 95,
+    "piezas": {
+      "gorro": 10,
+      "guante": 0,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 1
+  },
+  "leo": {
+    "caramelos": 0,
+    "piezas": {
+      "gorro": 0,
+      "guante": 0,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 0
+  },
+  "Casthor": {
+    "caramelos": 0,
+    "piezas": {
+      "gorro": 0,
+      "guante": 0,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 0
+  },
+  "Lezard": {
+    "caramelos": 763,
+    "piezas": {
+      "gorro": 0,
+      "guante": 0,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 1
+  }
+}

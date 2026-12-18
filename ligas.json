@@ -1,0 +1,120 @@
+{
+  "liga_1791492224782": {
+    "id": "liga_1791492224782",
+    "nombre": "Valorians",
+    "lider": "f9LsrMQ3cLkNW9TFAAAD",
+    "miembros": [
+      "f9LsrMQ3cLkNW9TFAAAD"
+    ],
+    "puntos": 0,
+    "pilares": [],
+    "fechaCreacion": 1791492224782,
+    "misionActual": {
+      "tipo": "conquistar_pilar",
+      "objetivo": 1,
+      "progreso": 0,
+      "exp": 500,
+      "oro": 10000,
+      "descripcion": "Conquistar 1 pilar"
+    },
+    "miembrosNombres": [
+      "???"
+    ],
+    "boveda": 0,
+    "oro": 0,
+    "sublíderes": [],
+    "sublideres": []
+  },
+  "liga_1791493635730": {
+    "id": "liga_1791493635730",
+    "nombre": "Valorianss",
+    "lider": "_yxGO_olEe1dpJSTAAAD",
+    "miembros": [
+      "_yxGO_olEe1dpJSTAAAD"
+    ],
+    "puntos": 0,
+    "pilares": [],
+    "fechaCreacion": 1791493635730,
+    "oro": 1000001,
+    "exp": 0,
+    "nivel": 1,
+    "misionActual": {
+      "tipo": "fundir_items",
+      "objetivo": 15,
+      "progreso": 0,
+      "exp": 200,
+      "oro": 2000,
+      "descripcion": "Fundir 15 items"
+    },
+    "miembrosNombres": [
+      "???"
+    ],
+    "boveda": 1000001,
+    "sublíderes": [],
+    "sublideres": []
+  },
+  "liga_1791494122552": {
+    "id": "liga_1791494122552",
+    "nombre": "Valorianssss",
+    "lider": "Kw6utfacM5MTQt4gAAAD",
+    "liderNombre": "Arathor",
+    "miembros": [
+      "Kw6utfacM5MTQt4gAAAD",
+      "GfOyV9QDp4ageV0rAAAF"
+    ],
+    "miembrosNombres": [
+      "Arathor",
+      "Sarth"
+    ],
+    "puntos": 20603,
+    "pilares": [],
+    "fechaCreacion": 1791494122552,
+    "oro": 25509199,
+    "exp": 920,
+    "nivel": 1,
+    "misionActual": {
+      "tipo": "recolectar_mithril",
+      "objetivo": 10,
+      "progreso": 9,
+      "exp": 150,
+      "oro": 1500,
+      "descripcion": "Recolectar 10 de mithril"
+    },
+    "academiaNivel": 2,
+    "boveda": 25459199,
+    "sublíderes": [
+      "EWV1fT3xE0uVdmm_AAAH"
+    ],
+    "sublideres": []
+  },
+  "liga_1793753200669": {
+    "id": "liga_1793753200669",
+    "nombre": "Exilio",
+    "lider": "Mc6B5bbj0pwxF05ZAAAJ",
+    "liderNombre": "lezard",
+    "miembros": [
+      "Mc6B5bbj0pwxF05ZAAAJ"
+    ],
+    "miembrosNombres": [
+      "lezard"
+    ],
+    "puntos": 30847,
+    "pilares": [],
+    "fechaCreacion": 1793753200669,
+    "oro": 51500,
+    "exp": 1030,
+    "nivel": 2,
+    "misionActual": {
+      "tipo": "forjar_items",
+      "objetivo": 25,
+      "progreso": 10,
+      "exp": 1000,
+      "oro": 10000,
+      "descripcion": "Forjar 25 items"
+    },
+    "academiaNivel": 2,
+    "boveda": 1500,
+    "sublíderes": [],
+    "sublideres": []
+  }
+}

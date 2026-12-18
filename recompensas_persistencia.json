@@ -1,0 +1,146 @@
+{
+  "TestNombre": {
+    "racha": 4,
+    "ultimoLogin": 1795915458925,
+    "totalReclamos": 4
+  },
+  "lezard": {
+    "racha": 4,
+    "ultimoLogin": 1797192023961,
+    "totalReclamos": 9,
+    "pendiente": null
+  },
+  "ClerigoTest": {
+    "racha": 1,
+    "ultimoLogin": 1795570162230,
+    "totalReclamos": 1
+  },
+  "ClerigoTest2": {
+    "racha": 1,
+    "ultimoLogin": 1795570235699,
+    "totalReclamos": 1
+  },
+  "PruebaMagoNevada": {
+    "racha": 1,
+    "ultimoLogin": 1795713996663,
+    "totalReclamos": 1
+  },
+  "PruebaClerigoNevada": {
+    "racha": 1,
+    "ultimoLogin": 1795715378178,
+    "totalReclamos": 1
+  },
+  "AyudanteNevada1795715868395": {
+    "racha": 1,
+    "ultimoLogin": 1795715868448,
+    "totalReclamos": 1
+  },
+  "MagoQuemaduraNevada1795715978258": {
+    "racha": 1,
+    "ultimoLogin": 1795715978340,
+    "totalReclamos": 1
+  },
+  "PruebaCABALLERONevada1795716508104": {
+    "racha": 1,
+    "ultimoLogin": 1795716508520,
+    "totalReclamos": 1
+  },
+  "PruebaNECROMANCERNevada1795716508106": {
+    "racha": 1,
+    "ultimoLogin": 1795716508525,
+    "totalReclamos": 1
+  },
+  "PruebaBARBARONevada1795716508105": {
+    "racha": 1,
+    "ultimoLogin": 1795716508532,
+    "totalReclamos": 1
+  },
+  "BarbaroPruebaNevada1795717326570": {
+    "racha": 1,
+    "ultimoLogin": 1795717326580,
+    "totalReclamos": 1
+  },
+  "AliadoNevadaUno": {
+    "racha": 1,
+    "ultimoLogin": 1795718887852,
+    "totalReclamos": 1
+  },
+  "AliadoNevadaDos": {
+    "racha": 1,
+    "ultimoLogin": 1795718907360,
+    "totalReclamos": 1
+  },
+  "AliadoMagoNevada": {
+    "racha": 1,
+    "ultimoLogin": 1795719412540,
+    "totalReclamos": 1
+  },
+  "Roberth": {
+    "racha": 1,
+    "ultimoLogin": 1797387540957,
+    "totalReclamos": 5,
+    "pendiente": null
+  },
+  "TestSombra": {
+    "racha": 1,
+    "ultimoLogin": 1795920139537,
+    "totalReclamos": 1
+  },
+  "TestFuria": {
+    "racha": 1,
+    "ultimoLogin": 1795921317289,
+    "totalReclamos": 1
+  },
+  "Sarth": {
+    "racha": 1,
+    "ultimoLogin": 1795999017434,
+    "totalReclamos": 1,
+    "pendiente": null
+  },
+  "Arathor": {
+    "racha": 0,
+    "ultimoLogin": 1796673240098,
+    "totalReclamos": 2,
+    "pendiente": {
+      "dia": 1,
+      "oro": 1000,
+      "pociones": 2,
+      "cristanite": 0
+    }
+  },
+  "leo": {
+    "racha": 0,
+    "ultimoLogin": 0,
+    "totalReclamos": 0,
+    "pendiente": {
+      "dia": 1,
+      "oro": 1000,
+      "pociones": 2,
+      "cristanite": 0
+    }
+  },
+  "Casthor": {
+    "racha": 0,
+    "ultimoLogin": 0,
+    "totalReclamos": 0,
+    "pendiente": {
+      "dia": 1,
+      "oro": 1000,
+      "pociones": 2,
+      "cristanite": 0
+    }
+  },
+  "Lezard": {
+    "racha": 1,
+    "ultimoLogin": 1797514145570,
+    "totalReclamos": 1,
+    "pendiente": {
+      "dia": 2,
+      "oro": 1500,
+      "pociones": 2,
+      "cristanite": 0,
+      "caramelos": 15
+    },
+    "ultimoDia": "2026-12-17"
+  }
+}
