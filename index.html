@@ -434,7 +434,7 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
     <div class="stat-row">Viento:<span id="stat-atqViento" class="stat-value">0</span></div>
     <div class="stat-row">Luz:<span id="stat-atqLuz" class="stat-value">0</span></div>
     <div class="stat-row">Oscuridad:<span id="stat-atqOscuridad" class="stat-value">0</span></div></div>
-    <div class="stat-section"><div class="section-title">📈 ATRIBUTOS</div><div class="stat-row">FUERZA:<span id="stat-fuerza" class="stat-value">0</span><button class="stat-plus" onclick="aumentarStat('fuerza')">+</button></div><div class="stat-row">INTELIGENCIA:<span id="stat-inteligencia" class="stat-value">0</span><button class="stat-plus" onclick="aumentarStat('inteligencia')">+</button></div><div class="stat-row">VITALIDAD:<span id="stat-vitalidad" class="stat-value">0</span><button class="stat-plus" onclick="aumentarStat('vitalidad')">+</button></div></div>
+    <div class="stat-section"><div class="section-title">📈 ATRIBUTOS</div><div class="stat-row">FUERZA:<span id="stat-fuerza" class="stat-value">0</span><button class="stat-plus" onclick="aumentarStat('fuerza')">+</button></div><div class="stat-row">INTELIGENCIA:<span id="stat-inteligencia" class="stat-value">0</span><button class="stat-plus" onclick="aumentarStat('inteligencia')">+</button></div><div class="stat-row">VITALIDAD:<span id="stat-vitalidad" class="stat-value">0</span><button class="stat-plus" onclick="aumentarStat('vitalidad')">+</button></div><div class="stat-row">HONOR:<span id="stat-honor" class="stat-value">0</span></div></div>
     <div class="stat-section"><div class="section-title">🛡️ DEFENSAS ELEMENTALES</div>
     <div class="stat-row">🔥 Fuego:<span id="stat-defFuego" class="stat-value">0</span><button class="stat-plus" onclick="aumentarStat('defFuego')">+</button></div>
     <div class="stat-row">💧 Agua:<span id="stat-defAgua" class="stat-value">0</span><button class="stat-plus" onclick="aumentarStat('defAgua')">+</button></div>
@@ -2373,6 +2373,48 @@ function renderizarChatCanal() {
     });
     logs.scrollTop = logs.scrollHeight;
 }
+// ═══ HONOR Y TÍTULOS: helpers de UI (honor en ATRIBUTOS y títulos debajo del nombre) ═══
+window.titulosJugadores = window.titulosJugadores || {};
+window._miTitulo = window._miTitulo || '';
+window._honorActual = window._honorActual || 0;
+function actualizarHonorUI() {
+    const el = document.getElementById('stat-honor');
+    if (el) el.textContent = Math.floor(window._honorActual || 0);
+}
+function tituloDeJugadorCliente(id) {
+    const mapa = window.titulosJugadores || {};
+    if (id && mapa[id]) return mapa[id];
+    if (id && socket && id === socket.id) return window._miTitulo || '';
+    return '';
+}
+function textoNombreConTitulo(nombre, id) {
+    const t = tituloDeJugadorCliente(id);
+    return t ? `${nombre || ''}\n${t}` : (nombre || '');
+}
+function aplicarTitulosATextos() {
+    try {
+        if (window._nombreLocal && window._nombreLocal.active) {
+            window._nombreLocal.setText(textoNombreConTitulo(pName || '', socket && socket.id));
+            window._nombreLocal.setAlign('center');
+        }
+        if (typeof otherPlayers !== 'undefined' && otherPlayers && otherPlayers.getChildren) {
+            otherPlayers.getChildren().forEach(o => {
+                if (o && o.nombreTexto && o.nombreTexto.active) {
+                    o.nombreTexto.setText(textoNombreConTitulo(o.pName || '', o.id));
+                    o.nombreTexto.setAlign('center');
+                }
+            });
+        }
+        if (currentScene && currentScene.jugadoresNevado) {
+            Object.values(currentScene.jugadoresNevado).forEach(j => {
+                if (j && j.nombreTexto && j.nombreTexto.active) {
+                    j.nombreTexto.setText(textoNombreConTitulo(j.pName || '', j.id));
+                    j.nombreTexto.setAlign('center');
+                }
+            });
+        }
+    } catch (e) {}
+}
 // ═══ Filtro del chat general: mostrar solo mensajes importantes ═══
 function esMensajeImportanteGeneral(msg, tipo) {
     const m = String(msg == null ? '' : msg).trim();
@@ -2385,7 +2427,7 @@ function esMensajeImportanteGeneral(msg, tipo) {
     // Chat entre jugadores: [Nombre] mensaje
     if (/^\[[^\]]{2,24}\]/.test(m)) return true;
     // Eventos importantes: nivel, recompensas, muerte/resurrección, misiones, pilares, liga, eventos
-    return /revid|reviv|muert|nivel\s*\d|recompensa|misi[oó]n|pilar|liga|cofre|evento|templo|camino de (fuego|agua)|aprendiste|r[eé]cord|demonlord|jefe|boss/i.test(m);
+    return /revid|reviv|muert|nivel\s*\d|recompensa|misi[oó]n|pilar|liga|cofre|evento|templo|camino de (fuego|agua)|aprendiste|r[eé]cord|demonlord|jefe|boss|t[ií]tulo|honor|legendaria|premio/i.test(m);
 }
 function agregarMensajeChat(canal, msg, tipo = 'info') {
     if (canal === 'general' && !esMensajeImportanteGeneral(msg, tipo)) return;
@@ -3879,8 +3921,8 @@ function registrarJugadorNevado(escena, data) {
         jugador.auraCadaver = null;
         jugador.tieneTela = esArmaduraDeTela(data.armadura);
         jugador.farol = !!data.farol;
-        jugador.nombreTexto = escena.add.text(x, y - 75, jugador.pName, {
-            fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3
+        jugador.nombreTexto = escena.add.text(x, y - 75, textoNombreConTitulo(jugador.pName, data.id), {
+            fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3, align: 'center'
         }).setOrigin(0.5).setDepth(100001);
         escena.jugadoresNevado[data.id] = jugador;
         if (escena.anims.exists(animInicial)) jugador.play(animInicial, true);
@@ -3896,7 +3938,7 @@ function registrarJugadorNevado(escena, data) {
         if (data.farol !== undefined) jugador.farol = !!data.farol;
         if (data.name) {
             jugador.pName = data.name;
-            jugador.nombreTexto?.setText(data.name);
+            jugador.nombreTexto?.setText(textoNombreConTitulo(data.name, data.id));
         }
     }
     if (data.isAlive === false) {
@@ -5611,6 +5653,34 @@ function agregarItemAlInventarioEquipo(idBase, tipo, nombre, icono, cantidad, st
     mostrarMensaje(`Inventario lleno!`, 'error'); return false;
 }
 
+// Suma gemas de premio semanal apilando por tipo (rubi, jade, topazio, amatista, zafiro, diamante).
+function agregarGemasSemanalAlInventario(gemas) {
+    const DEFS = {
+        rubi: { nombre: 'Rubí', stats: { ataqueFisico: 10 } },
+        jade: { nombre: 'Jade', stats: { defensaFisica: 15 } },
+        topazio: { nombre: 'Topacio', stats: { velocidad: 8 } },
+        amatista: { nombre: 'Amatista', stats: { ataqueMagico: 12 } },
+        zafiro: { nombre: 'Zafiro', stats: { defensaMagica: 15 } },
+        diamante: { nombre: 'Diamante', stats: { criticoProb: 5 } }
+    };
+    let total = 0;
+    Object.keys(gemas || {}).forEach(tipo => {
+        const cant = Math.max(0, parseInt(gemas[tipo], 10) || 0);
+        const def = DEFS[tipo];
+        if (!cant || !def) return;
+        const stack = inventarioSlots.find(s => s && s.tipo === 'gema' && claveGema(s) === tipo);
+        if (stack) { stack.cantidad = (stack.cantidad || 1) + cant; total += cant; return; }
+        const antes = new Set(inventarioSlots);
+        if (agregarItemAlInventarioEquipo(tipo, 'gema', def.nombre, 'gemstones_red_img', 1, { ...def.stats, gemaColor: tipo })) {
+            const nueva = inventarioSlots.find(s => s && !antes.has(s));
+            if (nueva) nueva.cantidad = cant;
+            total += cant;
+        }
+    });
+    if (total > 0) { renderizarInventario(); guardarPartida(); }
+    return total;
+}
+
 function getImagenItem(icono) { if (icono && icono.indexOf('setsp:') === 0) return '/sets/' + icono.slice(6) + '.png'; const mapNombres = { 'espada_img': 'espada', 'escudo_madera_img': 'escudo_madera', 'escudo_espejo_img': 'escudo_espejo', 'anillo_cura_img': 'anillo_cura', 'anillo_cuarzo_img': 'anillo_cuarzo', 'armadura_de_cuero_img': 'armadura_de_cuero', 'armadura_de_hierro_img': 'armadura_de_hierro', 'armadura_pesada_img': 'armadura_pesada', 'armadura_de_tela_img': 'armadura_de_tela', 'casco_de_hierro_img': 'casco_de_hierro', 'collar_fuego_img': 'Collar de Fuego', 'collar_agua_img': 'Collar de Agua', 'collar_viento_img': 'Collar de Viento', 'collar_rayo_img': 'Collar de Rayo', 'collar_luz_img': 'Collar de Luz', 'collar_oscuridad_img': 'Collar de Oscuridad', 'hachadehierro_img': 'hachadehierro', 'hachadehierroleg_img': 'hachadehierroleg', 'pocion_img': 'frascohp', 'pocion_mana_img': 'frascomp', 'bastondefuego_img': 'bastondefuego', 'bastondefuegoleg_img': 'bastondefuegoleg', 'bastonderayo_img': 'bastonderayo', 'bastonderayoleg_img': 'bastonderayoleg', 'bastondesangre_img': 'bastondesangre', 'bastondesangreleg_img': 'bastondesangreleg', 'bastondehueso_img': 'bastondehueso', 'bastondehuesoleg_img': 'bastondehuesoleg' }; const nombreArchivo = mapNombres[icono] || icono.replace('_img', ''); return `/${nombreArchivo}.png`; }
 
 function inicializarInventario() { inventarioSlots = []; for (let i = 0; i < 36; i++) inventarioSlots.push(null); agregarItemAlInventario('pocion_1', 'pocion', 'Pocion de Vida', 'pocion_img', 3); agregarItemAlInventario('pocion_mana', 'pocion_mana', 'Poción de Maná', 'pocion_mana_img', 3); renderizarInventario(); }
@@ -6789,6 +6859,7 @@ function accionNpcMision1() {
         const bonoTexto = aplicarBonoMisionNpc(npcMision1Estado.bono);
         actualizarNpcMision1UI();
         mostrarMensaje(`Recompensa recibida: ${r.nombre}${bonoTexto ? ` · ${bonoTexto}` : ''}`, 'exito');
+        if (socket && socket.connected) socket.emit('honorMisionNpc');
     }
 }
 window.abrirDialogoNpcMision1 = abrirDialogoNpcMision1;
@@ -6907,6 +6978,7 @@ function actualizarStatsUI() {
     document.getElementById('stat-fuerza').textContent = playerStats.fuerza;
     document.getElementById('stat-inteligencia').textContent = playerStats.inteligencia;
     document.getElementById('stat-vitalidad').textContent = playerStats.vitalidad;
+    actualizarHonorUI();
     const expFill = document.getElementById('exp-fill');
     if (expFill) expFill.style.width = ((playerStats.exp / playerStats.expNeeded) * 100) + '%';
     const expBarFill = document.getElementById('exp-bar-fill');
@@ -10048,6 +10120,43 @@ socket.on('oroPilarGenerado', (data) => {
         agregarItemAlInventarioEquipo(data.idBase, data.tipo, data.nombre, data.icono, 1, data.stats || {});
     });
 
+    // ═══ PREMIOS SEMANALES (top 10 jugadores / top 10 ligas) ═══
+    socket.on('recompensaSemanal', (data) => {
+        if (!data) return;
+        const partes = [];
+        const oro = Math.max(0, parseInt(data.oro, 10) || 0);
+        if (oro > 0) { agregarItemAlInventario('oro', 'moneda', 'Oro', '', oro, false); partes.push(`${oro} oro`); }
+        const gemasTotal = agregarGemasSemanalAlInventario(data.gemas || {});
+        if (gemasTotal > 0) partes.push(`${gemasTotal} gemas`);
+        const legs = Array.isArray(data.legendarias) ? data.legendarias : [];
+        legs.forEach(l => { if (l && l.idBase) agregarItemAlInventarioEquipo(l.idBase, l.tipo, l.nombre, l.icono, 1, l.stats || {}); });
+        if (legs.length > 0) partes.push(`${legs.length} legendaria${legs.length > 1 ? 's' : ''}`);
+        renderizarInventario(); guardarPartida();
+        if (partes.length) {
+            const origen = data.liga ? `Liga "${data.liga.nombre}" (puesto #${data.liga.puesto})` : (data.puesto ? `Top #${data.puesto} semanal` : 'Premio semanal');
+            mostrarMensaje(`¡RECOMPENSA SEMANAL! ${origen}: ${partes.join(', ')}`, 'exito');
+            try { sonidoRecompensa(); } catch (e) {}
+            if (currentScene && player && player.active) crearTextoDmg(currentScene, player.x, player.y - 60, '¡RECOMPENSA SEMANAL!', '#ffd700', '16px');
+        }
+    });
+
+    // ═══ TÍTULOS DE JUGADORES (texto debajo del nombre) ═══
+    socket.on('titulosJugadores', (data) => {
+        window.titulosJugadores = (data && data.titulos) || {};
+        window._miTitulo = (socket && window.titulosJugadores[socket.id]) || '';
+        aplicarTitulosATextos();
+    });
+
+    // ═══ HONOR ═══
+    socket.on('honorActualizado', (data) => {
+        if (!data) return;
+        window._honorActual = data.honor || 0;
+        actualizarHonorUI();
+    });
+    socket.on('tituloDesbloqueado', () => {
+        if (socket && socket.connected) socket.emit('solicitarRanking');
+    });
+
     socket.on('recompensaTiempo', (data) => {
         if (!data) return;
         const partes = [`+${data.oro} oro`];
@@ -10106,7 +10215,7 @@ function renderizarRankingLigasUI(ranking) {
     const lista = document.getElementById('liga-ranking-lista'); if (!lista) return;
     let html = '';
     if (!ranking || ranking.length === 0) { html = '<div style="color:#666;text-align:center;padding:20px;">No hay ligas creadas</div>'; }
-    else { ranking.forEach((l, i) => { const medalla = i === 0 ? '' : (i === 1 ? '' : (i === 2 ? '' : `#${i+1}`)); const clase = i === 0 ? 'top1' : (i === 1 ? 'top2' : (i === 2 ? 'top3' : '')); html += `<div class="liga-ranking-row ${clase}"><span>${medalla} ${l.nombre}</span><span>${l.miembros} | ${l.puntos} | ${l.pilares} </span></div>`; }); }
+    else { ranking.forEach((l, i) => { const medalla = i === 0 ? '' : (i === 1 ? '' : (i === 2 ? '' : `#${i+1}`)); const clase = i === 0 ? 'top1' : (i === 1 ? 'top2' : (i === 2 ? 'top3' : '')); html += `<div class="liga-ranking-row ${clase}"><span>${medalla} ${l.nombre}<br><small style="color:#aaa;font-size:9px;">Líder: ${l.lider || '???'}</small></span><span>${l.miembros} | ${l.puntos} | ${l.pilares} </span></div>`; }); }
     lista.innerHTML = html;
 }
 
@@ -12310,7 +12419,7 @@ estatuaRanking.on('pointerdown', () => {
     this.cameras.main.startFollow(player, true, 0.1, 0.1);
     // Nombre del jugador sobre el personaje (mismo estilo que Aldric)
     window._nombreLocalOffset = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? -55 : -75;
-    window._nombreLocal = this.add.text(player.x, player.y + window._nombreLocalOffset, pName || '', { fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(100000);
+    window._nombreLocal = this.add.text(player.x, player.y + window._nombreLocalOffset, textoNombreConTitulo(pName || '', socket && socket.id), { fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3, align: 'center' }).setOrigin(0.5).setDepth(100000);
     crearAroJugador();
     // DEMONLORD - NUEVO SPRITE CON FRAMES INDIVIDUALES
     const guardado = window.guardadoPendiente || null;
@@ -13001,6 +13110,8 @@ socket.on('playerStatsCompletos', (data) => {
         // Partida nueva: IGNORAR todo lo del server (nivel, puntos, hp, mana, etc.)
         //    El server puede tener datos viejos de este nombre hasta que procese el borrado.
         window._esPartidaNueva = false;
+        window._honorActual = 0;
+        window._miTitulo = '';
         console.log('[Partida Nueva] Ignorando stats del server. Empezando de 0.');
         let statsBaseNuevo = classStats[pClassName] || classStats['WARRIOR'];
         playerHP = statsBaseNuevo.hp;
@@ -13035,6 +13146,7 @@ socket.on('playerStatsCompletos', (data) => {
         if (data.maxMana) playerMaxMana = data.maxMana;
         if (data.hp !== undefined) playerHP = data.hp;
         if (data.mana !== undefined) playerMana = data.mana;
+        if (data.honor !== undefined) window._honorActual = data.honor || 0;
         actualizarStatsUI();
         guardarPartida();
     }
@@ -14857,7 +14969,19 @@ socket.on('demonlordDeath', (data) => {
         window._defensaRotaTimers.push(setTimeout(() => { mostrarMensaje('Recuperando defensa...', 'info'); }, dur));
         window._defensaRotaTimers.push(setTimeout(() => { mostrarMensaje('Defensa restaurada', 'exito'); if (currentScene && player) crearTextoDmg(currentScene, player.x, player.y - 60, 'DEFENSA RESTAURADA', '#33ff88', '16px'); }, dur + rec));
     });
-    socket.on('rankingTop10', (data) => { const lista = document.getElementById('ranking-lista'); if (!lista) return; let html = ''; data.ranking.forEach((j, index) => { const medalla = index === 0 ? '' : (index === 1 ? '' : (index === 2 ? '' : '  ')); const colorClase = j.clase === 'BARBARO' ? '#ff6666' : (j.clase === 'MAGO' ? '#6666ff' : (j.clase === 'NECROMANCER' ? '#9966ff' : (j.clase === 'CABALLERO' ? '#ffaa66' : '#88ff88'))); html += `<div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid #333; ${j.id === socket.id ? 'background:#222;' : ''}"><span>${medalla} #${index + 1}</span><span style="color:${colorClase}">${j.nombre}</span><span>Lv.${j.nivel}</span><span>${j.poder}</span></div>`; }); if (data.ranking.length === 0) html = '<div style="text-align:center; color:#666;">No hay jugadores</div>'; lista.innerHTML = html; });
+    socket.on('rankingTop10', (data) => {
+        const lista = document.getElementById('ranking-lista');
+        if (!lista || !data || !Array.isArray(data.ranking)) return;
+        let html = '';
+        data.ranking.forEach((j, index) => {
+            const medalla = index === 0 ? '' : (index === 1 ? '' : (index === 2 ? '' : '  '));
+            const colorClase = j.clase === 'BARBARO' ? '#ff6666' : (j.clase === 'MAGO' ? '#6666ff' : (j.clase === 'NECROMANCER' ? '#9966ff' : (j.clase === 'CABALLERO' ? '#ffaa66' : '#88ff88')));
+            const tituloHtml = j.titulo ? `<div style="font-size:9px;color:#ffd700;padding-left:34px;padding-bottom:2px;">${j.titulo}</div>` : '';
+            html += `<div style="padding:3px 0; border-bottom:1px solid #333; ${j.id === socket.id ? 'background:#222;' : ''}"><div style="display:flex; justify-content:space-between;"><span>${medalla} #${index + 1}</span><span style="color:${colorClase}">${j.nombre}</span><span>Lv.${j.nivel}</span><span>${j.poder}</span></div>${tituloHtml}</div>`;
+        });
+        if (data.ranking.length === 0) html = '<div style="text-align:center; color:#666;">No hay jugadores</div>';
+        lista.innerHTML = html;
+    });
     socket.on('poderJugador', (data) => { poderActual = data.poder; const poderElem = document.getElementById('stat-poder'); if (poderElem) poderElem.textContent = poderActual; });
     socket.on('estadoTerminado', (data) => { if (data.tipo === 'aturdimiento') { if (data.id === 'demonlord') { mostrarMensaje(`El Demonlord se ha liberado del aturdimiento`, 'info'); } else { mostrarMensaje(`El esqueleto se ha liberado del aturdimiento`, 'info'); } } });
     // CAZADOR: tinte sutil de veneno/sangrado/debilidad en enemigos
@@ -15497,7 +15621,7 @@ const o = self.physics.add.sprite(info.x, info.y, texturaInicial).setScale(escal
     
     // Nombre sobre el personaje (mismo estilo que Aldric)
     o._nombreOffset = (esClerigo || esNecromancer) ? -55 : -75;
-    o.nombreTexto = currentScene.add.text(o.x, o.y + o._nombreOffset, info.name || '', { fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(100000);
+    o.nombreTexto = currentScene.add.text(o.x, o.y + o._nombreOffset, textoNombreConTitulo(info.name || '', info.id), { fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3, align: 'center' }).setOrigin(0.5).setDepth(100000);
     
     // Si nace muerto, mostrarlo como cadaver
     if (o.isDead) {

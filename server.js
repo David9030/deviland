@@ -357,7 +357,8 @@ const MONGO_CLAVE_POR_RUTA = {
     './ligas.json': 'ligas',
     './academia_persistencia.json': 'academia',
     './recompensas_persistencia.json': 'recompensas',
-    './navidad_evento.json': 'navidad'
+    './navidad_evento.json': 'navidad',
+    './premios_semanales.json': 'premios_semanales'
 };
 
 async function conectarMongo() {
@@ -1048,6 +1049,11 @@ function purgarPersistenciaNombre(nombre, persistir) {
     for (let key in navidadDatos) {
         if (key.toLowerCase() === nombreLower) { delete navidadDatos[key]; hubo = true; }
     }
+    // Premios semanales pendientes
+    if (premiosSemanales.pendientes && premiosSemanales.pendientes[nombreLower]) {
+        delete premiosSemanales.pendientes[nombreLower]; hubo = true;
+        guardarPremiosSemanales();
+    }
 
     if (persistir !== false) guardarPersistenciaPorNombre();
     return hubo;
@@ -1060,7 +1066,7 @@ setInterval(() => {
 for (let socketId in players) {
     const j = players[socketId];
     if (!j || !j.name) continue;
-const _p = academiaPersistencia[j.name] || {}; academiaPersistencia[j.name] = { cristanite: Math.max(j.cristanite||0, _p.cristanite||0), academia: j.academia || _p.academia || { oro:0,hp:0,atkFis:0,atkMag:0,defFis:0,defMag:0 }, level: j.level||1, exp: j.exp||0, stats: j.stats||_p.stats||{}, magiaElegida: j.magiaElegida || _p.magiaElegida || null };
+const _p = academiaPersistencia[j.name] || {}; academiaPersistencia[j.name] = { cristanite: Math.max(j.cristanite||0, _p.cristanite||0), academia: j.academia || _p.academia || { oro:0,hp:0,atkFis:0,atkMag:0,defFis:0,defMag:0 }, level: j.level||1, exp: j.exp||0, stats: j.stats||_p.stats||{}, magiaElegida: j.magiaElegida || _p.magiaElegida || null, honor: Math.max(j.honor||0, _p.honor||0), esqueletosMatados: Math.max(j.esqueletosMatados||0, _p.esqueletosMatados||0), clase: j.className || _p.clase || 'WARRIOR', poder: calcularPoderJugador(socketId) };
 }
         (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } escribirJsonAtomico(INVENTARIOS_FILE, persistirInventariosPorNombre); })();
         escribirJsonAtomico(PILARES_FILE, pilares);
@@ -1347,10 +1353,12 @@ function recalcularMaxHp(jugadorId) {
     if (!j) return;
 
     const bonusAc = aplicarBonusAcademia(jugadorId);
+    const bonusTitulo = aplicarBonusTitulo(jugadorId);
     const hpBase = (j.className === 'BARBARO' ? 800
                   : (j.className === 'MAGO' || j.className === 'NECROMANCER' ? 300 : (j.className === 'CABALLERO' ? 1000 : 500)))
                   + ((j.stats?.vitalidad || 0) * 10)
-                  + (bonusAc.hp || 0);
+                  + (bonusAc.hp || 0)
+                  + (bonusTitulo.hp || 0);
 
     const buffVida = obtenerBuffPilarJugador(jugadorId, 'vida');
     j.maxHp = Math.floor(hpBase * (1 + buffVida));
@@ -1650,6 +1658,7 @@ function getPlayerDefenseFisica(playerId) {
     }
     const bonusAcademiaDef = aplicarBonusAcademia(playerId);
     def += bonusAcademiaDef.defFis;
+    def += (aplicarBonusTitulo(playerId).pdef || 0);
     if (j && j.className === 'CAZADOR') { const lvlArt = nivelEspecialidadJugador(playerId, 'artemisa'); if (lvlArt > 0) def = Math.floor(def * (1 + lvlArt * 0.01)); }
     return Math.max(0, Math.floor(def));
 }
@@ -1688,6 +1697,7 @@ function getPlayerDefensaMagica(playerId) {
     // ═══ NUEVO: ACADEMIA (defensa magica) ═══
     const bonusAcademiaDefMag = aplicarBonusAcademia(playerId);
     def += bonusAcademiaDefMag.defMag;
+    def += (aplicarBonusTitulo(playerId).mdef || 0);
     
     // ═══ NUEVO: Cazador — Artemisa (+1% defensas por nivel) ═══
     if (j && j.className === 'CAZADOR') { const lvlArt = nivelEspecialidadJugador(playerId, 'artemisa'); if (lvlArt > 0) def = Math.floor(def * (1 + lvlArt * 0.01)); }
@@ -2367,6 +2377,90 @@ function disolverLiga(socketId, ligaId) {
     io.to(socketId).emit('mensaje', 'Liga disuelta');
 }
 
+// ═══════════════════════════════════════════════════════════════
+// ═══ SISTEMA DE HONOR Y TÍTULOS ═══
+// ═══════════════════════════════════════════════════════════════
+const HONOR_POR_MISION = 5;              // +5 honor por mision completada
+const HONOR_POR_PVP = 50;                // +50 honor por ganar un PvP
+const HONOR_ASESINO_NECROTICO = 10000;   // 10.000 esqueletos -> titulo especial
+
+// Tabla de títulos por honor. El bono aplicado es el del título MÁS ALTO alcanzado.
+const TITULOS_DATA = [
+    { en: 'Commoner',                    es: 'Plebeyo',                      honor: 0,      hp: 0,   pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Private',                     es: 'Privado',                      honor: 2000,   hp: 120, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Champion',                    es: 'Campeon',                      honor: 4000,   hp: 120, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Warrior',                     es: 'Guerrero',                     honor: 7000,   hp: 120, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Elite Warrior',               es: 'Guerrero de elite',            honor: 10000,  hp: 230, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Crusader',                    es: 'Cruzado',                      honor: 32000,  hp: 230, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Knight Crusader',             es: 'Caballero cruzado',            honor: 60000,  hp: 230, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Elite Crusader',              es: 'Cruzado de elite',             honor: 88000,  hp: 340, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'High Commander',              es: 'Alto Comandante',              honor: 126000, hp: 340, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Imperial Commander',          es: 'Comandante Imperial',          honor: 176000, hp: 340, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Lord Divine',                 es: 'Senor Divino',                 honor: 240000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
+    { en: 'Wyvern Knight',               es: 'Caballero Wyvern',             honor: 264000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
+    { en: 'Earth Dragon Knight',         es: 'Caballero Dragon de Tierra',   honor: 288000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
+    { en: 'Sky Dragon Knight',           es: 'Caballero Dragon del Cielo',   honor: 312000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
+    { en: 'Great Dragon Knight',         es: 'Gran Caballero Dragon',        honor: 336000, hp: 0,   pdef: 0,   mdef: 0,   patk: 150, matk: 150 },
+    { en: 'Mythic Dragon Knight',        es: 'Caballero Dragon Mitico',      honor: 360000, hp: 0,   pdef: 0,   mdef: 0,   patk: 220, matk: 220 },
+    { en: 'Imperial Mythic Dragon Earl', es: 'Conde Dragon Mitico Imperial', honor: 450000, hp: 0,   pdef: 0,   mdef: 0,   patk: 0,   matk: 0 }
+];
+
+function tituloPorHonor(honor) {
+    let t = TITULOS_DATA[0];
+    for (const x of TITULOS_DATA) { if ((honor || 0) >= x.honor) t = x; }
+    return t;
+}
+
+function aplicarBonusTitulo(jugadorId) {
+    const j = players[jugadorId];
+    if (!j) return { hp: 0, pdef: 0, mdef: 0, patk: 0, matk: 0 };
+    const t = tituloPorHonor(j.honor || 0);
+    return { hp: t.hp || 0, pdef: t.pdef || 0, mdef: t.mdef || 0, patk: t.patk || 0, matk: t.matk || 0 };
+}
+
+function _textoTituloDesdeDatos(honor, esqueletosMatados, esLord) {
+    const partes = [];
+    if (esLord) partes.push('Lord');
+    if ((esqueletosMatados || 0) >= HONOR_ASESINO_NECROTICO) partes.push('Asesino Necrotico');
+    if ((honor || 0) >= 2000) partes.push(tituloPorHonor(honor).es);
+    return partes.join(' · ');
+}
+
+function textoTituloJugador(jugadorId, esLord) {
+    const j = players[jugadorId];
+    if (!j) return '';
+    return _textoTituloDesdeDatos(j.honor, j.esqueletosMatados, esLord);
+}
+
+// Suma honor a un jugador conectado y avisa si subió de título (recalcula stats).
+function sumarHonorJugador(jugadorId, cantidad) {
+    const j = players[jugadorId];
+    if (!j || !(cantidad > 0)) return;
+    const antes = j.honor || 0;
+    j.honor = antes + cantidad;
+    const tAntes = tituloPorHonor(antes);
+    const tAhora = tituloPorHonor(j.honor);
+    io.to(jugadorId).emit('honorActualizado', { honor: j.honor, ganado: cantidad, titulo: tAhora.es });
+    if (tAntes.en !== tAhora.en) {
+        io.to(jugadorId).emit('mensaje', `Nuevo titulo: ${tAhora.es} (${tAhora.en})`);
+        io.to(jugadorId).emit('tituloDesbloqueado', { en: tAhora.en, es: tAhora.es, honor: j.honor });
+        recalcularMaxHp(jugadorId);
+        emitirStatsJugador(jugadorId);
+    }
+}
+
+// Cuenta un esqueleto matado por el jugador (para el titulo "Asesino Necrotico").
+function registrarKillEsqueleto(jugadorId) {
+    const j = players[jugadorId];
+    if (!j) return;
+    const antes = j.esqueletosMatados || 0;
+    j.esqueletosMatados = antes + 1;
+    if (antes < HONOR_ASESINO_NECROTICO && j.esqueletosMatados >= HONOR_ASESINO_NECROTICO) {
+        io.to(jugadorId).emit('mensaje', 'Has obtenido el titulo "Asesino Necrotico" por matar 10.000 esqueletos!');
+        io.to(jugadorId).emit('tituloDesbloqueado', { en: 'Asesino Necrotico', es: 'Asesino Necrotico', honor: j.honor || 0 });
+    }
+}
+
 function obtenerRankingLigas() {
     const ranking = [];
     for (let ligaId in ligas) {
@@ -2374,14 +2468,22 @@ function obtenerRankingLigas() {
         ranking.push({
             id: liga.id,
             nombre: liga.nombre,
-            lider: players[liga.lider]?.name || '???',
+            lider: nombreLiderLiga(liga),
             miembros: liga.miembros.length,
             puntos: liga.puntos,
             pilares: pilares.filter(p => p.duenoLigaId === liga.id).length
         });
     }
     ranking.sort((a, b) => b.puntos - a.puntos);
-    return ranking.slice(0, 20);
+    return ranking.slice(0, 10);
+}
+// Fix: nombre del lider aunque este desconectado (fallback a liderNombre / miembrosNombres)
+function nombreLiderLiga(liga) {
+    if (!liga) return '???';
+    if (players[liga.lider] && players[liga.lider].name) return players[liga.lider].name;
+    if (liga.liderNombre && liga.liderNombre !== '???') return liga.liderNombre;
+    const n = (liga.miembrosNombres || []).find(x => x && x !== '???');
+    return n || '???';
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2472,6 +2574,8 @@ function completarMision(liga) {
         if (nivelNuevo > nivelAntes) {
             io.to(m).emit('mensaje', `La liga subio al nivel ${nivelNuevo}!`);
         }
+        // ═══ NUEVO: +5 de honor a cada miembro conectado por completar la mision ═══
+        if (players[m]) sumarHonorJugador(m, HONOR_POR_MISION);
         // ═══ NUEVO: EVENTO DEDICADO ═══
         io.to(m).emit('misionCompletada', {
             descripcion: misionCompletada.descripcion,
@@ -2546,39 +2650,320 @@ function calcularPoderJugador(playerId) {
         const armaduraId = j.equipamiento?.armadura; if (armaduraId) { const armadura = inv.items.find(i => i.id === armaduraId); if (armadura) { defensaFisica += armadura.defensaFisica || 0; defensaMagica += armadura.defensaMagica || 0; velocidad += armadura.velocidad || 0; } }
     }
     if (j.stats) { ataqueFisico += (j.stats.fuerza || 0) * 1.5; ataqueMagico += (j.stats.inteligencia || 0) * 1.5; hpMax += (j.stats.vitalidad || 0) * 10; manaMax += (j.stats.sabiduria || 0) * 10; velocidad += (j.stats.agilidad || 0) * 1.5; }
+    // ═══ NUEVO: bonus de titulo por honor (PATK/MATK; HP/DEF ya van en maxHp y defensas) ═══
+    const btPoder = aplicarBonusTitulo(playerId);
+    ataqueFisico += btPoder.patk || 0;
+    ataqueMagico += btPoder.matk || 0;
     const nivel = j.level || 1;
     let poder = Math.floor((ataqueFisico * 2) + (ataqueMagico * 2) + (defensaFisica * 1.5) + (defensaMagica * 1.5) + (hpMax * 0.5) + (manaMax * 0.2) + (velocidad * 0.3) + (nivel * 10));
     // ═══ NUEVO: PODER EXTRA POR PILARES ═══
     poder += aplicarPoderExtra(playerId);
     return Math.max(1, poder);
 }
-// ═══ HELPER: Reemitir ranking a TODOS los clientes ═══
+// ═══ HELPER: Reemitir ranking + títulos a TODOS los clientes ═══
 function reemitirRanking() {
-    const ranking = obtenerTop10();
+    const completo = obtenerJugadoresRanking();
+    const ranking = completo.slice(0, 10);
+    const lordId = completo.length ? completo[0].id : null;
+    // Titulo visible de cada jugador conectado (Lord al N°1 del ranking mundial)
+    const titulos = {};
+    for (let id in players) {
+        const t = textoTituloJugador(id, id === lordId);
+        if (t) titulos[id] = t;
+    }
+    // Ranking de ligas (top 10, siempre actualizado)
+    let rankingLigas = [];
+    try { rankingLigas = obtenerRankingLigas(); } catch (e) {}
     Object.keys(players).forEach(id => {
         io.to(id).emit('rankingTop10', { ranking });
+        io.to(id).emit('titulosJugadores', { titulos });
+        io.to(id).emit('rankingLigas', { ranking: rankingLigas });
     });
 }
 
 
-function obtenerTop10() {
-    const ranking = [];
+// ═══ RANKING: TODOS los jugadores (conectados + desconectados por poder) ═══
+// Los desconectados se posicionan igual: se guarda su poder al desconectar/save.
+function obtenerJugadoresRanking() {
+    const porNombre = {};
+    // Conectados: datos en vivo
     for (let id in players) {
         const j = players[id];
-        // FIX: incluir a TODOS los jugadores conectados (vivos o muertos)
-        if (j) {
-            ranking.push({ 
-                id: id, 
-                nombre: j.name, 
-                clase: j.className, 
-                nivel: j.level || 1, 
-                poder: calcularPoderJugador(id),
-                isAlive: j.isAlive !== false   // NUEVO: enviar estado al cliente
-            });
-        }
+        if (!j || !j.name) continue;
+        porNombre[j.name.toLowerCase()] = {
+            id: id, nombre: j.name, clase: j.className, nivel: j.level || 1,
+            poder: calcularPoderJugador(id), isAlive: j.isAlive !== false, conectado: true,
+            honor: j.honor || 0, esqueletosMatados: j.esqueletosMatados || 0
+        };
     }
-    ranking.sort((a, b) => b.poder - a.poder);
-    return ranking.slice(0, 10);
+    // Desconectados: desde la persistencia por nombre
+    for (let nombre in academiaPersistencia) {
+        const reg = academiaPersistencia[nombre];
+        if (!reg) continue;
+        const key = String(nombre).toLowerCase();
+        if (porNombre[key]) continue;   // ya está conectado
+        porNombre[key] = {
+            id: 'off:' + key, nombre: nombre, clase: reg.clase || 'WARRIOR', nivel: reg.level || 1,
+            poder: reg.poder || 0, isAlive: true, conectado: false,
+            honor: reg.honor || 0, esqueletosMatados: reg.esqueletosMatados || 0
+        };
+    }
+    const arr = Object.values(porNombre);
+    arr.sort((a, b) => b.poder - a.poder);
+    // Título visible por entrada (Lord al N°1)
+    const lordId = arr.length ? arr[0].id : null;
+    arr.forEach(e => { e.titulo = _textoTituloDesdeDatos(e.honor, e.esqueletosMatados, e.id === lordId); });
+    return arr;
+}
+
+
+function obtenerTop10() {
+    return obtenerJugadoresRanking().slice(0, 10);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ═══ PREMIOS SEMANALES — LUNES 06:00 (HORA ARGENTINA) ═══
+// Top 10 jugadores y top 10 ligas reciben premios cada semana.
+// ═══════════════════════════════════════════════════════════════
+const PREMIOS_SEMANALES_FILE = './premios_semanales.json';
+const TIPOS_GEMAS_PREMIO = ['rubi', 'jade', 'topazio', 'amatista', 'zafiro', 'diamante'];
+// Escala descendente: el puesto 1 recibe lo maximo (oro + 4 gemas de cada tipo + 1 legendaria al azar).
+const PREMIOS_SEMANALES_POR_PUESTO = [
+    { oro: 5000000, gemas: 4, legendaria: true },
+    { oro: 3000000, gemas: 3, legendaria: false },
+    { oro: 2000000, gemas: 3, legendaria: false },
+    { oro: 1500000, gemas: 2, legendaria: false },
+    { oro: 1000000, gemas: 2, legendaria: false },
+    { oro: 750000,  gemas: 2, legendaria: false },
+    { oro: 500000,  gemas: 1, legendaria: false },
+    { oro: 400000,  gemas: 1, legendaria: false },
+    { oro: 300000,  gemas: 1, legendaria: false },
+    { oro: 200000,  gemas: 1, legendaria: false }
+];
+let premiosSemanales = { ultimaSemana: null, pendientes: {} };
+try {
+    if (!USAR_MONGO && fs.existsSync(PREMIOS_SEMANALES_FILE)) {
+        const _ps = JSON.parse(fs.readFileSync(PREMIOS_SEMANALES_FILE, 'utf8'));
+        if (_ps && typeof _ps === 'object') {
+            premiosSemanales.ultimaSemana = _ps.ultimaSemana || null;
+            premiosSemanales.pendientes = (_ps.pendientes && typeof _ps.pendientes === 'object') ? _ps.pendientes : {};
+        }
+        console.log(`Premios semanales cargados desde disco (ultima semana: ${premiosSemanales.ultimaSemana || 'ninguna'}, pendientes: ${Object.keys(premiosSemanales.pendientes).length})`);
+    }
+} catch (e) { console.log('Error al cargar premios semanales:', e.message); }
+
+function guardarPremiosSemanales() {
+    try { escribirJsonAtomico(PREMIOS_SEMANALES_FILE, premiosSemanales); } catch (e) { console.log('Error al guardar premios semanales:', e.message); }
+}
+
+function _partesFechaArgentina(ms) {
+    const partes = new Intl.DateTimeFormat('en-GB', {
+        timeZone: TZ_ARGENTINA, year: 'numeric', month: '2-digit', day: '2-digit',
+        weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    }).formatToParts(new Date(ms == null ? Date.now() : ms));
+    const val = (t) => (partes.find(p => p.type === t) || {}).value || '';
+    const dias = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+    return {
+        anio: parseInt(val('year'), 10) || 1970,
+        mes: parseInt(val('month'), 10) || 1,
+        dia: parseInt(val('day'), 10) || 1,
+        weekday: dias[val('weekday')] || 1,
+        hora: (parseInt(val('hour'), 10) || 0) % 24,
+        minuto: parseInt(val('minute'), 10) || 0
+    };
+}
+
+// Clave de la semana cuyo cierre (lunes 06:00) ya ocurrio. Antes del lunes 06:00
+// todavía cuenta la semana anterior. Devuelve la fecha YYYY-MM-DD del lunes de cierre.
+function claveSemanaPremios(ms) {
+    const p = _partesFechaArgentina(ms);
+    let offset = p.weekday - 1; // dias desde el lunes
+    if (p.weekday === 1 && p.hora < 6) offset = 7;
+    const d = new Date(Date.UTC(p.anio, p.mes - 1, p.dia));
+    d.setUTCDate(d.getUTCDate() - offset);
+    return d.toISOString().slice(0, 10);
+}
+
+function socketIdPorNombre(nombre) {
+    const nl = String(nombre || '').trim().toLowerCase();
+    if (!nl) return null;
+    for (const id in players) {
+        const j = players[id];
+        if (j && j.name && String(j.name).trim().toLowerCase() === nl) return id;
+    }
+    return null;
+}
+
+function claseDeNombreJugador(nombre) {
+    const nl = String(nombre || '').trim().toLowerCase();
+    for (const id in players) {
+        const j = players[id];
+        if (j && j.name && String(j.name).trim().toLowerCase() === nl) return String(j.className || j.class || 'WARRIOR').toUpperCase();
+    }
+    let reg = academiaPersistencia[nombre];
+    if (!reg) { for (const k in academiaPersistencia) { if (String(k).toLowerCase() === nl) { reg = academiaPersistencia[k]; break; } } }
+    return String((reg && reg.clase) || 'WARRIOR').toUpperCase();
+}
+
+function legendarioPayloadPremio(idBase) {
+    const def = ITEMS_DATA[idBase];
+    if (!def) return null;
+    return {
+        idBase: idBase,
+        tipo: def.tipo,
+        nombre: def.nombre,
+        icono: def.icono,
+        stats: Object.assign({}, def.stats || {}, {
+            calidad: def.calidad || '',
+            textoDorado: def.textoDorado || false,
+            textoVerde: def.textoVerde || false,
+            clasePermitida: def.clasePermitida || null
+        })
+    };
+}
+
+function legendarioAleatorioParaClase(clase) {
+    const c = String(clase || 'WARRIOR').toUpperCase();
+    const pool = LEGENDARIOS_POR_CLASE[c] || LEGENDARIOS_POR_CLASE.WARRIOR;
+    if (!pool || !pool.length) return null;
+    const idBase = pool[Math.floor(Math.random() * pool.length)];
+    return legendarioPayloadPremio(idBase);
+}
+
+function emitirPremioSemanal(socketId, premio) {
+    if (!socketId || !premio) return;
+    io.to(socketId).emit('recompensaSemanal', {
+        oro: premio.oro || 0,
+        gemas: Object.assign({}, premio.gemas || {}),
+        legendarias: Array.isArray(premio.legendarias) ? premio.legendarias : [],
+        puesto: premio.puesto || null,
+        liga: premio.liga || null
+    });
+}
+
+function encolarPremioPendiente(nombre, premio) {
+    const key = String(nombre || '').trim().toLowerCase();
+    if (!key) return;
+    const actual = premiosSemanales.pendientes[key] || { nombre: String(nombre).trim(), puesto: premio.puesto || null, oro: 0, gemas: {}, legendarias: [], ligas: [] };
+    actual.nombre = actual.nombre || String(nombre).trim();
+    if (premio.puesto) actual.puesto = premio.puesto;
+    actual.oro = (actual.oro || 0) + (premio.oro || 0);
+    actual.gemas = actual.gemas || {};
+    for (const t of TIPOS_GEMAS_PREMIO) {
+        const c = premio.gemas && premio.gemas[t];
+        if (c) actual.gemas[t] = (actual.gemas[t] || 0) + c;
+    }
+    if (premio.legendarias && premio.legendarias.length) actual.legendarias = (actual.legendarias || []).concat(premio.legendarias);
+    if (premio.liga) { actual.ligas = actual.ligas || []; actual.ligas.push(premio.liga); }
+    premiosSemanales.pendientes[key] = actual;
+    guardarPremiosSemanales();
+}
+
+function entregarPremioAJugador(nombre, premio) {
+    if (!nombre || !premio) return;
+    const sid = socketIdPorNombre(nombre);
+    if (sid) emitirPremioSemanal(sid, premio);
+    else encolarPremioPendiente(nombre, premio);
+}
+
+// Entrega (y limpia) los premios semanales pendientes de un jugador que se conecta.
+function entregarRecompensasPendientes(socketId, nombre) {
+    const key = String(nombre || '').trim().toLowerCase();
+    if (!key || !premiosSemanales.pendientes) return;
+    const premio = premiosSemanales.pendientes[key];
+    if (!premio) return;
+    delete premiosSemanales.pendientes[key];
+    guardarPremiosSemanales();
+    emitirPremioSemanal(socketId, premio);
+}
+
+function nombresMiembrosLigaPremio(liga) {
+    const nombres = [];
+    const vistos = new Set();
+    const add = (n) => {
+        if (!n) return;
+        const s = String(n).trim();
+        if (!s || s === '???') return;
+        const k = s.toLowerCase();
+        if (vistos.has(k)) return;
+        vistos.add(k);
+        nombres.push(s);
+    };
+    (liga.miembros || []).forEach(id => { if (players[id] && players[id].name) add(players[id].name); });
+    (liga.miembrosNombres || []).forEach(n => add(n));
+    if (liga.lider && players[liga.lider] && players[liga.lider].name) add(players[liga.lider].name);
+    else add(liga.liderNombre);
+    return nombres;
+}
+
+function otorgarPremiosSemanales(claveSemana) {
+    const resumen = [];
+    // ── Top 10 jugadores ──
+    const topJugadores = obtenerTop10();
+    topJugadores.forEach((j, idx) => {
+        const base = PREMIOS_SEMANALES_POR_PUESTO[idx];
+        if (!base) return;
+        const gemas = {};
+        TIPOS_GEMAS_PREMIO.forEach(t => { gemas[t] = base.gemas; });
+        const legendarias = [];
+        if (base.legendaria) {
+            const leg = legendarioAleatorioParaClase(j.clase);
+            if (leg) legendarias.push(leg);
+        }
+        entregarPremioAJugador(j.nombre, { nombre: j.nombre, puesto: idx + 1, oro: base.oro, gemas, legendarias });
+        resumen.push(`Jugador #${idx + 1} ${j.nombre}: ${base.oro} oro, ${base.gemas} gemas de cada tipo${legendarias.length ? ', 1 legendaria al azar' : ''}`);
+    });
+    // ── Top 10 ligas: el oro va a la boveda de la liga, las gemas a sus miembros y la legendaria al lider ──
+    const topLigas = obtenerRankingLigas();
+    topLigas.forEach((l, idx) => {
+        const base = PREMIOS_SEMANALES_POR_PUESTO[idx];
+        if (!base) return;
+        const liga = ligas[l.id];
+        if (!liga) return;
+        liga.boveda = (liga.boveda || 0) + base.oro;
+        liga.oro = liga.boveda;
+        const gemas = {};
+        TIPOS_GEMAS_PREMIO.forEach(t => { gemas[t] = base.gemas; });
+        const nombres = nombresMiembrosLigaPremio(liga);
+        const liderNombre = (players[liga.lider] && players[liga.lider].name) || (liga.liderNombre && liga.liderNombre !== '???' ? liga.liderNombre : null) || nombres[0] || null;
+        if (liderNombre && !nombres.some(n => n.toLowerCase() === String(liderNombre).toLowerCase())) nombres.push(liderNombre);
+        let legendariaLider = null;
+        if (base.legendaria && liderNombre) legendariaLider = legendarioAleatorioParaClase(claseDeNombreJugador(liderNombre));
+        nombres.forEach(nombre => {
+            const premio = {
+                nombre, oro: 0, gemas: Object.assign({}, gemas), legendarias: [],
+                liga: { id: liga.id, nombre: liga.nombre, puesto: idx + 1, oroBoveda: base.oro }
+            };
+            if (legendariaLider && liderNombre && nombre.toLowerCase() === String(liderNombre).toLowerCase()) premio.legendarias.push(legendariaLider);
+            entregarPremioAJugador(nombre, premio);
+        });
+        resumen.push(`Liga #${idx + 1} ${liga.nombre}: boveda +${base.oro} oro, ${base.gemas} gemas de cada tipo a ${nombres.length} miembro(s)${legendariaLider ? ', 1 legendaria al lider' : ''}`);
+    });
+    premiosSemanales.ultimaSemana = claveSemana;
+    guardarPremiosSemanales();
+    try { escribirJsonAtomico(LIGAS_FILE, ligas); } catch (e) {}
+    console.log(`[PREMIOS SEMANALES] Semana ${claveSemana} otorgada:\n` + (resumen.length ? resumen.map(x => '  ' + x).join('\n') : '  (sin participantes)'));
+    if (resumen.length) {
+        try { io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Se otorgaron los premios semanales (semana del ${claveSemana}). ¡Revisa tu inventario!` }); } catch (e) {}
+    }
+    reemitirRanking();
+    try { Object.keys(players).forEach(id => io.to(id).emit('ligaActualizada', {})); } catch (e) {}
+}
+
+// Se llama cada 15s: cuando pasa el lunes 06:00 (hora argentina) reparte los premios una sola vez por semana.
+function procesarPremiosSemanales() {
+    try {
+        const clave = claveSemanaPremios(Date.now());
+        if (!premiosSemanales.ultimaSemana) {
+            // Primera vez que corre: no repartir todavia; el primer reparto sera el proximo lunes 06:00.
+            premiosSemanales.ultimaSemana = clave;
+            guardarPremiosSemanales();
+            console.log(`[PREMIOS SEMANALES] Inicializado. Proximo reparto: lunes 06:00 (semana ${clave})`);
+            return;
+        }
+        if (premiosSemanales.ultimaSemana === clave) return;
+        otorgarPremiosSemanales(clave);
+    } catch (e) { console.log('[PREMIOS SEMANALES] Error:', e.message); }
 }
 
 // ═══ RUPTURA DE DEFENSA: muchos enemigos encima rompen la guardia ═══
@@ -3245,6 +3630,7 @@ function statsTotalesJugador(jugadorId) {
     const clase = (j?.className || j?.class || 'warrior').toLowerCase();
     const base = CONFIG.PLAYER.BASE_STATS[clase] || CONFIG.PLAYER.BASE_STATS.warrior;
     const ac = aplicarBonusAcademia(jugadorId);
+    const bt = aplicarBonusTitulo(jugadorId);
     const equipado = tipo => inv?.items?.find(i => i.id === j?.equipamiento?.[tipo]);
     const arma = equipado('arma');
     const escudo = equipado('escudo');
@@ -3252,8 +3638,8 @@ function statsTotalesJugador(jugadorId) {
     const stats = {
         maxHp: Number(j?.maxHp) || 0,
         maxMana: Number(j?.maxMana) || 0,
-        ataqueFisico: (base.baseDamage || 0) + (j?.stats?.fuerza || 0) + valorStatItem(arma, 'ataqueFisico', 'danoFisico') + (ac.atkFis || 0) + bonusGemasItem(armadura, 'ataqueFisico') + bonusGemasItem(arma, 'ataqueFisico') + bonusGemasItem(escudo, 'ataqueFisico'),
-        ataqueMagico: (base.baseDamage || 0) + Math.floor((j?.stats?.inteligencia || 0) * 1.5) + valorStatItem(arma, 'ataqueMagico') + (ac.atkMag || 0) + bonusGemasItem(armadura, 'ataqueMagico') + bonusGemasItem(arma, 'ataqueMagico') + bonusGemasItem(escudo, 'ataqueMagico'),
+        ataqueFisico: (base.baseDamage || 0) + (j?.stats?.fuerza || 0) + valorStatItem(arma, 'ataqueFisico', 'danoFisico') + (ac.atkFis || 0) + (bt.patk || 0) + bonusGemasItem(armadura, 'ataqueFisico') + bonusGemasItem(arma, 'ataqueFisico') + bonusGemasItem(escudo, 'ataqueFisico'),
+        ataqueMagico: (base.baseDamage || 0) + Math.floor((j?.stats?.inteligencia || 0) * 1.5) + valorStatItem(arma, 'ataqueMagico') + (ac.atkMag || 0) + (bt.matk || 0) + bonusGemasItem(armadura, 'ataqueMagico') + bonusGemasItem(arma, 'ataqueMagico') + bonusGemasItem(escudo, 'ataqueMagico'),
         defensaFisica: Number(getPlayerDefenseFisica(jugadorId)) || 0,
         defensaMagica: Number(getPlayerDefensaMagica(jugadorId)) || 0,
         velocidad: (base.velocidad || 0) + (j?.stats?.agilidad || 0) * 1.5 + valorStatItem(arma, 'velocidad') + valorStatItem(escudo, 'velocidad') + valorStatItem(armadura, 'velocidad') + bonusGemasItem(armadura, 'velocidad') + bonusGemasItem(arma, 'velocidad') + bonusGemasItem(escudo, 'velocidad')
@@ -5019,7 +5405,7 @@ function convertirEsqueletoEnAliado(esq, ownerId) {
     io.to(ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: '¡Eros! Enamoraste un esqueleto' });
     return true;
 }
-function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false) { if (!esqueleto || !esqueleto.isAlive) return; if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < data.dropChance && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, CONFIG.SKELETON.EXP)); else darExpAJugadorYEquipo(atacanteId, CONFIG.SKELETON.EXP); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : CONFIG.SKELETON.EXP, attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
+function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false) { if (!esqueleto || !esqueleto.isAlive) return; if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < data.dropChance && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, CONFIG.SKELETON.EXP)); else darExpAJugadorYEquipo(atacanteId, CONFIG.SKELETON.EXP); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : CONFIG.SKELETON.EXP, attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { registrarKillEsqueleto(a); const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
 
 // ═══════════════════════════════════════════════════════════════
 // ═══ FIN PARTE 1/3 — SERVIDOR ═══
@@ -5296,6 +5682,7 @@ setInterval(() => {
                         io.emit('esqueletoDeath', { id: objetivo.id, x: objetivo.x, y: objetivo.y, exp: muertePorGuardiaQuem ? 0 : CONFIG.SKELETON.EXP, attackers: objetivo.attackers || [], porGuardia: muertePorGuardiaQuem, dir: objetivo.dir || 'Abajo' });
                         const atacantesQuem = muertePorGuardiaQuem ? [] : ((objetivo.attackers && objetivo.attackers.length > 0) ? objetivo.attackers : []);
                         atacantesQuem.forEach(a => {
+                            registrarKillEsqueleto(a);
                             const liga = getLigaDeJugador(a);
                             if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1);
                         });
@@ -6949,7 +7336,9 @@ angelUltimoUso: 0,
         defFis: 0,
         defMag: 0
     },
-    magiaElegida: null
+    magiaElegida: null,
+    honor: 0,
+    esqueletosMatados: 0
 };
     jugadoresEnMapa[socket.id] = 'principal';
 
@@ -7070,6 +7459,9 @@ if (!d.esPartidaNueva && academiaPersistencia[d.name]) {
     players[socket.id].cristanite = guardado.cristanite || 0;
     players[socket.id].academia = guardado.academia || { oro: 0, hp: 0, atkFis: 0, atkMag: 0, defFis: 0, defMag: 0 };
     players[socket.id].magiaElegida = guardado.magiaElegida || null;
+    // NUEVO: restaurar honor y kills de esqueletos (titulos)
+    players[socket.id].honor = guardado.honor || 0;
+    players[socket.id].esqueletosMatados = guardado.esqueletosMatados || 0;
 
     // NUEVO: restaurar nivel y exp
     if (guardado.level && guardado.level > 1) {
@@ -7087,11 +7479,13 @@ if (!d.esPartidaNueva && academiaPersistencia[d.name]) {
 
     console.log(`Progreso restaurado para ${d.name}: level=${players[socket.id].level}, cristanite=${players[socket.id].cristanite}, techs=`, players[socket.id].academia);
 
-// Recalcular maxHp con bonus de academia (sin importar si hp tech es 0)
+// Recalcular maxHp con bonus de academia + titulo (sin importar si hp tech es 0)
     const bonusAc = aplicarBonusAcademia(socket.id);
+    const bonusTituloCon = aplicarBonusTitulo(socket.id);
     players[socket.id].maxHp = (players[socket.id].className === 'BARBARO' ? 800 : (players[socket.id].className === 'MAGO' || players[socket.id].className === 'NECROMANCER' ? 300 : (players[socket.id].className === 'CABALLERO' ? 1000 : 500)))
         + ((players[socket.id].stats.vitalidad || 0) * 10)
-        + bonusAc.hp;
+        + bonusAc.hp
+        + (bonusTituloCon.hp || 0);
     if (players[socket.id].hp > players[socket.id].maxHp) players[socket.id].hp = players[socket.id].maxHp;
 
     emitirStatsJugador(socket.id);
@@ -7126,8 +7520,13 @@ socket.emit('playerStatsCompletos', {
     maxMana: players[socket.id].maxMana,
     hp: players[socket.id].hp,
     mana: players[socket.id].mana,
-    magiaElegida: players[socket.id].magiaElegida
+    magiaElegida: players[socket.id].magiaElegida,
+    honor: players[socket.id].honor || 0,
+    esqueletosMatados: players[socket.id].esqueletosMatados || 0
 });
+
+// Entregar recompensas semanales pendientes (si quedo en el top 10 estando desconectado)
+try { entregarRecompensasPendientes(socket.id, d.name); } catch(e) { console.log('Error recompensas pendientes:', e.message); }
 
     setTimeout(() => {
         migrarLigasAlReconectar(socket.id);
@@ -9540,7 +9939,22 @@ socket.on('solicitarJugadoresActuales', () => {
     }
     socket.emit('currentPlayers', anotarFarolJugadores(jugadoresMismoMapa));
 });
-    socket.on('solicitarRanking', () => { const ranking = obtenerTop10(); socket.emit('rankingTop10', { ranking: ranking }); });
+    socket.on('solicitarRanking', () => {
+        const completo = obtenerJugadoresRanking();
+        const ranking = completo.slice(0, 10);
+        const lordId = completo.length ? completo[0].id : null;
+        const titulos = {};
+        for (let id in players) { const t = textoTituloJugador(id, id === lordId); if (t) titulos[id] = t; }
+        socket.emit('rankingTop10', { ranking: ranking });
+        socket.emit('titulosJugadores', { titulos });
+        socket.emit('rankingLigas', { ranking: obtenerRankingLigas() });
+    });
+    // Honor +5 por completar una mision individual del NPC (Aldric). Las misiones de liga ya suman honor en completarMision().
+    socket.on('honorMisionNpc', () => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive) return;
+        sumarHonorJugador(socket.id, HONOR_POR_MISION);
+    });
     socket.on('solicitarInfoTeam', () => {
         const tid = playerTeam[socket.id];
         if (tid && teams[tid]) {
@@ -10044,13 +10458,19 @@ if (jugadorDesconectado && inventariosJugadores[socket.id]) {
     inventariosJugadores[socket.id]._nombreJugador = jugadorDesconectado.name;
 }
 if (jugadorDesconectado && jugadorDesconectado.name) {
+const _prev = academiaPersistencia[jugadorDesconectado.name] || {};
 academiaPersistencia[jugadorDesconectado.name] = {
     cristanite: jugadorDesconectado.cristanite || 0,
     academia: jugadorDesconectado.academia || { oro: 0, hp: 0, atkFis: 0, atkMag: 0, defFis: 0, defMag: 0 },
     level: jugadorDesconectado.level || 1,
     exp: jugadorDesconectado.exp || 0,
     stats: jugadorDesconectado.stats || {},
-    magiaElegida: jugadorDesconectado.magiaElegida || null
+    magiaElegida: jugadorDesconectado.magiaElegida || null,
+    honor: Math.max(jugadorDesconectado.honor || 0, _prev.honor || 0),
+    esqueletosMatados: Math.max(jugadorDesconectado.esqueletosMatados || 0, _prev.esqueletosMatados || 0),
+    clase: jugadorDesconectado.className || _prev.clase || 'WARRIOR',
+    poder: calcularPoderJugador(socket.id),
+    recompensasPendientes: _prev.recompensasPendientes || null
 };
     try { escribirJsonAtomico(ACADEMIA_FILE, academiaPersistencia); } catch(e) {}
 }
@@ -10073,9 +10493,7 @@ academiaPersistencia[jugadorDesconectado.name] = {
         delete sacrificioActivoServer[socket.id];
         delete esqueletosEnAuraSacrificio[socket.id];
         // FIX: Reemitir ranking a todos cuando alguien se desconecta
-        Object.keys(players).forEach(id => {
-            io.to(id).emit('rankingTop10', { ranking: obtenerTop10() });
-        });
+        reemitirRanking();
  io.emit('playerDisconnected', socket.id);
     });      // ← cierra socket.on('disconnect')
 
@@ -10172,6 +10590,7 @@ setInterval(() => {
 }, 2000);
 process.on('SIGINT', () => {
     try { guardarRecompensas(); } catch(e) {}
+    try { guardarPremiosSemanales(); } catch(e) {}
     console.log('Guardando antes de salir...');
     try {
         (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } escribirJsonAtomico(INVENTARIOS_FILE, persistirInventariosPorNombre); })();
@@ -10201,11 +10620,11 @@ setInterval(() => {
     }
     console.log('---------------------');
     
-    // Forzar refresh del ranking a TODOS los clientes
-    ids.forEach(id => {
-        io.to(id).emit('rankingTop10', { ranking: obtenerTop10() });
-    });
+    // Forzar refresh del ranking de jugadores, titulos y ligas a TODOS los clientes conectados
+    try { reemitirRanking(); } catch (e) { console.log('Error reemitirRanking:', e.message); }
 }, 15000);
+// ═══ PREMIOS SEMANALES: revisar cada 15s si ya paso el lunes 06:00 (hora argentina) ═══
+setInterval(procesarPremiosSemanales, 15000);
 // Reasignar mision a ligas huerfanas despues de cargar todo
 setTimeout(() => {
     Object.values(ligas).forEach(liga => {
@@ -10482,6 +10901,11 @@ async function cargarPersistenciaDesdeMongo() {
     const _aca = await mongoCargarEstado('academia'); if (_aca && typeof _aca === 'object') academiaPersistencia = _aca;
     const _rec = await mongoCargarEstado('recompensas'); if (_rec && typeof _rec === 'object') recompensasJugador = _rec;
     const _nav = await mongoCargarEstado('navidad'); if (_nav && typeof _nav === 'object') navidadDatos = _nav;
+    const _ps = await mongoCargarEstado('premios_semanales');
+    if (_ps && typeof _ps === 'object') {
+        if (_ps.ultimaSemana) premiosSemanales.ultimaSemana = _ps.ultimaSemana;
+        premiosSemanales.pendientes = (_ps.pendientes && typeof _ps.pendientes === 'object') ? _ps.pendientes : premiosSemanales.pendientes;
+    }
     console.log(`[MONGO] Persistencia cargada desde Atlas (inv: ${Object.keys(inventariosJugadores).length}, baules: ${Object.keys(baulesJugadores).length}, pilares: ${pilares.length}, ligas: ${Object.keys(ligas).length}, academia: ${Object.keys(academiaPersistencia).length})`);
 }
 
@@ -10495,6 +10919,8 @@ async function cargarPersistenciaDesdeMongo() {
         }
     }
     http.listen(PORT, '0.0.0.0', () => console.log(`DEVILAND - Puerto ${PORT}`));
+    // Primer chequeo de premios semanales tras cargar la persistencia (local o Mongo)
+    setTimeout(procesarPremiosSemanales, 5000);
 })();
 
 
