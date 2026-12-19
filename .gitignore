@@ -29,3 +29,9 @@ Thumbs.db
 
 # Backups de limpieza y archivos temporales
 _backup_limpieza_*/
+
+# Backups locales
+index.html.bak*
+*.local_backup
+_temp_check.js
+_check.js

@@ -669,6 +669,25 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
 <!-- ═══ FIN PARTE 1/4 — INDEX.HTML ═══ -->
 
 <script>
+
+// ═══ FIX: stubs defensivos para evitar ReferenceError en callbacks de Socket.IO ═══
+// Si el Elemental Invocado ataca antes de que el parser llegue a las definiciones
+// reales (líneas ~13038 y ~13598), estas versiones vacías evitan el error.
+// Cuando el parser define las funciones reales con 'function', estas se sobrescriben
+// automáticamente (porque function declaration hoistea al scope global).
+(function() {
+    if (typeof window.crearEfectoCura !== 'function') {
+        window.crearEfectoCura = function(x, y, curacion, escena) {
+            console.warn('[stub] crearEfectoCura llamada antes de estar definida');
+        };
+    }
+    if (typeof window.crearExplosionPhoton !== 'function') {
+        window.crearExplosionPhoton = function(x, y, scene) {
+            console.warn('[stub] crearExplosionPhoton llamada antes de estar definida');
+        };
+    }
+})();
+// ═══ FIN FIX ═══
 // ═══════════════════════════════════════════════════════════
 
 
