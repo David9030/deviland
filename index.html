@@ -2978,10 +2978,22 @@ window.jugarSlotPersonaje = function(i) {
 
 // Elimina el personaje del slot (doble confirmación: eliminar? -> estás seguro?).
 window.eliminarPersonajeSlot = function(i) {
-    if (!leerSlotPersonaje(i)) return;
+    const pj = leerSlotPersonaje(i);
+    if (!pj) return;
     if (!confirm('¿Eliminar este personaje?')) return;
     if (!confirm('¿Estás seguro? Se borrará todo su progreso y no se puede deshacer.')) return;
+
+    const nombrePersonaje = pj.nombre;
+
     eliminarSlotPersonaje(i);
+
+    if (nombrePersonaje && typeof socket !== 'undefined' && socket) {
+        console.log('🗑️ Solicitando al server borrar persistencia de:', nombrePersonaje);
+        socket.emit('borrarPersistenciaNombre', { nombre: nombrePersonaje }, (ack) => {
+            console.log('✅ Server respondió al borrado:', ack);
+        });
+    }
+
     renderizarMenuPersonajes();
 };
 
