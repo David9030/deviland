@@ -342,7 +342,59 @@ function normalizarClaveBaul(nombre) {
     return String(nombre || '').trim().toLowerCase();
 }
 
+// ═══ PERSISTENCIA EN MONGODB ATLAS (con fallback a archivos locales) ═══
+// Si existe la variable de entorno MONGO_URI, todo se guarda/lee de MongoDB Atlas.
+// Si no existe, se sigue usando los archivos .json locales (desarrollo).
+const MONGO_URI = process.env.MONGO_URI || '';
+const MONGO_DB_NAME = process.env.MONGO_DB || 'deviland';
+const USAR_MONGO = !!MONGO_URI;
+let _mongoClient = null;
+let _mongoColEstado = null;   // colección 'estado': { _id: clave, data: {...} }
+const MONGO_CLAVE_POR_RUTA = {
+    './inventarios.json': 'inventarios',
+    './baules.json': 'baules',
+    './pilares.json': 'pilares',
+    './ligas.json': 'ligas',
+    './academia_persistencia.json': 'academia',
+    './recompensas_persistencia.json': 'recompensas',
+    './navidad_evento.json': 'navidad'
+};
+
+async function conectarMongo() {
+    if (!USAR_MONGO) return;
+    const { MongoClient } = require('mongodb');   // se carga solo si se usa Mongo
+    _mongoClient = new MongoClient(MONGO_URI);
+    await _mongoClient.connect();
+    _mongoColEstado = _mongoClient.db(MONGO_DB_NAME).collection('estado');
+    console.log('[MONGO] Conectado a MongoDB Atlas (' + MONGO_DB_NAME + ')');
+}
+
+async function mongoCargarEstado(clave) {
+    if (!_mongoColEstado) return null;
+    try {
+        const doc = await _mongoColEstado.findOne({ _id: clave });
+        return doc ? doc.data : null;
+    } catch (e) {
+        console.log('[MONGO] Error al cargar "' + clave + '":', e.message);
+        return null;
+    }
+}
+
+// Guardado fire-and-forget: la verdad vive en memoria; esto solo la respalda en Atlas.
+function mongoGuardarEstado(clave, datosObj) {
+    if (!_mongoColEstado) return;
+    _mongoColEstado.updateOne(
+        { _id: clave },
+        { $set: { data: datosObj, actualizado: new Date() } },
+        { upsert: true }
+    ).catch(e => console.log('[MONGO] Error al guardar "' + clave + '":', e.message));
+}
+
 function escribirJsonAtomico(ruta, datosObj) {
+    if (USAR_MONGO) {
+        const clave = MONGO_CLAVE_POR_RUTA[ruta];
+        if (clave) { mongoGuardarEstado(clave, datosObj); return; }
+    }
     const tmp = ruta + '.tmp';
     const contenido = JSON.stringify(datosObj, null, 2);
     try {
@@ -432,26 +484,28 @@ function itemEquipadoEnJugador(j, itemId) {
     return Object.values(j.equipamiento).includes(itemId);
 }
 
+function aplicarBaulesCargados(rawBaules) {
+    if (!rawBaules || typeof rawBaules !== 'object') return;
+    for (const k in rawBaules) {
+        const entry = rawBaules[k];
+        if (!entry || typeof entry !== 'object') continue;
+        const clave = normalizarClaveBaul(entry.nombre || k);
+        if (!clave) continue;
+        const slots = Number.isInteger(entry.slotsDesbloqueados)
+            ? Math.max(BAUL_SLOTS_INICIALES, Math.min(BAUL_SLOTS_MAX, entry.slotsDesbloqueados))
+            : BAUL_SLOTS_INICIALES;
+        const items = Array.isArray(entry.items)
+            ? entry.items.filter(it => it && Number.isInteger(it.slot) && it.slot >= 0 && it.slot < BAUL_SLOTS_MAX)
+            : [];
+        baulesJugadores[clave] = { nombre: entry.nombre || k, slotsDesbloqueados: slots, items };
+    }
+}
+
 try {
-    if (fs.existsSync(BAULES_FILE)) {
-        const rawBaules = JSON.parse(fs.readFileSync(BAULES_FILE, 'utf8'));
-        if (rawBaules && typeof rawBaules === 'object') {
-            for (const k in rawBaules) {
-                const entry = rawBaules[k];
-                if (!entry || typeof entry !== 'object') continue;
-                const clave = normalizarClaveBaul(entry.nombre || k);
-                if (!clave) continue;
-                const slots = Number.isInteger(entry.slotsDesbloqueados)
-                    ? Math.max(BAUL_SLOTS_INICIALES, Math.min(BAUL_SLOTS_MAX, entry.slotsDesbloqueados))
-                    : BAUL_SLOTS_INICIALES;
-                const items = Array.isArray(entry.items)
-                    ? entry.items.filter(it => it && Number.isInteger(it.slot) && it.slot >= 0 && it.slot < BAUL_SLOTS_MAX)
-                    : [];
-                baulesJugadores[clave] = { nombre: entry.nombre || k, slotsDesbloqueados: slots, items };
-            }
-        }
+    if (!USAR_MONGO && fs.existsSync(BAULES_FILE)) {
+        aplicarBaulesCargados(JSON.parse(fs.readFileSync(BAULES_FILE, 'utf8')));
         console.log(`Baúles cargados desde disco (${Object.keys(baulesJugadores).length} jugadores)`);
-    } else {
+    } else if (!USAR_MONGO) {
         console.log('No hay baúles previos, arrancando de cero');
     }
 } catch(e) {
@@ -459,10 +513,10 @@ try {
 }
 
 try {
-    if (fs.existsSync(INVENTARIOS_FILE)) {
+    if (!USAR_MONGO && fs.existsSync(INVENTARIOS_FILE)) {
         inventariosJugadores = JSON.parse(fs.readFileSync(INVENTARIOS_FILE, 'utf8'));
         console.log(`Inventarios cargados desde disco (${Object.keys(inventariosJugadores).length} jugadores)`);
-    } else {
+    } else if (!USAR_MONGO) {
         console.log('No hay inventarios previos, arrancando de cero');
     }
 } catch(e) {
@@ -470,31 +524,35 @@ try {
 }
 
 try {
-    if (fs.existsSync(PILARES_FILE)) {
+    if (!USAR_MONGO && fs.existsSync(PILARES_FILE)) {
         pilares = JSON.parse(fs.readFileSync(PILARES_FILE, 'utf8'));
         console.log(`Pilares cargados desde disco (${pilares.length} pilares)`);
-    } else {
+    } else if (!USAR_MONGO) {
         console.log('No hay pilares previos, se generaran al inicio');
     }
 } catch(e) {
     console.log('Error al cargar pilares:', e.message);
 }
 
+function repararLigasCargadas() {
+    // FIX: reparar ligas viejas sin miembrosNombres
+    for (let id in ligas) {
+        const l = ligas[id];
+        if (!Array.isArray(l.miembrosNombres)) l.miembrosNombres = [];
+        // sincronizar largo con miembros (rellenar con "???")
+        while (l.miembrosNombres.length < l.miembros.length) l.miembrosNombres.push('???');
+        // sincronizar largo con miembros (recortar)
+        l.miembrosNombres.length = l.miembros.length;
+        if (!Array.isArray(l.sublideres)) l.sublideres = [];
+    }
+}
+
 try {
-    if (fs.existsSync(LIGAS_FILE)) {
+    if (!USAR_MONGO && fs.existsSync(LIGAS_FILE)) {
         ligas = JSON.parse(fs.readFileSync(LIGAS_FILE, 'utf8'));
         console.log(`Ligas cargadas desde disco (${Object.keys(ligas).length} ligas)`);
-        // FIX: reparar ligas viejas sin miembrosNombres
-        for (let id in ligas) {
-            const l = ligas[id];
-            if (!Array.isArray(l.miembrosNombres)) l.miembrosNombres = [];
-            // sincronizar largo con miembros (rellenar con "???")
-            while (l.miembrosNombres.length < l.miembros.length) l.miembrosNombres.push('???');
-            // sincronizar largo con miembros (recortar)
-            l.miembrosNombres.length = l.miembros.length;
-            if (!Array.isArray(l.sublideres)) l.sublideres = [];
-        }
-    } else {
+        repararLigasCargadas();
+    } else if (!USAR_MONGO) {
         console.log('No hay ligas previas, arrancando de cero');
     }
 } catch(e) {
@@ -502,10 +560,10 @@ try {
 }
 
 try {
-    if (fs.existsSync(ACADEMIA_FILE)) {
+    if (!USAR_MONGO && fs.existsSync(ACADEMIA_FILE)) {
         academiaPersistencia = JSON.parse(fs.readFileSync(ACADEMIA_FILE, 'utf8'));
         console.log(`Academia cargada desde disco (${Object.keys(academiaPersistencia).length} jugadores)`);
-    } else {
+    } else if (!USAR_MONGO) {
         console.log('No hay academia previa, arrancando de cero');
     }
 } catch(e) {
@@ -557,7 +615,7 @@ const RECOMPENSA_LOGIN_DIAS = [
 ];
 
 try {
-    if (fs.existsSync(RECOMPENSAS_FILE)) {
+    if (!USAR_MONGO && fs.existsSync(RECOMPENSAS_FILE)) {
         recompensasJugador = JSON.parse(fs.readFileSync(RECOMPENSAS_FILE, 'utf8')) || {};
         console.log(`Recompensas cargadas desde disco (${Object.keys(recompensasJugador).length} jugadores)`);
     }
@@ -566,7 +624,7 @@ try {
 }
 
 function guardarRecompensas() {
-    try { fs.writeFileSync(RECOMPENSAS_FILE, JSON.stringify(recompensasJugador, null, 2)); } catch(e) { console.log('Error al guardar recompensas:', e.message); }
+    try { escribirJsonAtomico(RECOMPENSAS_FILE, recompensasJugador); } catch(e) { console.log('Error al guardar recompensas:', e.message); }
 }
 
 function recompensaAgregarAlInventario(socketId, item) {
@@ -748,7 +806,7 @@ setInterval(() => {
 const NAVIDAD_FILE = './navidad_evento.json';
 let navidadDatos = {};
 try {
-    if (fs.existsSync(NAVIDAD_FILE)) {
+    if (!USAR_MONGO && fs.existsSync(NAVIDAD_FILE)) {
         navidadDatos = JSON.parse(fs.readFileSync(NAVIDAD_FILE, 'utf8')) || {};
         console.log(`Navidad cargada desde disco (${Object.keys(navidadDatos).length} jugadores)`);
     }
@@ -756,7 +814,7 @@ try {
     console.log('Error al cargar navidad:', e.message);
 }
 function guardarNavidad() {
-    try { fs.writeFileSync(NAVIDAD_FILE, JSON.stringify(navidadDatos, null, 2)); } catch(e) { console.log('Error al guardar navidad:', e.message); }
+    try { escribirJsonAtomico(NAVIDAD_FILE, navidadDatos); } catch(e) { console.log('Error al guardar navidad:', e.message); }
 }
 
 const NAVIDAD_CONFIG = {
@@ -921,15 +979,15 @@ function recompensaNavidadFinal(socketId) {
 // garantizar que nunca queden registros sueltos ni se herede nada.
 function guardarPersistenciaPorNombre() {
     try {
-        fs.writeFileSync(ACADEMIA_FILE, JSON.stringify(academiaPersistencia, null, 2));
+        escribirJsonAtomico(ACADEMIA_FILE, academiaPersistencia);
         const porNombre = {};
         for (let _sid in inventariosJugadores) {
             const _inv = inventariosJugadores[_sid];
             if (_inv && _inv._nombreJugador) porNombre[_inv._nombreJugador] = _inv;
         }
-        fs.writeFileSync(INVENTARIOS_FILE, JSON.stringify(porNombre, null, 2));
-        fs.writeFileSync(LIGAS_FILE, JSON.stringify(ligas, null, 2));
-        fs.writeFileSync(PILARES_FILE, JSON.stringify(pilares, null, 2));
+        escribirJsonAtomico(INVENTARIOS_FILE, porNombre);
+        escribirJsonAtomico(LIGAS_FILE, ligas);
+        escribirJsonAtomico(PILARES_FILE, pilares);
         guardarBaules();
         guardarRecompensas();
         guardarNavidad();
@@ -1004,10 +1062,10 @@ for (let socketId in players) {
     if (!j || !j.name) continue;
 const _p = academiaPersistencia[j.name] || {}; academiaPersistencia[j.name] = { cristanite: Math.max(j.cristanite||0, _p.cristanite||0), academia: j.academia || _p.academia || { oro:0,hp:0,atkFis:0,atkMag:0,defFis:0,defMag:0 }, level: j.level||1, exp: j.exp||0, stats: j.stats||_p.stats||{}, magiaElegida: j.magiaElegida || _p.magiaElegida || null };
 }
-        (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } fs.writeFileSync(INVENTARIOS_FILE, JSON.stringify(persistirInventariosPorNombre, null, 2)); })();
-        fs.writeFileSync(PILARES_FILE, JSON.stringify(pilares, null, 2));
-        fs.writeFileSync(LIGAS_FILE, JSON.stringify(ligas, null, 2));
-        fs.writeFileSync(ACADEMIA_FILE, JSON.stringify(academiaPersistencia, null, 2));
+        (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } escribirJsonAtomico(INVENTARIOS_FILE, persistirInventariosPorNombre); })();
+        escribirJsonAtomico(PILARES_FILE, pilares);
+        escribirJsonAtomico(LIGAS_FILE, ligas);
+        escribirJsonAtomico(ACADEMIA_FILE, academiaPersistencia);
         guardarNavidad();
         guardarBaules();
         console.log('Guardado: ' + Object.keys(inventariosJugadores).length + ' inv, ' + pilares.length + ' pilares, ' + Object.keys(ligas).length + ' ligas, ' + Object.keys(academiaPersistencia).length + ' academias, ' + Object.keys(navidadDatos).length + ' navidad');
@@ -9975,10 +10033,10 @@ socket.on('solicitarJugadoresActuales', () => {
 
     // ═══ DESCONEXIÓN ═══// ═══ DESCONEXIÓN ═══
 socket.on('disconnect', () => {
-    try { (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } fs.writeFileSync(INVENTARIOS_FILE, JSON.stringify(persistirInventariosPorNombre, null, 2)); })(); } catch(e) {}
+    try { (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } escribirJsonAtomico(INVENTARIOS_FILE, persistirInventariosPorNombre); })(); } catch(e) {}
     guardarBaules();
-    try { fs.writeFileSync(PILARES_FILE, JSON.stringify(pilares, null, 2)); } catch(e) {}
-    try { fs.writeFileSync(LIGAS_FILE, JSON.stringify(ligas, null, 2)); } catch(e) {}
+    try { escribirJsonAtomico(PILARES_FILE, pilares); } catch(e) {}
+    try { escribirJsonAtomico(LIGAS_FILE, ligas); } catch(e) {}
 
     // ═══ NUEVO: guardar cristanite y academia del jugador que se desconecta ═══
 const jugadorDesconectado = players[socket.id];
@@ -9994,7 +10052,7 @@ academiaPersistencia[jugadorDesconectado.name] = {
     stats: jugadorDesconectado.stats || {},
     magiaElegida: jugadorDesconectado.magiaElegida || null
 };
-    try { fs.writeFileSync(ACADEMIA_FILE, JSON.stringify(academiaPersistencia, null, 2)); } catch(e) {}
+    try { escribirJsonAtomico(ACADEMIA_FILE, academiaPersistencia); } catch(e) {}
 }
 
     const tid = playerTeam[socket.id];
@@ -10116,9 +10174,9 @@ process.on('SIGINT', () => {
     try { guardarRecompensas(); } catch(e) {}
     console.log('Guardando antes de salir...');
     try {
-        (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } fs.writeFileSync(INVENTARIOS_FILE, JSON.stringify(persistirInventariosPorNombre, null, 2)); })();
-        fs.writeFileSync(PILARES_FILE, JSON.stringify(pilares, null, 2));
-        fs.writeFileSync(LIGAS_FILE, JSON.stringify(ligas, null, 2));
+        (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } escribirJsonAtomico(INVENTARIOS_FILE, persistirInventariosPorNombre); })();
+        escribirJsonAtomico(PILARES_FILE, pilares);
+        escribirJsonAtomico(LIGAS_FILE, ligas);
         guardarBaules();
         console.log('Guardado exitoso. Saliendo...');
     } catch(e) {
@@ -10416,6 +10474,27 @@ guardiasNPC.init(io, {
 });
 setInterval(() => guardiasNPC.update(100), 100);
 const PORT = process.env.PORT || 10000;
-http.listen(PORT, '0.0.0.0', () => console.log(`DEVILAND - Puerto ${PORT}`));
+async function cargarPersistenciaDesdeMongo() {
+    const _baules = await mongoCargarEstado('baules'); aplicarBaulesCargados(_baules);
+    const _inv = await mongoCargarEstado('inventarios'); if (_inv && typeof _inv === 'object') inventariosJugadores = _inv;
+    const _pil = await mongoCargarEstado('pilares'); if (Array.isArray(_pil)) pilares = _pil;
+    const _lig = await mongoCargarEstado('ligas'); if (_lig && typeof _lig === 'object') { ligas = _lig; repararLigasCargadas(); }
+    const _aca = await mongoCargarEstado('academia'); if (_aca && typeof _aca === 'object') academiaPersistencia = _aca;
+    const _rec = await mongoCargarEstado('recompensas'); if (_rec && typeof _rec === 'object') recompensasJugador = _rec;
+    const _nav = await mongoCargarEstado('navidad'); if (_nav && typeof _nav === 'object') navidadDatos = _nav;
+    console.log(`[MONGO] Persistencia cargada desde Atlas (inv: ${Object.keys(inventariosJugadores).length}, baules: ${Object.keys(baulesJugadores).length}, pilares: ${pilares.length}, ligas: ${Object.keys(ligas).length}, academia: ${Object.keys(academiaPersistencia).length})`);
+}
+
+(async () => {
+    if (USAR_MONGO) {
+        try {
+            await conectarMongo();
+            await cargarPersistenciaDesdeMongo();
+        } catch (e) {
+            console.log('[MONGO] Error al inicializar Atlas, arranco con datos en memoria:', e.message);
+        }
+    }
+    http.listen(PORT, '0.0.0.0', () => console.log(`DEVILAND - Puerto ${PORT}`));
+})();
 
 
