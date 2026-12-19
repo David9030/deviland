@@ -912,6 +912,89 @@ function recompensaNavidadFinal(socketId) {
 }
 // ================= FIN EVENTO NAVIDAD =================
 
+// ═══════════════════════════════════════════════════════════════
+// ═══ BORRADO TOTAL DE PERSISTENCIA POR NOMBRE ═══
+// ═══════════════════════════════════════════════════════════════
+// Elimina TODO rastro de un personaje (nombre, items, oro, progreso,
+// ligas, pilares y eventos) de todas las estructuras persistentes.
+// Se usa al ELIMINAR un personaje y al INICIAR una partida nueva, para
+// garantizar que nunca queden registros sueltos ni se herede nada.
+function guardarPersistenciaPorNombre() {
+    try {
+        fs.writeFileSync(ACADEMIA_FILE, JSON.stringify(academiaPersistencia, null, 2));
+        const porNombre = {};
+        for (let _sid in inventariosJugadores) {
+            const _inv = inventariosJugadores[_sid];
+            if (_inv && _inv._nombreJugador) porNombre[_inv._nombreJugador] = _inv;
+        }
+        fs.writeFileSync(INVENTARIOS_FILE, JSON.stringify(porNombre, null, 2));
+        fs.writeFileSync(LIGAS_FILE, JSON.stringify(ligas, null, 2));
+        fs.writeFileSync(PILARES_FILE, JSON.stringify(pilares, null, 2));
+        guardarBaules();
+        guardarRecompensas();
+        guardarNavidad();
+    } catch (e) {
+        console.log('Error al guardar persistencia tras purga:', e.message);
+    }
+}
+
+function purgarPersistenciaNombre(nombre, persistir) {
+    if (!nombre) return false;
+    const nombreLower = String(nombre).trim().toLowerCase();
+    if (!nombreLower) return false;
+    let hubo = false;
+
+    // Academia: nivel, exp, stats, cristanite, oro de academia, magia
+    for (let key in academiaPersistencia) {
+        if (key.toLowerCase() === nombreLower) { delete academiaPersistencia[key]; hubo = true; }
+    }
+    // Baúl personal (items y oro guardados)
+    for (let key in baulesJugadores) {
+        if (key.toLowerCase() === nombreLower) { delete baulesJugadores[key]; hubo = true; }
+    }
+    // Inventario: items, equipamiento, materiales, oro (como item moneda)
+    for (let sid in inventariosJugadores) {
+        const inv = inventariosJugadores[sid];
+        if (inv && inv._nombreJugador && inv._nombreJugador.toLowerCase() === nombreLower) {
+            delete inventariosJugadores[sid]; hubo = true;
+        }
+    }
+    // Ligas: quitar al miembro o disolver la liga si era el líder
+    for (let lid in ligas) {
+        const liga = ligas[lid];
+        if (!liga || !Array.isArray(liga.miembrosNombres)) continue;
+        const idx = liga.miembrosNombres.findIndex(n => n && n.toLowerCase() === nombreLower);
+        if (idx !== -1) {
+            const eraLider = liga.liderNombre && liga.liderNombre.toLowerCase() === nombreLower;
+            if (eraLider) { delete ligas[lid]; }
+            else { liga.miembros.splice(idx, 1); liga.miembrosNombres.splice(idx, 1); }
+            hubo = true;
+        }
+    }
+    // Pilares: liberar los que pertenecían al personaje
+    pilares.forEach(p => {
+        if (p.duenoNombre && p.duenoNombre.toLowerCase() === nombreLower) {
+            p.duenoId = null; p.duenoNombre = null; p.duenoLigaId = null;
+            p.hp = p.maxHp; p.ventanaRecuperacion = null;
+            p.duenoOriginalId = null; p.duenoOriginalNombre = null;
+            hubo = true;
+        } else if (p.duenoOriginalNombre && p.duenoOriginalNombre.toLowerCase() === nombreLower) {
+            p.duenoOriginalId = null; p.duenoOriginalNombre = null;
+        }
+    });
+    // Recompensas diarias: racha, oro reclamado y pendientes
+    for (let key in recompensasJugador) {
+        if (key.toLowerCase() === nombreLower) { delete recompensasJugador[key]; hubo = true; }
+    }
+    // Evento Navidad: caramelos, piezas y regalos abiertos
+    for (let key in navidadDatos) {
+        if (key.toLowerCase() === nombreLower) { delete navidadDatos[key]; hubo = true; }
+    }
+
+    if (persistir !== false) guardarPersistenciaPorNombre();
+    return hubo;
+}
+
 // Guardar automaticamente cada 30 segundos
 setInterval(() => {
     try {
@@ -6719,21 +6802,46 @@ Object.keys(players).forEach(id => {
     // (los pilares se envian dentro de newPlayer, despues de crear el jugador)
     socket.emit('ligasIniciales', { ligas: obtenerRankingLigas() });
 
-    socket.on('newPlayer', (d) => { console.log('[SERVER newPlayer] esPartidaNueva =', d.esPartidaNueva, '| nombre =', d.name);
-    // ═══ PARTIDA NUEVA: purgar la persistencia vieja con el mismo nombre ═══
-    // Si se reutiliza un nombre que ya existía, hay que borrar su progreso guardado para que
-    // el personaje nuevo empiece en nivel 1 y no herede el nivel/exp/stats del personaje viejo.
-    if (d.esPartidaNueva && d.name) {
-        const nombreNuevoLower = String(d.name).trim().toLowerCase();
-        let purgado = false;
-        for (let key in academiaPersistencia) {
-            if (key.toLowerCase() === nombreNuevoLower) { delete academiaPersistencia[key]; purgado = true; }
+    socket.on('verificarNombre', (data, callback) => {
+    if (!data || !data.nombre) { if (callback) callback({ existe: false }); return; }
+    const nombre = String(data.nombre).trim();
+    const nombreLower = nombre.toLowerCase();
+    const existe =
+        Object.values(players).some(p => p && p.name && p.name.toLowerCase() === nombreLower) ||
+        Object.keys(inventariosJugadores).some(sid => {
+            const inv = inventariosJugadores[sid];
+            return inv && inv._nombreJugador && inv._nombreJugador.toLowerCase() === nombreLower;
+        }) ||
+        Object.keys(academiaPersistencia).some(k => k.toLowerCase() === nombreLower) ||
+        Object.keys(baulesJugadores).some(k => k.toLowerCase() === nombreLower) ||
+        Object.values(ligas).some(l => l && Array.isArray(l.miembrosNombres) &&
+            l.miembrosNombres.some(n => n && n.toLowerCase() === nombreLower)) ||
+        pilares.some(p => p && p.duenoNombre && p.duenoNombre.toLowerCase() === nombreLower);
+    if (callback) callback({ existe: existe, nombre: nombre });
+});
+
+socket.on('newPlayer', (d) => { console.log('[SERVER newPlayer] esPartidaNueva =', d.esPartidaNueva, '| nombre =', d.name);
+    
+        // ═══ BLOQUEO DE NOMBRES DUPLICADOS (solo en creación de personaje nuevo) ═══
+        if (d.esPartidaNueva && d.name) {
+            const nombreNuevo = String(d.name).trim();
+            const nombreNuevoLower = nombreNuevo.toLowerCase();
+
+            // Solo se bloquea si el nombre lo usa un jugador CONECTADO (no se pisan personajes activos)
+            const enUsoPorConectado =
+                Object.values(players).some(p => p && p.name && p.name.toLowerCase() === nombreNuevoLower && p.id !== socket.id);
+
+            if (enUsoPorConectado) {
+                console.log(`[BLOQUEO] Nombre "${nombreNuevo}" en uso por un jugador conectado. Rechazando creacion.`);
+                socket.emit('nombreError', `El nombre "${nombreNuevo}" ya esta en uso. Elegi otro.`);
+                return;
+            }
+
+            // Partida nueva: purgar TODO rastro previo de ese nombre para arrancar de cero absoluto
+            const purgado = purgarPersistenciaNombre(nombreNuevo, true);
+            console.log(`[PARTIDA NUEVA] "${nombreNuevo}" - registros previos purgados: ${purgado}`);
         }
-        if (purgado) {
-            try { fs.writeFileSync(ACADEMIA_FILE, JSON.stringify(academiaPersistencia, null, 2)); } catch(e) {}
-            console.log(`[PARTIDA NUEVA] Persistencia vieja purgada para "${d.name}"`);
-        }
-    }
+    // ═══ FIN BLOQUEO / PARTIDA NUEVA ═══
     const bs = CONFIG.PLAYER.BASE_STATS[d.class] || CONFIG.PLAYER.BASE_STATS.warrior;
     let atq = 15, hpInicial = 500;
     if (d.className === 'BARBARO') { atq = 80; hpInicial = 800; }
@@ -9922,76 +10030,9 @@ academiaPersistencia[jugadorDesconectado.name] = {
         if (nombre.length < 2) return;
         console.log(`[BORRAR PERSISTENCIA] Solicitado para: "${nombre}"`);
 
-        const nombreLower = nombre.toLowerCase();
-        let hubo = false;
-
-        for (let key in academiaPersistencia) {
-            if (key.toLowerCase() === nombreLower) {
-                delete academiaPersistencia[key];
-                console.log(`   academiaPersistencia["${key}"] borrada`);
-                hubo = true;
-            }
-        }
-
-        if (baulesJugadores[nombreLower]) {
-            delete baulesJugadores[nombreLower];
-            console.log(`   baúl de "${nombre}" borrado`);
-            hubo = true;
-        }
-        for (let sid in inventariosJugadores) {
-            const inv = inventariosJugadores[sid];
-            if (inv && inv._nombreJugador && inv._nombreJugador.toLowerCase() === nombreLower) {
-                delete inventariosJugadores[sid];
-                console.log(`   inventario de "${nombre}" borrado`);
-                hubo = true;
-            }
-        }
-
-        for (let lid in ligas) {
-            const liga = ligas[lid];
-            if (!liga || !Array.isArray(liga.miembrosNombres)) continue;
-            const idx = liga.miembrosNombres.findIndex(n => n && n.toLowerCase() === nombreLower);
-            if (idx !== -1) {
-                const eraLider = liga.liderNombre && liga.liderNombre.toLowerCase() === nombreLower;
-                if (eraLider) {
-                    delete ligas[lid];
-                    console.log(`   liga "${liga.nombre}" disuelta (era lider "${nombre}")`);
-                } else {
-                    liga.miembros.splice(idx, 1);
-                    liga.miembrosNombres.splice(idx, 1);
-                    console.log(`   "${nombre}" removido de liga "${liga.nombre}"`);
-                }
-                hubo = true;
-            }
-        }
-
-        pilares.forEach(p => {
-            if (p.duenoNombre && p.duenoNombre.toLowerCase() === nombreLower) {
-                p.duenoId = null;
-                p.duenoNombre = null;
-                p.duenoLigaId = null;
-                p.hp = p.maxHp;
-                p.ventanaRecuperacion = null;
-                p.duenoOriginalId = null;
-                p.duenoOriginalNombre = null;
-                console.log(`   pilar ${p.color} liberado (era de "${nombre}")`);
-                hubo = true;
-            } else if (p.duenoOriginalNombre && p.duenoOriginalNombre.toLowerCase() === nombreLower) {
-                p.duenoOriginalId = null;
-                p.duenoOriginalNombre = null;
-            }
-        });
-
-        try {
-            fs.writeFileSync(ACADEMIA_FILE, JSON.stringify(academiaPersistencia, null, 2));
-            (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } fs.writeFileSync(INVENTARIOS_FILE, JSON.stringify(persistirInventariosPorNombre, null, 2)); })();
-            fs.writeFileSync(LIGAS_FILE, JSON.stringify(ligas, null, 2));
-            fs.writeFileSync(PILARES_FILE, JSON.stringify(pilares, null, 2));
-            guardarBaules();
-            console.log(`   Persistencia guardada a disco`);
-        } catch(e) {
-            console.log(`   Error al guardar: ${e.message}`);
-        }
+        // Purga TOTAL del personaje: nombre, items, oro, progreso, ligas, pilares y eventos.
+        const hubo = purgarPersistenciaNombre(nombre, true);
+        console.log(`   Persistencia guardada a disco`);
 
         // FIX FINAL: reemitir pilares a TODOS los clientes
         const pilaresSnapshotPostBorrado = pilares.map(p => ({

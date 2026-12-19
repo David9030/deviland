@@ -17,15 +17,6 @@
     },
     "regalosAbiertos": 0
   },
-  "lezard": {
-    "caramelos": 95,
-    "piezas": {
-      "gorro": 10,
-      "guante": 0,
-      "calcetin": 0
-    },
-    "regalosAbiertos": 1
-  },
   "leo": {
     "caramelos": 0,
     "piezas": {
@@ -45,12 +36,12 @@
     "regalosAbiertos": 0
   },
   "Lezard": {
-    "caramelos": 763,
+    "caramelos": 42,
     "piezas": {
       "gorro": 0,
       "guante": 0,
       "calcetin": 0
     },
-    "regalosAbiertos": 1
+    "regalosAbiertos": 0
   }
 }

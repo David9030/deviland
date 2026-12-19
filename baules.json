@@ -1,9 +1,7 @@
-﻿{
-    "arathor":  {
-                    "nombre":  "Arathor",
-                    "slotsDesbloqueados":  18,
-                    "items":  [
-
-                              ]
-                }
+{
+  "lezard": {
+    "nombre": "Lezard",
+    "slotsDesbloqueados": 18,
+    "items": []
+  }
 }

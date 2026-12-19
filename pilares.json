@@ -19,8 +19,8 @@
       "buff": 5
     },
     "ultimoAtaque": 0,
-    "duenoId": "YNNXU5kp0zVB4h5vAAAB",
-    "duenoNombre": "Lezard",
+    "duenoId": null,
+    "duenoNombre": null,
     "duenoLigaId": null,
     "duenoOriginalId": null,
     "duenoOriginalNombre": null
@@ -40,15 +40,15 @@
     "dueñoLigaId": null,
     "dueñoOriginalId": null,
     "conquistadoEn": 1797532579182,
-    "ventanaRecuperacion": 1797618979182,
+    "ventanaRecuperacion": null,
     "recursosInvertidos": {
       "buff": 1
     },
     "ultimoAtaque": 0,
-    "duenoId": "YNNXU5kp0zVB4h5vAAAB",
-    "duenoNombre": "Lezard",
+    "duenoId": null,
+    "duenoNombre": null,
     "duenoLigaId": null,
-    "duenoOriginalId": "Ti2ELCgS-JQxzH7BAAAH",
+    "duenoOriginalId": null,
     "duenoOriginalNombre": null
   },
   {
@@ -71,8 +71,8 @@
       "buff": 2
     },
     "ultimoAtaque": 0,
-    "duenoId": "YNNXU5kp0zVB4h5vAAAB",
-    "duenoNombre": "Lezard",
+    "duenoId": null,
+    "duenoNombre": null,
     "duenoLigaId": null,
     "duenoOriginalId": null,
     "duenoOriginalNombre": null
@@ -92,13 +92,13 @@
     "dueñoLigaId": null,
     "dueñoOriginalId": null,
     "conquistadoEn": 1797565409624,
-    "ventanaRecuperacion": 1797651809624,
+    "ventanaRecuperacion": null,
     "recursosInvertidos": {},
     "ultimoAtaque": 0,
-    "duenoId": "YNNXU5kp0zVB4h5vAAAB",
-    "duenoNombre": "Lezard",
+    "duenoId": null,
+    "duenoNombre": null,
     "duenoLigaId": null,
-    "duenoOriginalId": "Ti2ELCgS-JQxzH7BAAAH",
+    "duenoOriginalId": null,
     "duenoOriginalNombre": null
   }
 ]

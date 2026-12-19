@@ -3015,6 +3015,16 @@ window.eliminarPersonajeSlot = function(i) {
 function seleccionarClase(sprite, nombreClase) {
 const n = document.getElementById('nombre-input').value.trim();
     if (n === "") { alert("Ingresa un nombre"); return; }
+    // No permitir un nombre ya usado por otro personaje existente (otro slot).
+    // Al eliminar un personaje su slot se borra y el nombre queda libre para reutilizar.
+    for (let _i = 0; _i < SAVE_SLOTS; _i++) {
+        if (_i === slotActivo) continue;
+        const _otro = leerSlotPersonaje(_i);
+        if (_otro && _otro.nombre && _otro.nombre.trim().toLowerCase() === n.toLowerCase()) {
+            alert(`El nombre "${n}" ya está en uso por otro personaje. Elegí otro.`);
+            return;
+        }
+    }
     pName = n; pClass = sprite; pClassName = nombreClase;
     attackSpeedModifier = classStats[nombreClase]?.attackSpeed || 1.0;
     let statsBase = classStats[nombreClase];
@@ -12525,6 +12535,9 @@ socket.on('newPlayer', (info) => {
     } 
 });
 // FIX: Manejar bloqueo de movimiento (mina, obstáculo, etc.)
+
+    // (El listener de 'nombreError' se registra UNA sola vez a nivel global, fuera de create(),
+    //  para no acumular handlers duplicados en cada inicio de partida.)
 socket.on('playerMovementBlocked', (data) => {
     if (player && player.isAlive) {
         // El server rechaza posiciones, pero no hay que "expulsar" al jugador:
@@ -18459,6 +18472,17 @@ socket.on("guardiaDeath", _handlerDeath);
 _registrarHandlers();
   window.crearGuardiaCliente = crearGuardiaCliente;
 })();
+
+// ═══ BLOQUEO DE NOMBRE DUPLICADO: listener del error del servidor ═══
+// Se registra UNA sola vez. El server rechaza el nombre cuando ya lo usa un
+// jugador conectado. Como la partida ya se inicializó localmente, recargamos
+// para volver limpio al menú de personajes y no quedar en un estado a medias.
+socket.on('nombreError', (mensaje) => {
+    console.log('[CLIENTE nombreError]', mensaje);
+    alert(mensaje);
+    location.reload();
+});
+// ═══ FIN LISTENER ═══
 </script>
 
 <!-- ═══ MERCADO ═══ -->

@@ -86,35 +86,5 @@
       "EWV1fT3xE0uVdmm_AAAH"
     ],
     "sublideres": []
-  },
-  "liga_1793753200669": {
-    "id": "liga_1793753200669",
-    "nombre": "Exilio",
-    "lider": "Mc6B5bbj0pwxF05ZAAAJ",
-    "liderNombre": "lezard",
-    "miembros": [
-      "Mc6B5bbj0pwxF05ZAAAJ"
-    ],
-    "miembrosNombres": [
-      "lezard"
-    ],
-    "puntos": 30847,
-    "pilares": [],
-    "fechaCreacion": 1793753200669,
-    "oro": 51500,
-    "exp": 1030,
-    "nivel": 2,
-    "misionActual": {
-      "tipo": "forjar_items",
-      "objetivo": 25,
-      "progreso": 10,
-      "exp": 1000,
-      "oro": 10000,
-      "descripcion": "Forjar 25 items"
-    },
-    "academiaNivel": 2,
-    "boveda": 1500,
-    "sublíderes": [],
-    "sublideres": []
   }
 }

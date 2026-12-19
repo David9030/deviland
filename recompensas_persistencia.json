@@ -4,12 +4,6 @@
     "ultimoLogin": 1795915458925,
     "totalReclamos": 4
   },
-  "lezard": {
-    "racha": 4,
-    "ultimoLogin": 1797192023961,
-    "totalReclamos": 9,
-    "pendiente": null
-  },
   "ClerigoTest": {
     "racha": 1,
     "ultimoLogin": 1795570162230,
@@ -131,16 +125,16 @@
     }
   },
   "Lezard": {
-    "racha": 1,
-    "ultimoLogin": 1797514145570,
-    "totalReclamos": 1,
+    "racha": 0,
+    "ultimoLogin": 0,
+    "ultimoDia": "",
+    "totalReclamos": 0,
     "pendiente": {
-      "dia": 2,
-      "oro": 1500,
+      "dia": 1,
+      "oro": 1000,
       "pociones": 2,
       "cristanite": 0,
-      "caramelos": 15
-    },
-    "ultimoDia": "2026-12-17"
+      "caramelos": 10
+    }
   }
 }
