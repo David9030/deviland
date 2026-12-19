@@ -1,62 +1,9 @@
-{
-  "lezard": {
-    "nombre": "Lezard",
-    "slotsDesbloqueados": 18,
-    "items": [
-      {
-        "id": "librodeflama_1797606689953_3222",
-        "idBase": "librodeflama",
-        "tipo": "libro",
-        "nombre": "Libro de Flama",
-        "icono": "librodeflama_img",
-        "cantidad": 1,
-        "durabilidad": 0,
-        "ataqueFisico": 0,
-        "ataqueMagico": 0,
-        "defensaFisica": 0,
-        "defensaMagica": 0,
-        "velocidad": 0,
-        "calidad": "",
-        "dañoFuego": 0,
-        "dañoLuz": 0,
-        "manaBonus": 0,
-        "danoOscuridad": 0,
-        "stats": {
-          "calidad": "",
-          "textoVerde": false,
-          "textoDorado": false,
-          "clasePermitida": null
-        },
-        "nivelReq": 0,
-        "vidaReq": 0,
-        "invocaElemental": false,
-        "bonusFe": 0,
-        "bonusEspecialidadElemental": 0,
-        "clasePermitida": null,
-        "defFuego": 0,
-        "defAgua": 0,
-        "defViento": 0,
-        "defRayo": 0,
-        "defLuz": 0,
-        "defOscuridad": 0,
-        "textoVerde": false,
-        "textoDorado": false,
-        "bonusEsqueletos": 0,
-        "bonusAliados": 0,
-        "dañoFisico": 0,
-        "danoFisico": 0,
-        "dañoSangre": 0,
-        "danoSangre": 0,
-        "danoFuego": 0,
-        "danoLuz": 0,
-        "nivelOscuridadReq": 0,
-        "slot": 0
-      }
-    ]
-  },
-  "arathor": {
-    "nombre": "Arathor",
-    "slotsDesbloqueados": 18,
-    "items": []
-  }
+﻿{
+    "arathor":  {
+                    "nombre":  "Arathor",
+                    "slotsDesbloqueados":  18,
+                    "items":  [
+
+                              ]
+                }
 }
