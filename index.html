@@ -755,6 +755,97 @@ function estaEnZonaSeguraCliente(x, y) {
     return Math.sqrt(dx*dx + dy*dy) <= SAFE_ZONE_CLIENTE.radio;
 }
 
+// ============================================
+// AUDIO DINÁMICO: CIUDAD Y ÁRBOL DE NAVIDAD
+// ============================================
+const CIUDAD_AUDIO_BOUNDS = { x1: 135, y1: 733, x2: 1222, y2: 1850 };
+const ARBOL_NAVIDAD_AUDIO = { x: 666, y: 1280, radioPleno: 140, radioMax: 950 };
+const FACTOR_MUSICA_NIVEL1_EN_CIUDAD = 0.15;
+window._factorMusicaNivel1Actual = null;
+window._factorMusicaArbolActual = null;
+window._ultimoTickAudioCiudad = 0;
+
+function estaEnCiudadCliente(x, y) {
+    if (enMapaNevado) return false;
+    return x >= CIUDAD_AUDIO_BOUNDS.x1 && x <= CIUDAD_AUDIO_BOUNDS.x2 &&
+           y >= CIUDAD_AUDIO_BOUNDS.y1 && y <= CIUDAD_AUDIO_BOUNDS.y2;
+}
+
+function factorMusicaArbolPorDistancia(x, y) {
+    if (enMapaNevado) return 0;
+    const arbol = window.arbolNavidadCiudad;
+    const ax = (arbol && arbol.active) ? arbol.x : ARBOL_NAVIDAD_AUDIO.x;
+    const ay = (arbol && arbol.active) ? arbol.y : ARBOL_NAVIDAD_AUDIO.y;
+    const dist = Math.hypot(x - ax, y - ay);
+    if (dist <= ARBOL_NAVIDAD_AUDIO.radioPleno) return 1;
+    if (dist >= ARBOL_NAVIDAD_AUDIO.radioMax) return 0;
+    const t = (dist - ARBOL_NAVIDAD_AUDIO.radioPleno) / (ARBOL_NAVIDAD_AUDIO.radioMax - ARBOL_NAVIDAD_AUDIO.radioPleno);
+    return Math.pow(1 - t, 1.5);
+}
+
+function actualizarAudioCiudadYArbol(inmediato = false) {
+    if (!currentScene || !currentScene.sound) return;
+    const sm = currentScene.sound;
+    const musicaNivel1 = sm.get('musicaFondo');
+    let musicaArbol = sm.get('musicaArbolNavidad');
+
+    if (enMapaNevado) {
+        if (musicaArbol && musicaArbol.isPlaying) {
+            try { musicaArbol.setVolume(0); musicaArbol.pause(); } catch (e) {}
+        }
+        return;
+    }
+    if (!player || !player.active) return;
+
+    const ahora = performance.now();
+    const dt = window._ultimoTickAudioCiudad > 0
+        ? Math.min(0.1, Math.max(0.001, (ahora - window._ultimoTickAudioCiudad) / 1000))
+        : 0.016;
+    window._ultimoTickAudioCiudad = ahora;
+
+    const enCiudad = estaEnCiudadCliente(player.x, player.y);
+    const arbolDisponible = !(window.arbolNavidadCiudad && !window.arbolNavidadCiudad.active);
+    const targetNivel1 = (enCiudad && arbolDisponible) ? FACTOR_MUSICA_NIVEL1_EN_CIUDAD : 1;
+    const targetArbol = arbolDisponible ? factorMusicaArbolPorDistancia(player.x, player.y) : 0;
+
+    if (inmediato || window._factorMusicaNivel1Actual === null || window._factorMusicaArbolActual === null) {
+        window._factorMusicaNivel1Actual = targetNivel1;
+        window._factorMusicaArbolActual = targetArbol;
+    } else {
+        const pasoNivel1 = Math.min(1, dt * 2.5);
+        const pasoArbol = Math.min(1, dt * 4.0);
+        window._factorMusicaNivel1Actual += (targetNivel1 - window._factorMusicaNivel1Actual) * pasoNivel1;
+        window._factorMusicaArbolActual += (targetArbol - window._factorMusicaArbolActual) * pasoArbol;
+        if (Math.abs(targetNivel1 - window._factorMusicaNivel1Actual) < 0.002) window._factorMusicaNivel1Actual = targetNivel1;
+        if (Math.abs(targetArbol - window._factorMusicaArbolActual) < 0.002) window._factorMusicaArbolActual = targetArbol;
+    }
+
+    const volBase = Number.isFinite(window.volumenMusica) ? window.volumenMusica : 0.3;
+
+    // Música de nivel 1: tenue dentro de la ciudad, normal al salir
+    if (musicaNivel1 && typeof musicaNivel1.setVolume === 'function') {
+        try { musicaNivel1.setVolume(volBase * window._factorMusicaNivel1Actual); } catch (e) {}
+    }
+
+    // Música del árbol de Navidad: más fuerte cuanto más cerca esté el jugador
+    if (!musicaArbol && currentScene.cache && currentScene.cache.audio && currentScene.cache.audio.exists('musicaArbolNavidad')) {
+        try { musicaArbol = sm.add('musicaArbolNavidad', { loop: true, volume: 0 }); } catch (e) {}
+    }
+    if (musicaArbol) {
+        const volArbol = volBase * window._factorMusicaArbolActual;
+        try {
+            if (volArbol > 0.002) {
+                musicaArbol.setVolume(volArbol);
+                if (musicaArbol.isPaused) musicaArbol.resume();
+                else if (!musicaArbol.isPlaying) musicaArbol.play({ loop: true, volume: volArbol });
+            } else {
+                musicaArbol.setVolume(0);
+                if (musicaArbol.isPlaying) musicaArbol.pause();
+            }
+        } catch (e) {}
+    }
+}
+
 const esTactil = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (navigator.msMaxTouchPoints > 0);
 
 // ============================================
@@ -885,8 +976,8 @@ const cooldownsCliente = {
     clerigo_buff_defmag:  0
 };
 let playerMaxMana = 100;
-let demonlordHP = 5000;
-let demonlordMaxHP = 5000;
+let demonlordHP = 25000;
+let demonlordMaxHP = 25000;
 let juegoIniciado = false;
 let ultimoEnvioMovimiento = 0;
 const INTERVALO_ENVIO = 33;
@@ -1056,6 +1147,7 @@ function reanudarSonidosMapaPrincipal() {
         if (musica.isPaused) musica.resume();
         else if (!musica.isPlaying) musica.play();
     } catch (e) {}
+    if (typeof actualizarAudioCiudadYArbol === 'function') actualizarAudioCiudadYArbol(true);
 }
 
 // ============================================
@@ -2278,7 +2370,12 @@ function initControlesVolumen() {
             window.volumenMusica = e.target.value / 100;
             musicaValor.textContent = e.target.value + '%';
             localStorage.setItem('volumen_musica', window.volumenMusica);
-            if (currentScene && currentScene.sound) { const musica = currentScene.sound.get('musicaFondo'); if (musica && typeof musica.setVolume === 'function') musica.setVolume(window.volumenMusica); }
+            if (typeof actualizarAudioCiudadYArbol === 'function' && player && player.active) {
+                actualizarAudioCiudadYArbol(true);
+            } else if (currentScene && currentScene.sound) {
+                const musica = currentScene.sound.get('musicaFondo');
+                if (musica && typeof musica.setVolume === 'function') musica.setVolume(window.volumenMusica);
+            }
         });
     }
     if (fxInput) {
@@ -9988,6 +10085,11 @@ socket.on('oroPilarGenerado', (data) => {
         const el = document.getElementById('navidad-ui');
         if (!el) return;
         el.style.display = 'block';
+        try {
+            const s = currentScene && currentScene.sound && currentScene.sound.get('sonidoEntrarNavidad');
+            if (s && s.isPlaying) s.stop();
+        } catch (e) {}
+        reproducirSonidoKey('sonidoEntrarNavidad', window.volumenFX);
         if (socket && socket.connected) socket.emit('solicitarNavidadEstado');
         renderizarNavidadUI(navidadEstadoCliente);
     }
@@ -11064,6 +11166,8 @@ for (let i = 1; i <= 9; i++) {
     this.load.audio('sonido_cura', 'cura.mp3');
     this.load.audio('espadas_giratorias_sound', 'espadasgiratorias.mp3');
     this.load.audio('musicaFondo', 'musica1.mp3');
+    this.load.audio('musicaArbolNavidad', 'musicadearboldenavidad.mp3');
+    this.load.audio('sonidoEntrarNavidad', 'sonidoentrareventodenavidad.mp3');
     this.load.audio('demonlordmuere', 'demonlordmuere.mp3');
     this.load.audio('flame2', 'flame2.mp3');
     this.load.audio('risademonlord', 'risademonlord.mp3');     // risa cuando mata
@@ -11215,6 +11319,9 @@ function create() {
     this.teclaS = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.teclaD = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
     const musica = this.sound.add('musicaFondo', { loop: true, volume: window.volumenMusica }); musica.play();
+    if (this.cache.audio.exists('musicaArbolNavidad')) {
+        this.sound.add('musicaArbolNavidad', { loop: true, volume: 0 });
+    }
     initControlesVolumen();
 // ═══ DELEGACIÓN DE EVENTOS (nunca se pierde, aunque se mueva el DOM) ═══
 const INPUTS_BLOQUEADOS = ['chat-input', 'team-invitar-input', 'liga-chat-input', 'liga-invitar-input', 'liga-nombre-input'];
@@ -14508,7 +14615,7 @@ socket.on('demonlordAtkVisual', (d) => {
         }
     });
     // ═══════════════════════════════════════════════════════════════
-    socket.on('demonlordState', (d) => { demonlordHP = d.hp; demonlordMaxHP = 5000; actualizarDemonlordHPBar(); if (!d.isAlive) demonlord_sprite.setVisible(false); else demonlord_sprite.setVisible(true); });
+    socket.on('demonlordState', (d) => { demonlordHP = d.hp; demonlordMaxHP = d.maxHp || 25000; actualizarDemonlordHPBar(); if (!d.isAlive) demonlord_sprite.setVisible(false); else demonlord_sprite.setVisible(true); });
     socket.on('demonlordMoved', (data) => {
         if (!demonlord_sprite) return;
         if (demonlord_sprite._hellFrameCongelado) return;
@@ -14534,8 +14641,13 @@ socket.on('demonlordAtkVisual', (d) => {
         if (estaOcupado) return;
         
         // Solo cambiar animación si NO está ocupado
-        if (data.isMoving) demonlord_sprite.play('dl_walk_' + data.dir, true);
-        else demonlord_sprite.play('dl_idle_' + data.dir, true);
+        if (data.isMoving) {
+            demonlord_sprite.play('dl_walk_' + data.dir, true);
+            aplicarTimeScaleCaminar(demonlord_sprite, data.corriendo ? Math.min(2.2, Math.max(1.5, data.vel || 1.9)) : 1);
+        } else {
+            demonlord_sprite.play('dl_idle_' + data.dir, true);
+            aplicarTimeScaleCaminar(demonlord_sprite, 1);
+        }
     });
     socket.on('demonlordAttack', (data) => {
         if (!currentScene) return;
@@ -15026,8 +15138,8 @@ socket.on('demonlordDeath', (data) => {
         if (currentScene && currentScene.anims.exists(idleKey)) {
             demonlord_sprite.play(idleKey, true);
         }
-        demonlordHP = 5000;
-        demonlordMaxHP = 5000;
+        demonlordMaxHP = (data && data.maxHp) || 25000;
+        demonlordHP = demonlordMaxHP;
         if (enemyHealthBars['demonlord']) {
             try { enemyHealthBars['demonlord'].barra.destroy(); } catch(e) {}
             try { enemyHealthBars['demonlord'].fondo.destroy(); } catch(e) {}
@@ -15949,6 +16061,7 @@ function update(time, delta) {
     // (atacando / casteando / muerto), porque esos returns saltaban la llamada normal
     // y la skin se quedaba congelada en idle/walk.
     if (player && player.active) actualizarSkinTela(player, jugadorLocalTieneTela());
+    if (player && player.active) actualizarAudioCiudadYArbol();
     if (!player || !player.isAlive) return;
 
     // Enemigos sólidos: separar siempre al jugador si quedó superpuesto (aunque esté atacando o casteando)
