@@ -4009,6 +4009,94 @@ function animarAtaqueJugadorNevado(data) {
     }
 }
 
+// ═══════════════════════════════════════════════════════════════
+// ENEMIGOS SÓLIDOS (cliente): el jugador no puede atravesarlos.
+// Se resuelve por círculos (centro del sprite): empuja al jugador fuera
+// del enemigo y cancela la velocidad que apunta hacia adentro, así se
+// puede rodear/sliding pero no pasar por encima.
+// ═══════════════════════════════════════════════════════════════
+const RADIO_JUGADOR_SOLIDO = 9;
+function resolverColisionJugadorEnemigos(jugador, enemigos, radioJugador) {
+    if (!jugador || !jugador.active || !enemigos || !enemigos.length) return;
+    const cuerpo = jugador.body;
+    // OJO: dentro de scene.update() el cuerpo ya se movió este frame pero el sprite
+    // recién se sincroniza en postUpdate. La posición "real" del jugador este frame es
+    // jugador.x + (body.position - body.prevFrame). Si empujamos el sprite directamente,
+    // postUpdate suma el movimiento del cuerpo encima. NO llamar a
+    // body.updateFromGameObject() acá: pisaba el movimiento del frame y el jugador
+    // quedaba congelado en el lugar.
+    let pasoX = 0, pasoY = 0;
+    if (cuerpo && cuerpo.position && cuerpo.prevFrame) {
+        pasoX = cuerpo.position.x - cuerpo.prevFrame.x;
+        pasoY = cuerpo.position.y - cuerpo.prevFrame.y;
+    }
+    let px = jugador.x + pasoX;
+    let py = jugador.y + pasoY;
+    for (let iter = 0; iter < 2; iter++) {
+        let hubo = false;
+        for (let i = 0; i < enemigos.length; i++) {
+            const e = enemigos[i];
+            if (!e) continue;
+            const dx = px - e.x;
+            const dy = py - e.y;
+            const minD = radioJugador + e.r;
+            const margenContacto = 4;   // piel extra para frenar la velocidad justo antes de tocar
+            const distSq = dx * dx + dy * dy;
+            if (distSq >= (minD + margenContacto) * (minD + margenContacto)) continue;
+            const dist = Math.sqrt(distSq);
+            const nx = dist > 0.001 ? dx / dist : 0;
+            const ny = dist > 0.001 ? dy / dist : -1;
+            if (dist < minD) {
+                const empuje = minD - dist + 0.5;
+                const corrX = nx * empuje, corrY = ny * empuje;
+                jugador.x += corrX;
+                jugador.y += corrY;
+                px += corrX;
+                py += corrY;
+                hubo = true;
+            }
+            // Cancela solo la velocidad que va hacia el enemigo (deja deslizar de costado)
+            if (cuerpo && cuerpo.velocity) {
+                const haciaAdentro = cuerpo.velocity.x * nx + cuerpo.velocity.y * ny;
+                if (haciaAdentro < 0) {
+                    cuerpo.velocity.x -= haciaAdentro * nx;
+                    cuerpo.velocity.y -= haciaAdentro * ny;
+                }
+            }
+        }
+        if (!hubo) break;
+    }
+}
+function obtenerEnemigosSolidosPrincipales() {
+    const lista = [];
+    // OJO: NO filtrar por e.visible. La visibilidad de los esqueletos es solo
+    // recorte por cámara (LOD en actualizarBarrasEnemigos): si la cámara todavía
+    // no llegó (teletransportes, respawn), el enemigo sigue existiendo y debe ser sólido.
+    if (window.esqueletosGrupo) {
+        window.esqueletosGrupo.getChildren().forEach(e => {
+            if (e && e.active && !e.estaMuerto && !e.isAlly) lista.push({ x: e.x, y: e.y, r: 16 });
+        });
+    }
+    if (window.invocadoresGrupo) {
+        window.invocadoresGrupo.getChildren().forEach(inv => {
+            if (inv && inv.active && !inv.estaMuerto) lista.push({ x: inv.x, y: inv.y, r: 12 });
+        });
+    }
+    if (typeof demonlord_sprite !== 'undefined' && demonlord_sprite && demonlord_sprite.active && demonlord_sprite.visible && typeof demonlordHP !== 'undefined' && demonlordHP > 0 && !demonlord_sprite.estaMuerto) {
+        lista.push({ x: demonlord_sprite.x, y: demonlord_sprite.y, r: 34 });
+    }
+    return lista;
+}
+function obtenerEnemigosSolidosNevado(grupo) {
+    const lista = [];
+    if (grupo) {
+        grupo.getChildren().forEach(el => {
+            if (el && el.active && !el.estaMuerto) lista.push({ x: el.x, y: el.y, r: 12 });
+        });
+    }
+    return lista;
+}
+
 // ============================================
 // ESCENA INDEPENDIENTE: CIUDAD NEVADA
 // ============================================
@@ -5079,6 +5167,8 @@ class NevadoScene extends Phaser.Scene {
         else if (t.s.isDown || c.down.isDown) { vy = vel; this.avatar.lastDir = 'Abajo'; }
         const moviendo = vx !== 0 || vy !== 0;
         this.avatar.setVelocity(vx, vy);
+        // Enemigos sólidos en Nevada: no se puede atravesar a los elementales
+        resolverColisionJugadorEnemigos(this.avatar, obtenerEnemigosSolidosNevado(this.elementalesGrupo), RADIO_JUGADOR_SOLIDO);
         // CAZADOR: mientras recarga la ballesta, la animación de recarga manda.
         // Se CANCELA al caminar y se RETOMA al quedarse quieto (igual que en el mapa principal).
         if (pClassName === 'CAZADOR' && this.cazadorRecargandoNevado) {
@@ -10215,7 +10305,7 @@ function renderizarRankingLigasUI(ranking) {
     const lista = document.getElementById('liga-ranking-lista'); if (!lista) return;
     let html = '';
     if (!ranking || ranking.length === 0) { html = '<div style="color:#666;text-align:center;padding:20px;">No hay ligas creadas</div>'; }
-    else { ranking.forEach((l, i) => { const medalla = i === 0 ? '' : (i === 1 ? '' : (i === 2 ? '' : `#${i+1}`)); const clase = i === 0 ? 'top1' : (i === 1 ? 'top2' : (i === 2 ? 'top3' : '')); html += `<div class="liga-ranking-row ${clase}"><span>${medalla} ${l.nombre}<br><small style="color:#aaa;font-size:9px;">Líder: ${l.lider || '???'}</small></span><span>${l.miembros} | ${l.puntos} | ${l.pilares} </span></div>`; }); }
+    else { ranking.forEach((l, i) => { const clase = i === 0 ? 'top1' : (i === 1 ? 'top2' : (i === 2 ? 'top3' : '')); html += `<div class="liga-ranking-row ${clase}"><span>#${i+1} ${l.nombre}<br><small style="color:#aaa;font-size:9px;">Líder: ${l.lider || '???'}</small></span><span>${l.miembros} | ${l.puntos} | ${l.pilares} </span></div>`; }); }
     lista.innerHTML = html;
 }
 
@@ -11083,6 +11173,16 @@ function create() {
     window._marcaHechizoDemonlord = null;
     window._flamasHellActivas = [];
     socket = io();
+
+    // ═══ BLOQUEO DE NOMBRE DUPLICADO: listener del error del servidor ═══
+    // El server rechaza el nombre cuando ya lo usa un jugador conectado. Como la
+    // partida ya se inicializó localmente, recargamos para volver limpio al menú.
+    // (Antes estaba a nivel global, fuera de create(), donde socket aún era undefined.)
+    socket.on('nombreError', (mensaje) => {
+        console.log('[CLIENTE nombreError]', mensaje);
+        alert(mensaje);
+        location.reload();
+    });
 
     window.socket = socket;   // FIX: exponer socket en window para F12
     registrarEventosElementalesInvocados();
@@ -15851,6 +15951,9 @@ function update(time, delta) {
     if (player && player.active) actualizarSkinTela(player, jugadorLocalTieneTela());
     if (!player || !player.isAlive) return;
 
+    // Enemigos sólidos: separar siempre al jugador si quedó superpuesto (aunque esté atacando o casteando)
+    resolverColisionJugadorEnemigos(player, obtenerEnemigosSolidosPrincipales(), RADIO_JUGADOR_SOLIDO);
+
     // ═══════════════════════════════════════════════════════════
     // ZONA SEGURA: detectar entrada/salida (mensajes en el chat)
     if (player && player.active) {
@@ -15945,6 +16048,8 @@ const ligaFocused = document.getElementById('liga-invitar-input') === document.a
         }
         aplicarTimeScaleCaminar(player, timeScaleCaminar(Math.min(Math.hypot(vx, vy), spd) * (playerAguante <= 0 ? 0.2 : 1)));
     } else { player.setVelocity(0, 0); }
+    // Enemigos sólidos: bloquear el avance contra esqueletos, invocadores y Demonlord (permite deslizar al rodear)
+    resolverColisionJugadorEnemigos(player, obtenerEnemigosSolidosPrincipales(), RADIO_JUGADOR_SOLIDO);
     // Minado automático: si el jugador está pegado a una mina, la pica sola (cancelable al caminar).
     actualizarMinado(currentScene, moviendo);
     actualizarMisionNpcTick(player.x, player.y);
@@ -18596,17 +18701,6 @@ socket.on("guardiaDeath", _handlerDeath);
 _registrarHandlers();
   window.crearGuardiaCliente = crearGuardiaCliente;
 })();
-
-// ═══ BLOQUEO DE NOMBRE DUPLICADO: listener del error del servidor ═══
-// Se registra UNA sola vez. El server rechaza el nombre cuando ya lo usa un
-// jugador conectado. Como la partida ya se inicializó localmente, recargamos
-// para volver limpio al menú de personajes y no quedar en un estado a medias.
-socket.on('nombreError', (mensaje) => {
-    console.log('[CLIENTE nombreError]', mensaje);
-    alert(mensaje);
-    location.reload();
-});
-// ═══ FIN LISTENER ═══
 </script>
 
 <!-- ═══ MERCADO ═══ -->

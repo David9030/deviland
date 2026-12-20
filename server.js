@@ -1492,7 +1492,12 @@ function aplicarDanoReflejado(atacanteId, dano, victimaId) {
     const p = players[atacanteId];
     if (p && p.isAlive) {
         p.hp = Math.max(0, p.hp - dano); emitirStatsJugador(atacanteId);
-        if (p.hp <= 0) { p.isAlive = false; io.emit('playerDeath', { id: atacanteId, name: p.name }); setTimeout(() => revivirJugador(atacanteId), CONFIG.PLAYER.RESPAWN_TIME); }
+        if (p.hp <= 0) {
+            p.isAlive = false;
+            io.emit('playerDeath', { id: atacanteId, name: p.name });
+            if (victimaId && players[victimaId] && victimaId !== atacanteId) sumarHonorJugador(victimaId, HONOR_POR_PVP);
+            setTimeout(() => revivirJugador(atacanteId), CONFIG.PLAYER.RESPAWN_TIME);
+        }
     }
 }
 // Pasivas defensivas: se aplican al recibir daño. Devuelve el daño (posiblemente reducido).
@@ -2388,21 +2393,21 @@ const HONOR_ASESINO_NECROTICO = 10000;   // 10.000 esqueletos -> titulo especial
 const TITULOS_DATA = [
     { en: 'Commoner',                    es: 'Plebeyo',                      honor: 0,      hp: 0,   pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
     { en: 'Private',                     es: 'Privado',                      honor: 2000,   hp: 120, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
-    { en: 'Champion',                    es: 'Campeon',                      honor: 4000,   hp: 120, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Champion',                    es: 'Campeón',                      honor: 4000,   hp: 120, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
     { en: 'Warrior',                     es: 'Guerrero',                     honor: 7000,   hp: 120, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
-    { en: 'Elite Warrior',               es: 'Guerrero de elite',            honor: 10000,  hp: 230, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Elite Warrior',               es: 'Guerrero de élite',            honor: 10000,  hp: 230, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
     { en: 'Crusader',                    es: 'Cruzado',                      honor: 32000,  hp: 230, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
     { en: 'Knight Crusader',             es: 'Caballero cruzado',            honor: 60000,  hp: 230, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
-    { en: 'Elite Crusader',              es: 'Cruzado de elite',             honor: 88000,  hp: 340, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
+    { en: 'Elite Crusader',              es: 'Cruzado de élite',             honor: 88000,  hp: 340, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
     { en: 'High Commander',              es: 'Alto Comandante',              honor: 126000, hp: 340, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
     { en: 'Imperial Commander',          es: 'Comandante Imperial',          honor: 176000, hp: 340, pdef: 0,   mdef: 0,   patk: 0,   matk: 0 },
-    { en: 'Lord Divine',                 es: 'Senor Divino',                 honor: 240000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
+    { en: 'Lord Divine',                 es: 'Señor Divino',                 honor: 240000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
     { en: 'Wyvern Knight',               es: 'Caballero Wyvern',             honor: 264000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
-    { en: 'Earth Dragon Knight',         es: 'Caballero Dragon de Tierra',   honor: 288000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
-    { en: 'Sky Dragon Knight',           es: 'Caballero Dragon del Cielo',   honor: 312000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
-    { en: 'Great Dragon Knight',         es: 'Gran Caballero Dragon',        honor: 336000, hp: 0,   pdef: 0,   mdef: 0,   patk: 150, matk: 150 },
-    { en: 'Mythic Dragon Knight',        es: 'Caballero Dragon Mitico',      honor: 360000, hp: 0,   pdef: 0,   mdef: 0,   patk: 220, matk: 220 },
-    { en: 'Imperial Mythic Dragon Earl', es: 'Conde Dragon Mitico Imperial', honor: 450000, hp: 0,   pdef: 0,   mdef: 0,   patk: 0,   matk: 0 }
+    { en: 'Earth Dragon Knight',         es: 'Caballero Dragón de Tierra',   honor: 288000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
+    { en: 'Sky Dragon Knight',           es: 'Caballero Dragón del Cielo',   honor: 312000, hp: 0,   pdef: 125, mdef: 125, patk: 0,   matk: 0 },
+    { en: 'Great Dragon Knight',         es: 'Gran Caballero Dragón',        honor: 336000, hp: 0,   pdef: 0,   mdef: 0,   patk: 150, matk: 150 },
+    { en: 'Mythic Dragon Knight',        es: 'Caballero Dragón Mítico',      honor: 360000, hp: 0,   pdef: 0,   mdef: 0,   patk: 220, matk: 220 },
+    { en: 'Imperial Mythic Dragon Earl', es: 'Conde Dragón Mítico Imperial', honor: 450000, hp: 0,   pdef: 0,   mdef: 0,   patk: 0,   matk: 0 }
 ];
 
 function tituloPorHonor(honor) {
@@ -2421,7 +2426,7 @@ function aplicarBonusTitulo(jugadorId) {
 function _textoTituloDesdeDatos(honor, esqueletosMatados, esLord) {
     const partes = [];
     if (esLord) partes.push('Lord');
-    if ((esqueletosMatados || 0) >= HONOR_ASESINO_NECROTICO) partes.push('Asesino Necrotico');
+    if ((esqueletosMatados || 0) >= HONOR_ASESINO_NECROTICO) partes.push('Asesino Necrótico');
     if ((honor || 0) >= 2000) partes.push(tituloPorHonor(honor).es);
     return partes.join(' · ');
 }
@@ -2442,10 +2447,11 @@ function sumarHonorJugador(jugadorId, cantidad) {
     const tAhora = tituloPorHonor(j.honor);
     io.to(jugadorId).emit('honorActualizado', { honor: j.honor, ganado: cantidad, titulo: tAhora.es });
     if (tAntes.en !== tAhora.en) {
-        io.to(jugadorId).emit('mensaje', `Nuevo titulo: ${tAhora.es} (${tAhora.en})`);
+        io.to(jugadorId).emit('mensaje', `Nuevo título: ${tAhora.es} (${tAhora.en})`);
         io.to(jugadorId).emit('tituloDesbloqueado', { en: tAhora.en, es: tAhora.es, honor: j.honor });
         recalcularMaxHp(jugadorId);
         emitirStatsJugador(jugadorId);
+        reemitirRanking();
     }
 }
 
@@ -2456,8 +2462,9 @@ function registrarKillEsqueleto(jugadorId) {
     const antes = j.esqueletosMatados || 0;
     j.esqueletosMatados = antes + 1;
     if (antes < HONOR_ASESINO_NECROTICO && j.esqueletosMatados >= HONOR_ASESINO_NECROTICO) {
-        io.to(jugadorId).emit('mensaje', 'Has obtenido el titulo "Asesino Necrotico" por matar 10.000 esqueletos!');
-        io.to(jugadorId).emit('tituloDesbloqueado', { en: 'Asesino Necrotico', es: 'Asesino Necrotico', honor: j.honor || 0 });
+        io.to(jugadorId).emit('mensaje', '¡Has obtenido el título "Asesino Necrótico" por matar 10.000 esqueletos!');
+        io.to(jugadorId).emit('tituloDesbloqueado', { en: 'Asesino Necrótico', es: 'Asesino Necrótico', honor: j.honor || 0 });
+        reemitirRanking();
     }
 }
 
@@ -2682,6 +2689,23 @@ function reemitirRanking() {
 }
 
 
+function calcularPoderOffline(reg) {
+    if (!reg) return 0;
+    if (reg.poder > 0) return reg.poder;
+    const st = reg.stats || {};
+    const ac = reg.academia || {};
+    const bt = tituloPorHonor(reg.honor || 0);
+    const hpMax = 500 + (st.vitalidad || 0) * 10 + (ac.hp || 0) + (bt.hp || 0);
+    const manaMax = 100 + (st.sabiduria || 0) * 10 + (st.inteligencia || 0) * 10;
+    const atkFis = (st.fuerza || 0) * 1.5 + (ac.atkFis || 0) + (bt.patk || 0);
+    const atkMag = (st.inteligencia || 0) * 1.5 + (ac.atkMag || 0) + (bt.matk || 0);
+    const defFis = (st.defensaFisica || 0) + (ac.defFis || 0) + (bt.pdef || 0);
+    const defMag = (st.defensaMagica || 0) + (ac.defMag || 0) + (bt.mdef || 0);
+    const vel = 150 + (st.agilidad || 0) * 1.5;
+    const nivel = reg.level || 1;
+    return Math.max(1, Math.floor((atkFis * 2) + (atkMag * 2) + (defFis * 1.5) + (defMag * 1.5) + (hpMax * 0.5) + (manaMax * 0.2) + (vel * 0.3) + (nivel * 10)));
+}
+
 // ═══ RANKING: TODOS los jugadores (conectados + desconectados por poder) ═══
 // Los desconectados se posicionan igual: se guarda su poder al desconectar/save.
 function obtenerJugadoresRanking() {
@@ -2704,7 +2728,7 @@ function obtenerJugadoresRanking() {
         if (porNombre[key]) continue;   // ya está conectado
         porNombre[key] = {
             id: 'off:' + key, nombre: nombre, clase: reg.clase || 'WARRIOR', nivel: reg.level || 1,
-            poder: reg.poder || 0, isAlive: true, conectado: false,
+            poder: calcularPoderOffline(reg), isAlive: true, conectado: false,
             honor: reg.honor || 0, esqueletosMatados: reg.esqueletosMatados || 0
         };
     }
@@ -8109,12 +8133,7 @@ socket.on('actualizarInventario', (data) => {
     }
 }
 if (stat === 'vitalidad') {
-    const bonusAcVida = aplicarBonusAcademia(socket.id);  // NUEVO
-    if (j.className === 'BARBARO') j.maxHp = 800 + (j.stats.vitalidad * 10) + bonusAcVida.hp;
-    else if (j.className === 'MAGO' || j.className === 'NECROMANCER') j.maxHp = 300 + (j.stats.vitalidad * 10) + bonusAcVida.hp;
-    else if (j.className === 'CLERIGO') j.maxHp = 500 + (j.stats.vitalidad * 10) + bonusAcVida.hp;
-    else j.maxHp = 500 + (j.stats.vitalidad * 10) + bonusAcVida.hp;
-    j.hp = Math.min(j.hp, j.maxHp);
+    recalcularMaxHp(socket.id);
 }
         if (stat === 'inteligencia') {
             const bs2 = CONFIG.PLAYER.BASE_STATS[j.class] || CONFIG.PLAYER.BASE_STATS.warrior;
@@ -8583,6 +8602,9 @@ socket.on('playerMurio', (data) => {
     if (j && j.isAlive) {
         j.isAlive = false; j.hp = 0; if (!j.muerteTimestamp) j.muerteTimestamp = Date.now(); if (!j._respawnTimerActivo) { j._respawnTimerActivo = true; console.log(`[RESPAWN] Timer arrancado para ${j.name} (${CONFIG.PLAYER.RESPAWN_TIME/1000}s)`); setTimeout(() => { const jj = players[j.id]; if (jj) { jj._respawnTimerActivo = false; if (!jj.isAlive) { console.log(`[RESPAWN] Reviviendo a ${jj.name}`); revivirJugador(jj.id); } } }, CONFIG.PLAYER.RESPAWN_TIME); }
         io.emit('playerDeath', { id: data.id, name: j.name });
+        if (data.asesinoId && players[data.asesinoId] && data.asesinoId !== data.id) {
+            sumarHonorJugador(data.asesinoId, HONOR_POR_PVP);
+        }
         emitirStatsJugador(data.id);   // SOLO AGREGAR ESTA LÍNEA
         esqueletos.forEach(e => { if (e.targetId === data.id) { e.targetId = null; e.targetType = null; } });
         // FIX: arrancar timer de respawn del lado servidor
