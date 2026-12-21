@@ -280,6 +280,7 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
     <button class="class-btn" onclick="seleccionarClase('necromancer_sprite','NECROMANCER')">NECROMANCER</button>
     <button class="class-btn" onclick="seleccionarClase('clerigo','CLERIGO')">CLERIGO</button>
     <button class="class-btn" onclick="seleccionarClase('arquero','CAZADOR')">CAZADOR</button>
+    <button class="class-btn" onclick="seleccionarClase('ilusionista','ILUSIONISTA')">ILUSIONISTA</button>
 </div></div>
 
 <!-- ═══ CHAT CON 3 CANALES (General / Team / Liga) ═══ -->
@@ -713,7 +714,7 @@ function oscurecerSpriteCazador(sprite) {
     return sprite;
 }
 const CLASES_FISICAS   = ['WARRIOR','CABALLERO','BARBARO'];
-const CLASES_MAGICAS   = ['MAGO','NECROMANCER','CLERIGO'];
+const CLASES_MAGICAS   = ['MAGO','NECROMANCER','CLERIGO','ILUSIONISTA'];
 
 function puedeEquiparArmadura(idItem, claseJugador) {
     const idBase = (idItem || '').replace(/_[123]$/, '');
@@ -942,6 +943,27 @@ const COOLDOWNS_SKILLS = {
     toxico:               6000,
     sangrado:             6000,
     lovo:                 60000,   // invoca la mascota lobo (1 minuto de cooldown)
+    // ILUSIONISTA (5 especialidades × 3 activas + 5 pasivas)
+    acorde_espejo:        8000,
+    salto_de_cuerda:      10000,
+    estallido_de_notas:   18000,
+    eco_evasivo:          0,
+    nana_profunda:        14000,
+    nota_falsa:           16000,
+    acorde_de_miedo:      18000,
+    eco_mental:           0,
+    cuerda_psiquica:      4000,
+    bestia_nocturna:      24000,
+    requiem_oscuro:       45000,
+    herida_sonora:        0,
+    sordina:              22000,
+    voz_falsa:            25000,
+    corte_velado:         12000,
+    paso_mudo:            0,
+    muro_sonoro:          20000,
+    trampa_oculta:        18000,
+    pulso_vivo:           26000,
+    sala_de_ecos:         0,
 };
 // ULTIs del Cazador: multiplicador de daño de Flecha Potente (ulti).
 // Referencia otras ultis: Hell in the Earth y Golpe Brutal = x3, Meteoro/Absoluto = x2. Tiro a la Cabeza (no ulti) = x2.
@@ -1166,6 +1188,8 @@ const MERCADO_ITEMS_COMPRA = [
     { id: 'llave_legendario', tipo: 'llave', nombre: 'Llave Legendaria', icono: 'llavelegendario_img', precio: 40000, cantidad: 1 },
     { id: 'espada_hierro', tipo: 'espada', nombre: 'Espada de Hierro', icono: 'espada_img', precio: 500, cantidad: 1, stats: { ataqueFisico: 25 } },
     { id: 'ballesta_1', tipo: 'ballesta', nombre: 'Ballesta+', icono: 'ballesta_img', precio: 1500, cantidad: 1, stats: { ataqueFisico: 35 } },
+    { id: 'arpa', tipo: 'arpa', nombre: 'Arpa', icono: 'arpa_img', precio: 500, cantidad: 1, stats: { ataqueFisico: 8, ataqueMagico: 12, manaBonus: 40, velocidad: 2 } },
+    { id: 'arpa_1', tipo: 'arpa', nombre: 'Arpa+', icono: 'arpa_img', precio: 1500, cantidad: 1, stats: { ataqueFisico: 12, ataqueMagico: 22, manaBonus: 65, velocidad: 3 } },
     { id: 'escudo_madera', tipo: 'escudo', nombre: 'Escudo de Madera', icono: 'escudo_madera_img', precio: 300, cantidad: 1, stats: { defensaFisica: 15, defensaMagica: -5 } },
     { id: 'armadura_cuero', tipo: 'armadura', nombre: 'Armadura de Cuero', icono: 'armadura_de_cuero_img', precio: 400, cantidad: 1, stats: { defensaFisica: 10, defensaMagica: -5 } },
     { id: 'bastondefuego', tipo: 'arma_magica', nombre: 'Baston de Fuego', icono: 'bastondefuego_img', precio: 600, cantidad: 1, stats: { dañoFuego: 20, manaBonus: 20 } },
@@ -1440,6 +1464,7 @@ const MEJORAS_TABLA = {
     bastondesangre:          { prefijo:'bastondesangre_',           icono:'bastondesangre_img',    niveles:{1:{m:{mithril:8,plata:20},oro:6000},2:{m:{mithril:15,plata:40,adamantium:3},oro:30000}} },
     bastondehueso:           { prefijo:'bastondehueso_',            icono:'bastondehueso_img',     niveles:{1:{m:{mithril:8,plata:20},oro:6000},2:{m:{mithril:15,plata:40,adamantium:3},oro:30000}} },
     ballesta:                { prefijo:'ballesta_',                 icono:'ballesta_img',          niveles:{1:{m:{hierro:25,acero:5},oro:3000},2:{m:{hierro:50,acero:15},oro:12000}} },
+    arpa:                    { prefijo:'arpa_',                     icono:'arpa_img',              niveles:{1:{m:{plata:15,cobre:10},oro:2500},2:{m:{plata:35,mithril:8},oro:12000}} },
     pico:                    { prefijo:'pico_',                     icono:'pico_img',              niveles:{1:{m:{hierro:20,acero:5},oro:1500},2:{m:{hierro:40,acero:15,plata:10},oro:6000}} }
 };
 // GEMAS mejorables (espejo de server.js): se combinan 2 gemas IDÉNTICAS (mismo color y nivel) + oro, sin materiales.
@@ -1459,8 +1484,8 @@ for (const _fam in MEJORAS_TABLA) {
     const _n2 = _cfg.niveles[2];
     if (_n2) { const _esc = (mult) => { const m = {}; for (const k in _n2.m) m[k] = Math.ceil(_n2.m[k] * mult); return m; }; _cfg.niveles[3] = { m: _esc(2), oro: Math.round(_n2.oro * 3.5) }; _cfg.niveles[4] = { m: _esc(4), oro: Math.round(_n2.oro * 12) }; }
 }
-const MEJORAR_TIPOS_EQUIPO = { espada:1, escudo:1, armadura:1, arma_magica:1, ballesta:1, anillo:1, collar:1, pico:1 };
-function emojiEquipo(tipo) { return { espada:'', escudo:'', armadura:'', cabeza:'', guantes:'', piernas:'', pies:'', anillo:'', collar:'', arma_magica:'', ballesta:'', pico:'', gema:'' }[tipo] || ''; }
+const MEJORAR_TIPOS_EQUIPO = { espada:1, escudo:1, armadura:1, arma_magica:1, ballesta:1, arpa:1, anillo:1, collar:1, pico:1 };
+function emojiEquipo(tipo) { return { espada:'', escudo:'', armadura:'', cabeza:'', guantes:'', piernas:'', pies:'', anillo:'', collar:'', arma_magica:'', ballesta:'', arpa:'', pico:'', gema:'' }[tipo] || ''; }
 function nombreSiguienteTier(nombre) { const n = nombre || ''; const pluses = (n.match(/\++$/) || [''])[0].length; return n.replace(/\++$/, '') + '+'.repeat(pluses + 1); }
 function itemEsEquipoParaMejorar(item) {
     if (!item) return false;
@@ -1489,7 +1514,7 @@ function clasificarItemMejorable(item) {
 const GEMAS_BONUS_CLIENTE = { rubi: { ataqueFisico: 10 }, jade: { defensaFisica: 15 }, topazio: { velocidad: 8 }, amatista: { ataqueMagico: 12 }, zafiro: { defensaMagica: 15 }, diamante: { criticoProb: 5 } };
 const GEMAS_MAX_POR_CALIDAD_CLIENTE = { '': 1, '+': 2, '++': 3, '+++': 3, '++++': 4, '+++++': 4, 'LEGENDARIA': 3 };
 const GEMAS_SLOTS_MAX_CLIENTE = 4;
-const TIPOS_GEMABLES_CLIENTE = new Set(['armadura','espada','arma_magica','ballesta','escudo','cabeza','pecho','guantes','piernas','pies','casco']);
+const TIPOS_GEMABLES_CLIENTE = new Set(['armadura','espada','arma_magica','ballesta','arpa','escudo','cabeza','pecho','guantes','piernas','pies','casco']);
 const RUTA_IMG_GEMA = '/gemstones_red_E_0.0_0.png';
 // Imágenes propias 30x30 de cada gema (inventario e incrustaciones). El drop en el suelo sigue usando el sprite rojo tintado.
 const IMG_GEMA_POR_CLAVE = { rubi: 'rubi.png', jade: 'jade.png', topazio: 'topacio.png', zafiro: 'safiro.png', amatista: 'amatista.png', diamante: 'diamante.png' };
@@ -1545,7 +1570,7 @@ function esItemGemableUI(item) {
     if (Array.isArray(item.gemas) && item.gemas.length > 0) return true;
     if (Number(item.slotsGemaComprados) > 0) return true;
     const txt = (String(item.tipo || '') + ' ' + String(item.idBase || item.id || '')).toLowerCase();
-    return /(espada|arma|baston|ballesta|arco|daga|hacha|maza|lanza|escudo|armadura|casco|cabeza|pecho|guantes|piernas|pies|set_)/.test(txt);
+    return /(espada|arma|baston|ballesta|arpa|arco|daga|hacha|maza|lanza|escudo|armadura|casco|cabeza|pecho|guantes|piernas|pies|set_)/.test(txt);
 }
 
 function resolverItemSeleccionadoIncrustar() {
@@ -1885,7 +1910,7 @@ function crearMercadoSlot(item, index, tipo) {
     if (item) {
         const icon = document.createElement('div'); 
         icon.className = 'slot-icon';
-        const mapaArchivos = { 'espada_img': 'espada', 'escudo_madera_img': 'escudo_madera', 'armadura_de_cuero_img': 'armadura_de_cuero', 'armadura_de_hierro_img': 'armadura_de_hierro', 'armadura_pesada_img': 'armadura_pesada', 'armadura_de_tela_img': 'armadura_de_tela', 'casco_de_hierro_img': 'casco_de_hierro', 'collar_fuego_img': 'Collar de Fuego', 'collar_agua_img': 'Collar de Agua', 'collar_viento_img': 'Collar de Viento', 'collar_rayo_img': 'Collar de Rayo', 'collar_luz_img': 'Collar de Luz', 'collar_oscuridad_img': 'Collar de Oscuridad', 'bastondefuego_img': 'bastondefuego', 'bastondesangre_img': 'bastondesangre', 'bastonderayo_img': 'bastonderayo', 'hachadehierro_img': 'hachadehierro', 'pocion_img': 'frascohp', 'pocion_mana_img': 'frascomp', 'pocion_aguante_img': 'frascoaguante' };
+        const mapaArchivos = { 'espada_img': 'espada', 'escudo_madera_img': 'escudo_madera', 'armadura_de_cuero_img': 'armadura_de_cuero', 'armadura_de_hierro_img': 'armadura_de_hierro', 'armadura_pesada_img': 'armadura_pesada', 'armadura_de_tela_img': 'armadura_de_tela', 'casco_de_hierro_img': 'casco_de_hierro', 'collar_fuego_img': 'Collar de Fuego', 'collar_agua_img': 'Collar de Agua', 'collar_viento_img': 'Collar de Viento', 'collar_rayo_img': 'Collar de Rayo', 'collar_luz_img': 'Collar de Luz', 'collar_oscuridad_img': 'Collar de Oscuridad', 'bastondefuego_img': 'bastondefuego', 'bastondesangre_img': 'bastondesangre', 'bastonderayo_img': 'bastonderayo', 'hachadehierro_img': 'hachadehierro', 'arpa_img': 'arpa', 'pocion_img': 'frascohp', 'pocion_mana_img': 'frascomp', 'pocion_aguante_img': 'frascoaguante' };
         let archivoImg = null;
         let emoji = '';
         if (item.tipo === 'llave') emoji = '';
@@ -2227,7 +2252,33 @@ const SKILLS_DATA = {
     sigilo:           { id: 'sigilo',           nombre: 'Sigilo',           descripcion: 'Entra en modo oculto casi invisible: atraviesa enemigos sin ser detectado. Puede recibir daño estando invisible. Cooldown importante.', costo: '35 aguante', icono: 'skills/sigilo.png',           soloCazador: true, clase: 'CAZADOR', nivelDesbloqueo: 15 },
     toxico:           { id: 'toxico',           nombre: 'Tóxico',           descripcion: 'Flecha envenenada: aplica envenenamiento con tinte verde que quita vida por segundo. Purificable solo por Clérigo.', costo: '20 aguante', icono: 'skills/toxico.png',           soloCazador: true, clase: 'CAZADOR', nivelDesbloqueo: 15 },
     sangrado:         { id: 'sangrado',         nombre: 'Sangrado',         descripcion: 'Flecha que provoca hemorragia con tinte rojo: quita vida por segundo. Curable solo con Cura de Clérigo.', costo: '20 aguante', icono: 'skills/sangrado.png',         soloCazador: true, clase: 'CAZADOR', nivelDesbloqueo: 15 },
-    lovo:             { id: 'lovo',             nombre: 'Lobo',             descripcion: 'Invoca a tu mascota lobo. Te sigue, te protege y se lanza delante a atacar enemigos. Escala con el daño y defensa de mascotas de Artemisa. Puede ser curado por un Clérigo y por pociones de vida.', costo: '25 aguante', icono: 'skills/lovo.png',            soloCazador: true, clase: 'CAZADOR', nivelDesbloqueo: 1 }
+    lovo:             { id: 'lovo',             nombre: 'Lobo',             descripcion: 'Invoca a tu mascota lobo. Te sigue, te protege y se lanza delante a atacar enemigos. Escala con el daño y defensa de mascotas de Artemisa. Puede ser curado por un Clérigo y por pociones de vida.', costo: '25 aguante', icono: 'skills/lovo.png',            soloCazador: true, clase: 'CAZADOR', nivelDesbloqueo: 1 },
+    // ═══ SKILLS DEL ILUSIONISTA (arpa / 5 especialidades) ═══
+    // 1. Maestro de Señuelos
+    acorde_espejo:      { id: 'acorde_espejo',      nombre: 'Acorde Espejo',      descripcion: 'Toca el arpa para crear un clon que atrae los ataques enemigos.',                          costo: '30 maná', icono: 'skills/acorde_espejo.png',      soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Maestro de Señuelos' },
+    salto_de_cuerda:    { id: 'salto_de_cuerda',    nombre: 'Salto de Cuerda',    descripcion: 'Intercambia tu lugar al instante con un clon activo.',                                     costo: '20 maná', icono: 'skills/salto_de_cuerda.png',    soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Maestro de Señuelos' },
+    estallido_de_notas: { id: 'estallido_de_notas', nombre: 'Estallido de Notas', descripcion: 'Rompe tus clones en una onda sonora que ciega en área.',                                   costo: '40 maná', icono: 'skills/estallido_de_notas.png', soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Maestro de Señuelos' },
+    eco_evasivo:        { id: 'eco_evasivo',        nombre: 'Eco Evasivo',        descripcion: 'Pasiva: Sube tu evasión por cada clon activo (escala con Maestro de Señuelos).',           costo: 'Pasiva',  icono: 'skills/eco_evasivo.png',        soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, esPasiva: true, especialidad: 'Maestro de Señuelos' },
+    // 2. Hipnotizador (Mentalista)
+    nana_profunda:      { id: 'nana_profunda',      nombre: 'Nana Profunda',      descripcion: 'Duerme a un enemigo hasta que reciba daño.',                                               costo: '32 maná', icono: 'skills/nana_profunda.png',      soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Hipnotizador' },
+    nota_falsa:         { id: 'nota_falsa',         nombre: 'Nota Falsa',         descripcion: 'Confunde a un enemigo para que ataque a sus propios aliados.',                             costo: '36 maná', icono: 'skills/nota_falsa.png',         soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Hipnotizador' },
+    acorde_de_miedo:    { id: 'acorde_de_miedo',    nombre: 'Acorde de Miedo',    descripcion: 'Asusta a los enemigos en un cono frontal y los hace huir.',                                costo: '34 maná', icono: 'skills/acorde_de_miedo.png',    soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Hipnotizador' },
+    eco_mental:         { id: 'eco_mental',         nombre: 'Eco Mental',         descripcion: 'Pasiva: Alarga la duración de tus estados mentales (escala con Hipnotizador).',            costo: 'Pasiva',  icono: 'skills/eco_mental.png',         soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, esPasiva: true, especialidad: 'Hipnotizador' },
+    // 3. Tejedor de Sombras
+    cuerda_psiquica:    { id: 'cuerda_psiquica',    nombre: 'Cuerda Psíquica',    descripcion: 'Lanza un hilo mental que ignora la armadura física.',                                      costo: '22 maná', icono: 'skills/cuerda_psiquica.png',    soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Tejedor de Sombras' },
+    bestia_nocturna:    { id: 'bestia_nocturna',    nombre: 'Bestia Nocturna',    descripcion: 'Invoca una sombra tangible que persigue y muerde al objetivo.',                            costo: '48 maná', icono: 'skills/bestia_nocturna.png',    soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Tejedor de Sombras' },
+    requiem_oscuro:     { id: 'requiem_oscuro',     nombre: 'Réquiem Oscuro',     descripcion: 'Explota todas tus ilusiones y hace daño en área. Casteo largo con 5 notas.',               costo: '65 maná', icono: 'skills/requiem_oscuro.png',     soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Tejedor de Sombras' },
+    herida_sonora:      { id: 'herida_sonora',      nombre: 'Herida Sonora',      descripcion: 'Pasiva: Convierte parte de tu daño psíquico en daño físico (escala con Tejedor).',         costo: 'Pasiva',  icono: 'skills/herida_sonora.png',      soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, esPasiva: true, especialidad: 'Tejedor de Sombras' },
+    // 4. Embaucador (Fantasma)
+    sordina:            { id: 'sordina',            nombre: 'Sordina',            descripcion: 'Apaga las cuerdas para volverte invisible por unos segundos.',                             costo: '28 maná', icono: 'skills/sordina.png',            soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Embaucador' },
+    voz_falsa:          { id: 'voz_falsa',          nombre: 'Voz Falsa',          descripcion: 'Copia la cara y la voz de un enemigo o aliado cercano.',                                   costo: '26 maná', icono: 'skills/voz_falsa.png',          soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Embaucador' },
+    corte_velado:       { id: 'corte_velado',       nombre: 'Corte Velado',       descripcion: 'Hace un golpe crítico seguro al atacar desde la invisibilidad.',                           costo: '22 maná', icono: 'skills/corte_velado.png',       soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Embaucador' },
+    paso_mudo:          { id: 'paso_mudo',          nombre: 'Paso Mudo',          descripcion: 'Pasiva: Baja tu ruido y achica el rango en que te detectan (escala con Embaucador).',      costo: 'Pasiva',  icono: 'skills/paso_mudo.png',          soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, esPasiva: true, especialidad: 'Embaucador' },
+    // 5. Arquitecto de Espejismos
+    muro_sonoro:        { id: 'muro_sonoro',        nombre: 'Muro Sonoro',        descripcion: 'Levanta una pared falsa que tapa la visión enemiga.',                                      costo: '32 maná', icono: 'skills/muro_sonoro.png',        soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Arquitecto de Espejismos' },
+    trampa_oculta:      { id: 'trampa_oculta',      nombre: 'Trampa Oculta',      descripcion: 'Disfraza una zona de peligro como si fuera suelo normal.',                                 costo: '30 maná', icono: 'skills/trampa_oculta.png',      soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Arquitecto de Espejismos' },
+    pulso_vivo:         { id: 'pulso_vivo',         nombre: 'Pulso Vivo',         descripcion: 'Acelera el ataque y el movimiento de los aliados cercanos.',                               costo: '38 maná', icono: 'skills/pulso_vivo.png',         soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Arquitecto de Espejismos' },
+    sala_de_ecos:       { id: 'sala_de_ecos',       nombre: 'Sala de Ecos',       descripcion: 'Pasiva: Agranda el radio de tus áreas ilusorias (escala con Arquitecto de Espejismos).',   costo: 'Pasiva',  icono: 'skills/sala_de_ecos.png',       soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, esPasiva: true, especialidad: 'Arquitecto de Espejismos' }
 };
 
 // ============================================
@@ -2292,6 +2343,13 @@ CAZADOR: [
     { id: '1hit',      nombre: '1 Hit',     desc: '+0.1% probabilidad de matar de un golpe',                                 icono: 'skills/especialidades/1hit.png',     stat: '1hit' },
     { id: 'eros',      nombre: 'Eros',      desc: '+1% de enamorar al enemigo y hacerlo aliado (termina al morir)',        icono: 'skills/especialidades/Eros.png',     stat: 'eros' },
     { id: 'destreza',  nombre: 'Destreza',  desc: '+1 esquiva',                                                              icono: 'skills/especialidades/DESTREZA.png', stat: 'destreza' }
+],
+ILUSIONISTA: [
+    { id: 'maestroSenuelos',      nombre: 'Maestro de Señuelos',      desc: 'Mejora clones señuelo, Salto de Cuerda, Estallido de Notas y la pasiva Eco Evasivo.',         icono: 'skills/especialidades/maestro_senuelos.png',      stat: 'maestroSenuelos' },
+    { id: 'hipnotizador',         nombre: 'Hipnotizador',             desc: 'Mejora Nana Profunda, Nota Falsa, Acorde de Miedo y la pasiva Eco Mental.',                   icono: 'skills/especialidades/hipnotizador.png',          stat: 'hipnotizador' },
+    { id: 'tejedorSombras',       nombre: 'Tejedor de Sombras',       desc: 'Mejora Cuerda Psíquica, Bestia Nocturna, Réquiem Oscuro y la pasiva Herida Sonora.',          icono: 'skills/especialidades/tejedor_sombras.png',       stat: 'tejedorSombras' },
+    { id: 'embaucador',           nombre: 'Embaucador',               desc: 'Mejora Sordina, Voz Falsa, Corte Velado y la pasiva Paso Mudo.',                              icono: 'skills/especialidades/embaucador.png',            stat: 'embaucador' },
+    { id: 'arquitectoEspejismos', nombre: 'Arquitecto de Espejismos', desc: 'Mejora Muro Sonoro, Trampa Oculta, Pulso Vivo y la pasiva Sala de Ecos.',                     icono: 'skills/especialidades/arquitecto_espejismos.png', stat: 'arquitectoEspejismos' }
 ]
 };
 
@@ -2305,7 +2363,8 @@ const classStats = {
     MAGO: { hp: 300, mana: 150, aguante: 40, ataqueFisico: 10, ataqueMagico: 50, defensaFisica: 0, defensaMagica: 40, velocidad: 100, attackSpeed: 1.0 },
     NECROMANCER: { hp: 300, mana: 150, aguante: 40, ataqueFisico: 10, ataqueMagico: 50, defensaFisica: 0, defensaMagica: 40, velocidad: 100, attackSpeed: 1.0 },
     CLERIGO: { hp: 500, mana: 120, aguante: 100, ataqueFisico: 40, ataqueMagico: 40, defensaFisica: 12, defensaMagica: 30, velocidad: 95, attackSpeed: 0.8 },
-    CAZADOR: { hp: 500, mana: 80, aguante: 100, ataqueFisico: 65, ataqueMagico: 0, defensaFisica: 0, defensaMagica: 5, velocidad: 120, attackSpeed: 1.1 }
+    CAZADOR: { hp: 500, mana: 80, aguante: 100, ataqueFisico: 65, ataqueMagico: 0, defensaFisica: 0, defensaMagica: 5, velocidad: 120, attackSpeed: 1.1 },
+    ILUSIONISTA: { hp: 420, mana: 160, aguante: 70, ataqueFisico: 22, ataqueMagico: 38, defensaFisica: 4, defensaMagica: 32, velocidad: 112, attackSpeed: 0.9 }
 };
 
 // ═══════════════════════════════════════════════════════════════
@@ -2786,6 +2845,9 @@ function equiparItem(item, tipo) {
     if (item.idBase && item.idBase.includes('bastondehueso')) { if (pClassName !== 'NECROMANCER') { mostrarMensaje(`Solo Necromancer puede equipar el Bastón de Hueso`, 'error'); return; } }
     if (item.tipo === 'arma_magica' && !(item.idBase && item.idBase.includes('bastondehueso'))) { if (pClassName !== 'MAGO' && pClassName !== 'NECROMANCER') { mostrarMensaje(`Solo Magos y Necromancers pueden equipar bastones`, 'error'); return; } }
     // CAZADOR: solo puede usar ballestas como arma (no espadas ni bastones); y las ballestas son exclusivas suyas
+    // ILUSIONISTA: solo puede usar arpas como arma (y las arpas son exclusivas suyas)
+    if (item.tipo === 'arpa') { if (pClassName !== 'ILUSIONISTA') { mostrarMensaje('Solo el Ilusionista puede equipar arpas', 'error'); return; } }
+    else if (item.tipo === 'espada' || item.tipo === 'arma_magica' || item.tipo === 'ballesta') { if (pClassName === 'ILUSIONISTA') { mostrarMensaje('El Ilusionista solo puede equipar arpas', 'error'); return; } }
     if (item.tipo === 'ballesta') { if (pClassName !== 'CAZADOR') { mostrarMensaje('Solo el Cazador puede equipar ballestas', 'error'); return; } }
     else if (item.tipo === 'espada' || item.tipo === 'arma_magica') { if (pClassName === 'CAZADOR') { mostrarMensaje('El Cazador solo puede equipar ballestas', 'error'); return; } }
     if (equipamiento[tipo]) desequiparItem(tipo);
@@ -3172,6 +3234,7 @@ const n = document.getElementById('nombre-input').value.trim();
     else if (nombreClase === 'MAGO') skillsEquipadas = ['fireball'];
     else if (nombreClase === 'BARBARO') skillsEquipadas = ['golpe_brutal', 'grito_guerra'];
     else if (nombreClase === 'CAZADOR') skillsEquipadas = ['flechadoble', 'tiroalacabeza', 'lovo'];
+    else if (nombreClase === 'ILUSIONISTA') skillsEquipadas = ['acorde_espejo', 'nota_falsa', 'cuerda_psiquica', 'nana_profunda', 'sordina', 'requiem_oscuro'];
     else skillsEquipadas = [];
     skillsAprendidas = [];
     contadorUsoFireball = 0;
@@ -3869,6 +3932,7 @@ function prefijoAnimacionNevado(clase) {
     if (nombre === 'BARBARO') return 'barbaro';
     if (nombre === 'WARRIOR') return 'warrior';
     if (nombre === 'CAZADOR') return 'arquero';
+    if (nombre === 'ILUSIONISTA') return 'ilusionista';
     return 'caballero';
 }
 
@@ -3995,7 +4059,7 @@ function registrarJugadorNevado(escena, data) {
         const x = Number.isFinite(data.x) ? data.x : 1500;
         const y = Number.isFinite(data.y) ? data.y : 2700;
         jugador = escena.add.sprite(x, y, textura);
-        const escala = clase === 'CLERIGO' || clase === 'NECROMANCER' || clase === 'MAGO' ? [1.2, 1] : (clase === 'CAZADOR' ? ESCALA_CAZADOR : 1.5);
+        const escala = clase === 'CLERIGO' || clase === 'NECROMANCER' || clase === 'MAGO' || clase === 'ILUSIONISTA' ? [1.2, 1] : (clase === 'CAZADOR' ? ESCALA_CAZADOR : 1.5);
         jugador.setScale(escala).setDepth(y);
         if (clase === 'CAZADOR') oscurecerSpriteCazador(jugador);
         jugador.id = data.id;
@@ -4255,7 +4319,7 @@ class NevadoScene extends Phaser.Scene {
         this.ventiscaActiva = false;
         this.programarVentisca(true);
 
-        this.prefijoAnim = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
+        this.prefijoAnim = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : (pClassName === 'ILUSIONISTA' ? 'ilusionista' : pClass);
         this.avatar = this.physics.add.sprite(1500, 2700, player.texture.key, player.frame.name)
             .setScale(player ? player.scaleX : 1.5, player ? player.scaleY : 1.5)
             .setCollideWorldBounds(true);
@@ -4866,6 +4930,7 @@ class NevadoScene extends Phaser.Scene {
         else if (fam === 'anillo' || fam === 'collar') textura = 'anillo_drop';
         else if (fam === 'libro') textura = 'librodeflama_drop';
         else if (fam === 'ballesta') textura = 'ballesta_drop';
+        else if (fam === 'arpa') textura = 'arpa_drop';
         else if (fam === 'gema') textura = 'gema_drop';
         else if (fam === 'baston') textura = id.includes('sangre') ? 'bastondesangredrop' : (id.includes('rayo') ? 'bastonderayodrop' : (id.includes('hueso') ? 'bastondehuesodrop' : 'bastondefuegodrop'));
         const drop = this.add.image(data.x, data.y, textura).setScale(0.8).setDepth(data.y);
@@ -4972,14 +5037,14 @@ class NevadoScene extends Phaser.Scene {
     atacarNevado(objetivoForzado) {
         if (!this.scene.isActive() || !this.avatar || this.avatarMuertoNevado || this.avatar.estaAtacandoNevado) return;
         const ahora = Date.now();
-        const cdAtaqueEfectivo = COOLDOWN_ATAQUE_NORMAL / multiplicadorVelAtaqueCazador(); if (ahora - ultimoAtaqueNormal < cdAtaqueEfectivo) { const tr = ((cdAtaqueEfectivo - (ahora - ultimoAtaqueNormal)) / 1000).toFixed(1); mostrarMensaje(`Espera ${tr}s`, 'error'); return; }
+        const cdAtaqueEfectivo = (COOLDOWN_ATAQUE_NORMAL / multiplicadorVelAtaqueCazador()) / ((window._pulsoVivoFin && Date.now() < window._pulsoVivoFin) ? (window._pulsoVivoAtkMult || 1.35) : 1); if (ahora - ultimoAtaqueNormal < cdAtaqueEfectivo) { const tr = ((cdAtaqueEfectivo - (ahora - ultimoAtaqueNormal)) / 1000).toFixed(1); mostrarMensaje(`Espera ${tr}s`, 'error'); return; }
         if (playerAguante < 5) { mostrarMensaje('Sin aguante', 'error'); return; }
         if (pClassName === 'CAZADOR' && this.cazadorBloqueadoPorRecargaNevado()) return;   // recargando la ballesta
         playerAguante -= 5; actualizarStatsUI();
         ultimoAtaqueNormal = ahora;
         this.avatar.estaAtacandoNevado = true;
         this.avatar.setVelocity(0, 0);
-        const prefijoAtk = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
+        const prefijoAtk = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : (pClassName === 'ILUSIONISTA' ? 'ilusionista' : pClass);
         // El cazador dispara la ballesta; el resto usa el sonido de ataque cuerpo a cuerpo.
         // Suena solo a veces (PROB_SONIDO_ATAQUE) para que no se repita en cada golpe.
         if (pClassName === 'CAZADOR') {
@@ -4987,6 +5052,9 @@ class NevadoScene extends Phaser.Scene {
         } else if (Math.random() < PROB_SONIDO_ATAQUE) {
             if (pClassName === 'WARRIOR' || pClassName === 'CABALLERO' || pClassName === 'BARBARO') {
                 reproducirSonidoAtaqueFisico(this.sound, window.volumenFX);
+            } else if (pClassName === 'ILUSIONISTA') {
+                if (typeof reproducirNotaArpa === 'function') reproducirNotaArpa(392 + Math.random() * 160, 0.22, 0.45);
+                if (typeof emitirNotaMusicalFlotante === 'function') emitirNotaMusicalFlotante(this, this.avatar, '♪', '#d8b4ff');
             } else {
                 const nombreSonidoAtk = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO') ? 'ataqueBasicoMagos2' : 'sonidoAtaque';
                 const sonidoAtk = this.sound.get(nombreSonidoAtk);
@@ -4995,6 +5063,7 @@ class NevadoScene extends Phaser.Scene {
         }
         if (this.anims.exists(prefijoAtk + '_atk_' + this.avatar.lastDir)) {
             this.avatar.play(prefijoAtk + '_atk_' + this.avatar.lastDir, true);
+            if (pClassName === 'ILUSIONISTA' && typeof window.vfxAtaqueBasicoIlusionista === 'function') window.vfxAtaqueBasicoIlusionista(this, this.avatar, this.avatar.lastDir);
             // Manos Ligeras: la animación del ataque básico corre a la velocidad del ataque (tras play()).
             if (pClassName === 'CAZADOR') this.avatar.anims.timeScale = multiplicadorVelAtaqueCazador();
             this.avatar.once('animationcomplete', () => {
@@ -5234,7 +5303,8 @@ class NevadoScene extends Phaser.Scene {
             const moviendo = t.a.isDown || t.d.isDown || t.w.isDown || t.s.isDown || c.left.isDown || c.right.isDown || c.up.isDown || c.down.isDown;
             if (moviendo) {
                 if (pClassName === 'MAGO') interrumpirCasteoMago();
-                else cancelarCasteoClClerigo('te moviste');
+                else if (pClassName === 'ILUSIONISTA' && typeof interrumpirCasteoIlusionista === 'function') interrumpirCasteoIlusionista('te moviste');
+            else cancelarCasteoClClerigo('te moviste');
             } else {
                 this.avatar.setVelocity(0, 0);
                 this.nombreAvatar.setPosition(this.avatar.x, this.avatar.y - 75);
@@ -5390,6 +5460,7 @@ function familiaDropDeItem(itemId, icono, tipo) {
     if (es('baston')) return 'baston';
     if (es('libro') || es('flama') || es('hell')) return 'libro';
     if (es('ballesta')) return 'ballesta';
+    if (es('arpa')) return 'arpa';
     if (es('escudo')) return 'escudo';
     if (es('armadura')) return 'armadura';
     if (es('collar')) return 'collar';
@@ -5465,6 +5536,19 @@ function crearDropBaston(x, y, id, nom, tipo, icono, stats = {}) { if (!currentS
     dropsSuelo.push(drop); return drop;
 }
 
+function crearDropArpa(x, y, id, nom, tipo, icono, stats = {}) {
+    if (!currentScene) return;
+    const drop = currentScene.add.image(x, y, 'arpa_drop'); drop.setScale(0.95); drop.setDepth(y);
+    drop.itemId = id; drop.idBase = id; drop.itemNombre = nom; drop.itemTipo = tipo; drop.itemIcono = icono; drop.itemStats = stats; drop.recogida = false;
+    drop.id = 'drop_' + Date.now() + '_' + Math.random(); drop.timestamp = Date.now();
+    let textoColor = '#ffffff'; if (stats.textoDorado) textoColor = '#ffaa00'; else if (stats.textoVerde) textoColor = '#88ff88';
+    const texto = currentScene.add.text(x, y - 22, drop.itemNombre, { fontSize: '9px', fill: textoColor, fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(y + 5);
+    texto.setVisible(false); drop.texto = texto;
+    if (stats.textoDorado) { const luz = currentScene.add.image(x, y, 'loot_indicator_yellow'); luz.setScale(1.8, 6); luz.setOrigin(0.5, 1); luz.setPosition(x, y); luz.setDepth(y - 5); luz.setAlpha(0.8); currentScene.tweens.add({ targets: luz, alpha: 0.4, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); drop.luz = luz; }
+    drop.setInteractive({ useHandCursor: true });
+    drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerDrop(drop) : mostrarMensaje(`Debes acercarte más para recoger ${drop.itemNombre}`, 'error'); });
+    dropsSuelo.push(drop); return drop;
+}
 function crearDropBallesta(x, y, id, nom, tipo, icono, stats = {}) {
     if (!currentScene) return;
     const drop = currentScene.add.image(x, y, 'ballesta_drop'); drop.setScale(0.8); drop.setDepth(y);
@@ -5741,6 +5825,7 @@ function dropearItemDesdeInventario(slotIndex) {
     if (item.idBase && item.idBase.includes('hachadehierro')) { crearDropHachaDeHierro(dropX, dropY, item.idBase || item.id, item.nombre, item.tipo, item.icono, { ataqueFisico: item.ataqueFisico || 0, velocidad: item.velocidad || 0, calidad: item.calidad || '', textoDorado: item.textoDorado || false, textoVerde: item.textoVerde || false }); }
     else if (item.tipo === 'espada') { crearDropEspada(dropX, dropY, item.idBase || item.id, item.nombre, item.tipo, item.icono, { ataqueFisico: item.ataqueFisico || 0, ataqueMagico: item.ataqueMagico || 0, defensaFisica: item.defensaFisica || 0, defensaMagica: item.defensaMagica || 0, velocidad: item.velocidad || 0, calidad: item.calidad || '' }); }
     else if (item.tipo === 'ballesta') { crearDropBallesta(dropX, dropY, item.idBase || item.id, item.nombre, item.tipo, item.icono, { ataqueFisico: item.ataqueFisico || 0, velocidad: item.velocidad || 0, calidad: item.calidad || '', textoDorado: item.textoDorado || false, textoVerde: item.textoVerde || false }); }
+    else if (item.tipo === 'arpa') { crearDropArpa(dropX, dropY, item.idBase || item.id, item.nombre, item.tipo, item.icono, { ataqueFisico: item.ataqueFisico || 0, ataqueMagico: item.ataqueMagico || 0, manaBonus: item.manaBonus || 0, velocidad: item.velocidad || 0, calidad: item.calidad || '', textoDorado: item.textoDorado || false, textoVerde: item.textoVerde || false, clasePermitida: item.clasePermitida || ['ILUSIONISTA'] }); }
     else if (item.tipo === 'escudo') { crearDropEscudo(dropX, dropY, item.idBase || item.id, item.nombre, item.tipo, item.icono, { defensaFisica: item.defensaFisica || 0, defensaMagica: item.defensaMagica || 0, velocidad: item.velocidad || 0, calidad: item.calidad || '' }); }
     else if (item.tipo === 'armadura' || item.tipo === 'cabeza' || item.tipo === 'guantes' || item.tipo === 'piernas' || item.tipo === 'pies') { crearDropArmadura(dropX, dropY, item.idBase || item.id, item.nombre, item.tipo, item.icono, Object.assign({}, item.stats || {}, { defensaFisica: item.defensaFisica || 0, defensaMagica: item.defensaMagica || 0, velocidad: item.velocidad || 0, calidad: item.calidad || '', textoVerde: item.textoVerde || false, textoDorado: item.textoDorado || false, clasePermitida: item.clasePermitida || (item.stats && item.stats.clasePermitida) || null })); }
     else if (item.tipo === 'anillo') { const dAnillo = crearDropCollar(dropX, dropY, item.idBase || item.id, item.nombre, item.tipo, item.icono, { ...(item.stats || {}), calidad: item.calidad || '', textoVerde: item.textoVerde || false, textoDorado: item.textoDorado || false }); if (dAnillo) dAnillo._ignorarAutoHasta = Date.now() + 5000; }
@@ -5868,7 +5953,7 @@ function agregarGemasSemanalAlInventario(gemas) {
     return total;
 }
 
-function getImagenItem(icono) { if (icono && icono.indexOf('setsp:') === 0) return '/sets/' + icono.slice(6) + '.png'; const mapNombres = { 'espada_img': 'espada', 'escudo_madera_img': 'escudo_madera', 'escudo_espejo_img': 'escudo_espejo', 'anillo_cura_img': 'anillo_cura', 'anillo_cuarzo_img': 'anillo_cuarzo', 'armadura_de_cuero_img': 'armadura_de_cuero', 'armadura_de_hierro_img': 'armadura_de_hierro', 'armadura_pesada_img': 'armadura_pesada', 'armadura_de_tela_img': 'armadura_de_tela', 'casco_de_hierro_img': 'casco_de_hierro', 'collar_fuego_img': 'Collar de Fuego', 'collar_agua_img': 'Collar de Agua', 'collar_viento_img': 'Collar de Viento', 'collar_rayo_img': 'Collar de Rayo', 'collar_luz_img': 'Collar de Luz', 'collar_oscuridad_img': 'Collar de Oscuridad', 'hachadehierro_img': 'hachadehierro', 'hachadehierroleg_img': 'hachadehierroleg', 'pocion_img': 'frascohp', 'pocion_mana_img': 'frascomp', 'bastondefuego_img': 'bastondefuego', 'bastondefuegoleg_img': 'bastondefuegoleg', 'bastonderayo_img': 'bastonderayo', 'bastonderayoleg_img': 'bastonderayoleg', 'bastondesangre_img': 'bastondesangre', 'bastondesangreleg_img': 'bastondesangreleg', 'bastondehueso_img': 'bastondehueso', 'bastondehuesoleg_img': 'bastondehuesoleg' }; const nombreArchivo = mapNombres[icono] || icono.replace('_img', ''); return `/${nombreArchivo}.png`; }
+function getImagenItem(icono) { if (icono && icono.indexOf('setsp:') === 0) return '/sets/' + icono.slice(6) + '.png'; const mapNombres = { 'espada_img': 'espada', 'escudo_madera_img': 'escudo_madera', 'escudo_espejo_img': 'escudo_espejo', 'anillo_cura_img': 'anillo_cura', 'anillo_cuarzo_img': 'anillo_cuarzo', 'armadura_de_cuero_img': 'armadura_de_cuero', 'armadura_de_hierro_img': 'armadura_de_hierro', 'armadura_pesada_img': 'armadura_pesada', 'armadura_de_tela_img': 'armadura_de_tela', 'casco_de_hierro_img': 'casco_de_hierro', 'collar_fuego_img': 'Collar de Fuego', 'collar_agua_img': 'Collar de Agua', 'collar_viento_img': 'Collar de Viento', 'collar_rayo_img': 'Collar de Rayo', 'collar_luz_img': 'Collar de Luz', 'collar_oscuridad_img': 'Collar de Oscuridad', 'hachadehierro_img': 'hachadehierro', 'hachadehierroleg_img': 'hachadehierroleg', 'arpa_img': 'arpa', 'pocion_img': 'frascohp', 'pocion_mana_img': 'frascomp', 'bastondefuego_img': 'bastondefuego', 'bastondefuegoleg_img': 'bastondefuegoleg', 'bastonderayo_img': 'bastonderayo', 'bastonderayoleg_img': 'bastonderayoleg', 'bastondesangre_img': 'bastondesangre', 'bastondesangreleg_img': 'bastondesangreleg', 'bastondehueso_img': 'bastondehueso', 'bastondehuesoleg_img': 'bastondehuesoleg' }; const nombreArchivo = mapNombres[icono] || icono.replace('_img', ''); return `/${nombreArchivo}.png`; }
 
 function inicializarInventario() { inventarioSlots = []; for (let i = 0; i < 36; i++) inventarioSlots.push(null); agregarItemAlInventario('pocion_1', 'pocion', 'Pocion de Vida', 'pocion_img', 3); agregarItemAlInventario('pocion_mana', 'pocion_mana', 'Poción de Maná', 'pocion_mana_img', 3); renderizarInventario(); }
 
@@ -6118,7 +6203,7 @@ document.addEventListener('dragend', () => { window.__dragInventario = false; })
 
 function esItemEquipadoCliente(slot) {
     if (!slot) return false;
-    if ((slot.tipo === 'espada' || slot.tipo === 'arma_magica' || slot.tipo === 'ballesta') && equipamiento.arma === slot.id) return true;
+    if ((slot.tipo === 'espada' || slot.tipo === 'arma_magica' || slot.tipo === 'ballesta' || slot.tipo === 'arpa') && equipamiento.arma === slot.id) return true;
     if (slot.tipo === 'escudo' && equipamiento.escudo === slot.id) return true;
     if (slot.tipo === 'armadura' && equipamiento.armadura === slot.id) return true;
     if (slot.tipo === 'cabeza' && equipamiento.cabeza === slot.id) return true;
@@ -6149,7 +6234,7 @@ function crearSlotElement(slot, index, origen) {
         else if (slot.icono && slot.icono.includes('_img')) { const img = document.createElement('img'); img.src = getImagenItem(slot.icono); img.style.width = '50px'; img.style.height = '50px'; img.onerror = function() { this.style.display = 'none'; this.parentElement.textContent = ''; }; i.appendChild(img); }
         else { i.textContent = slot.icono; }
         let estaEquipado = false;
-        if ((slot.tipo === 'espada' || slot.tipo === 'arma_magica' || slot.tipo === 'ballesta') && equipamiento.arma === slot.id) estaEquipado = true;
+        if ((slot.tipo === 'espada' || slot.tipo === 'arma_magica' || slot.tipo === 'ballesta' || slot.tipo === 'arpa') && equipamiento.arma === slot.id) estaEquipado = true;
         if (slot.tipo === 'escudo' && equipamiento.escudo === slot.id) estaEquipado = true;
         if (slot.tipo === 'armadura' && equipamiento.armadura === slot.id) estaEquipado = true;
         if (slot.tipo === 'cabeza' && equipamiento.cabeza === slot.id) estaEquipado = true;
@@ -6162,7 +6247,7 @@ function crearSlotElement(slot, index, origen) {
         const c = document.createElement('div'); c.className = 'slot-cantidad'; c.textContent = (slot.tipo === 'pico') ? (slot.durabilidad || 0) + '/' + picoMaxUsos(slot) : slot.cantidad;
         d.appendChild(i); d.appendChild(c);
         if (slot.tipo === 'pico') d.title = 'Pico — usos restantes: ' + (slot.durabilidad || 0) + '/' + picoMaxUsos(slot);
-        if (slot.tipo === 'espada' || slot.tipo === 'escudo' || slot.tipo === 'armadura' || slot.tipo === 'arma_magica' || slot.tipo === 'ballesta') { d.addEventListener('click', (e) => { e.stopPropagation(); mostrarPreviewStats(slot, slot.tipo === 'escudo' ? 'escudo' : (slot.tipo === 'armadura' ? 'armadura' : 'arma')); }); }
+        if (slot.tipo === 'espada' || slot.tipo === 'escudo' || slot.tipo === 'armadura' || slot.tipo === 'arma_magica' || slot.tipo === 'ballesta' || slot.tipo === 'arpa') { d.addEventListener('click', (e) => { e.stopPropagation(); mostrarPreviewStats(slot, slot.tipo === 'escudo' ? 'escudo' : (slot.tipo === 'armadura' ? 'armadura' : 'arma')); }); }
         if (slot.tipo === 'collar') { d.addEventListener('click', (e) => { e.stopPropagation(); const partes = [['defFuego','Fuego'],['defAgua','Agua'],['defViento','Viento'],['defRayo','Rayo'],['defLuz','Luz'],['defOscuridad','Oscuridad']].filter(([k]) => slot[k]).map(([k, n]) => `${n} +${slot[k]}`); mostrarMensaje(`${slot.nombre} — ${partes.join(', ') || 'Sin bonus'}`, 'info'); }); }
         if (slot.tipo === 'cabeza' || slot.tipo === 'guantes' || slot.tipo === 'piernas' || slot.tipo === 'pies') { d.addEventListener('click', (e) => { e.stopPropagation(); const st = slot.stats || {}; const setId = st.setId; const def = setId && SETS_DEFINICIONES[setId]; let txt = `${slot.nombre} — Def. física ${slot.defensaFisica || 0}, Def. mágica ${slot.defensaMagica || 0}, Velocidad ${slot.velocidad || 0}`; if (def) txt += textoDetalleSet(def, setId, st.setMaterial); mostrarMensaje(txt, 'info'); }); }
         const manejarDobleClick = (e) => {
@@ -6175,6 +6260,7 @@ function crearSlotElement(slot, index, origen) {
             else if (slot.tipo === 'espada') { if (slot.idBase === 'hachadehierroleg' && pClassName !== 'BARBARO' && pClassName !== 'CABALLERO') { mostrarMensaje(`Solo Bárbaros y Caballeros pueden equipar el Hacha Legendaria`, 'error'); return; } if (equipamiento.arma === slot.id) desequiparItem('arma'); else equiparItem(slot, 'arma'); renderizarInventario(); }
             else if (slot.tipo === 'arma_magica') { if (equipamiento.arma === slot.id) desequiparItem('arma'); else equiparItem(slot, 'arma'); renderizarInventario(); }
             else if (slot.tipo === 'ballesta') { if (equipamiento.arma === slot.id) desequiparItem('arma'); else equiparItem(slot, 'arma'); renderizarInventario(); }
+            else if (slot.tipo === 'arpa') { if (equipamiento.arma === slot.id) desequiparItem('arma'); else equiparItem(slot, 'arma'); renderizarInventario(); }
             else if (slot.tipo === 'escudo') { if (equipamiento.escudo === slot.id) desequiparItem('escudo'); else equiparItem(slot, 'escudo'); renderizarInventario(); }
             else if (slot.tipo === 'armadura') { const idBaseArm = slot.idBase || slot.id; if (!puedeEquiparArmadura(idBaseArm, pClassName)) { mostrarMensaje('Tu clase (' + pClassName + ') no puede equipar ' + slot.nombre, 'error'); return; } if (equipamiento.armadura === slot.id) desequiparItem('armadura'); else equiparItem(slot, 'armadura'); renderizarInventario(); } else if (slot.tipo === 'anillo') { if (equipamiento.ring1 === slot.id) desequiparItem('ring1'); else equiparItem(slot, 'ring1'); renderizarInventario(); }
             else if (slot.tipo === 'collar') { if (equipamiento.collar === slot.id) desequiparItem('collar'); else equiparItem(slot, 'collar'); renderizarInventario(); }
@@ -7173,11 +7259,14 @@ function actualizarStatsUI() {
     if (expBarFill && expBarText) { const porcentaje = (playerStats.exp / playerStats.expNeeded) * 100; expBarFill.style.width = Math.min(100, porcentaje) + '%'; expBarText.textContent = `${playerStats.exp}/${playerStats.expNeeded}`; }
     const hpFillVert = document.getElementById('hp-fill-vertical');
     if (hpFillVert) hpFillVert.style.transform = `scaleY(${playerHP / playerMaxHP})`;
-    if (pClassName === 'CABALLERO' || pClassName === 'MAGO' || pClassName === 'NECROMANCER' || pClassName === 'CLERIGO') { const mf = document.getElementById('mana-fill-vertical'); const af = document.getElementById('aguante-fill-vertical'); if (mf) mf.style.transform = `scaleY(${playerMana / playerMaxMana})`; if (af) af.style.transform = `scaleY(${playerAguante / playerMaxAguante})`; document.getElementById('mana-text-inline').innerText = ''; } else { const mf = document.getElementById('mana-fill-vertical'); if (mf) mf.style.transform = `scaleY(${playerAguante / playerMaxAguante})`; document.getElementById('mana-text-inline').innerText = Math.floor(playerAguante); }
+    if (pClassName === 'CABALLERO' || pClassName === 'MAGO' || pClassName === 'NECROMANCER' || pClassName === 'CLERIGO' || pClassName === 'ILUSIONISTA') { const mf = document.getElementById('mana-fill-vertical'); const af = document.getElementById('aguante-fill-vertical'); if (mf) mf.style.transform = `scaleY(${playerMana / playerMaxMana})`; if (af) af.style.transform = `scaleY(${playerAguante / playerMaxAguante})`; document.getElementById('mana-text-inline').innerText = ''; } else { const mf = document.getElementById('mana-fill-vertical'); if (mf) mf.style.transform = `scaleY(${playerAguante / playerMaxAguante})`; document.getElementById('mana-text-inline').innerText = Math.floor(playerAguante); }
     const hpTextInline = document.getElementById('hp-text-inline');
     if (hpTextInline) hpTextInline.innerText = Math.floor(playerHP);
     if (socket && socket.connected) { socket.emit('solicitarPoder'); }
-    if (playerHP <= 0 && player && player.isAlive === true && juegoIniciado) { cancelarCasteoClClerigo('moriste');
+    if (playerHP <= 0 && player && player.isAlive === true && juegoIniciado) {
+        // ILUSIONISTA: cortar el casteo sin gastar maná y limpiar el aura (silencioso: la muerte ya tiene su animación)
+        if (pClassName === 'ILUSIONISTA' && typeof window.interrumpirCasteoIlusionista === 'function') window.interrumpirCasteoIlusionista('moriste', true);
+        cancelarCasteoClClerigo('moriste');
         finalizarGritoGuerra(false);
         playerHP = 0; player.isAlive = false; player.setVelocity(0, 0); player.attacking = true;
         window.ataqueEnProceso = false;   // limpiar el flag global al morir
@@ -7192,7 +7281,7 @@ function actualizarStatsUI() {
         if (currentScene && currentScene.anims.exists(animMuerte)) { player.play(animMuerte, true); }
         else if (currentScene && currentScene.anims.exists(animMuerteFallback)) { player.play(animMuerteFallback, true); }
         // Sonido de muerte según la clase (físicas vs mágicas).
-        reproducirSonidoKey((pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO') ? 'muerteClasesMagicas' : 'muerteClasesFisicas', window.volumenFX);
+        reproducirSonidoKey((pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO' || pClassName === 'ILUSIONISTA') ? 'muerteClasesMagicas' : 'muerteClasesFisicas', window.volumenFX);
         fallarMisionNpc('has muerto durante la misión');
         mostrarMensaje(`HAS MUERTO!`, 'error');
         if (enMapaNevado && currentScene && currentScene.scene) {
@@ -8016,7 +8105,7 @@ function cargarSkillsPorClase() {
     Object.keys(SKILLS_DATA).forEach(key => {
         const skill = SKILLS_DATA[key];
         // Skills genéricas (sin restricción de clase)
-        if (!skill.soloNecromancer && !skill.soloBarbaro && !skill.soloMago && !skill.soloCaballero && !skill.soloWarrior && !skill.soloClerigo && !skill.soloCazador) {
+        if (!skill.soloNecromancer && !skill.soloBarbaro && !skill.soloMago && !skill.soloCaballero && !skill.soloWarrior && !skill.soloClerigo && !skill.soloCazador && !skill.soloIlusionista) {
             skillsDisponibles.push({ ...skill });
         }
         // Skills exclusivas por clase
@@ -8027,6 +8116,7 @@ function cargarSkillsPorClase() {
         if (skill.soloWarrior && pClassName === 'WARRIOR') skillsDisponibles.push({ ...skill });
         if (skill.soloClerigo && pClassName === 'CLERIGO') skillsDisponibles.push({ ...skill });
         if (skill.soloCazador && pClassName === 'CAZADOR') skillsDisponibles.push({ ...skill });
+        if (skill.soloIlusionista && pClassName === 'ILUSIONISTA') skillsDisponibles.push({ ...skill });
     });
     const savedSkills = localStorage.getItem(SAVE_KEY + '_skills');
     if (savedSkills) {
@@ -10916,6 +11006,7 @@ function preload() {
     this.load.image('pluma_resurrec_png', 'pluma_resurrec.png');
     this.load.image('espadadrop', 'espadadrop.png');
     this.load.image('ballesta_drop', 'ballesta_drop.png');
+    this.load.image('arpa_drop', 'arpadrop.png');
     this.load.image('gema_drop', 'gemstones_red_E_0.0_0.png');
     this.load.image('escudodrop', 'escudodrop.png');
     this.load.image('armaduradrop', 'armaduradrop.png');
@@ -10970,6 +11061,17 @@ function preload() {
 // Totales reales por animación (según las carpetas en disco)
 // idle: 5 | walk: 10 | attack: 10 | cast: 4 | die: 11
 const clerigoAnimsPreload = { idle: 4, walk: 8, attack: 4, cast: 4, die: 5 };
+// ILUSIONISTA: mismos tamaños (128x128), direcciones y frames que el clérigo
+const ilusionistaAnimsPreload = { idle: 4, walk: 8, attack: 4, cast: 4, die: 5 };
+const ilusionistaDirsPreload = ['up', 'down', 'left', 'right'];
+Object.keys(ilusionistaAnimsPreload).forEach(anim => {
+    const totalFrames = ilusionistaAnimsPreload[anim];
+    ilusionistaDirsPreload.forEach(dir => {
+        for (let i = 1; i <= totalFrames; i++) {
+            this.load.image(`ilusionista_${anim}_${dir}_${i}`, `Ilusionista/${anim}/${dir}/0 (${i}).png`);
+        }
+    });
+});
 const clerigoDirsPreload = ['up', 'down', 'left', 'right'];
 Object.keys(clerigoAnimsPreload).forEach(anim => {
     const totalFrames = clerigoAnimsPreload[anim];
@@ -11345,7 +11447,7 @@ document.addEventListener('keypress', (e) => {
         enviarMensajeLigaUI();
     }
 }, true);
-    if (pClassName === 'CABALLERO' || pClassName === 'MAGO' || pClassName === 'NECROMANCER' || pClassName === 'CLERIGO') { document.getElementById('aguante-fill-vertical').style.display = 'block'; document.getElementById('mana-text-inline').style.display = 'none'; } else { document.getElementById('mana-fill-vertical').style.backgroundColor = 'green'; document.getElementById('mana-fill-vertical').style.width = '100%'; document.getElementById('aguante-fill-vertical').style.display = 'none'; }
+    if (pClassName === 'CABALLERO' || pClassName === 'MAGO' || pClassName === 'NECROMANCER' || pClassName === 'CLERIGO' || pClassName === 'ILUSIONISTA') { document.getElementById('aguante-fill-vertical').style.display = 'block'; document.getElementById('mana-text-inline').style.display = 'none'; } else { document.getElementById('mana-fill-vertical').style.backgroundColor = 'green'; document.getElementById('mana-fill-vertical').style.width = '100%'; document.getElementById('aguante-fill-vertical').style.display = 'none'; }
     // ═══════════════════════════════════════════
     // CREAR ANIMACIONES DESDE FRAMES SEPARADOS
     // ═══════════════════════════════════════════
@@ -11441,6 +11543,29 @@ document.addEventListener('keypress', (e) => {
     // ANIMACIONES DEL CLÉRIGO (frames individuales)
     // ═══════════════════════════════════════════
     const clerigoDirsMap = { 'Arriba': 'up', 'Abajo': 'down', 'Izquierda': 'left', 'Derecha': 'right' };
+    // ═══════════════════════════════════════════
+    // ANIMACIONES DEL ILUSIONISTA (frames individuales)
+    // ═══════════════════════════════════════════
+    const ilusionistaAnimsConfig = {
+        idle:   { total: 4,  frameRate: 8,  repeat: -1 },
+        walk:   { total: 8,  frameRate: 12, repeat: -1 },
+        attack: { total: 4,  frameRate: 16, repeat: 0 },
+        cast:   { total: 4,  frameRate: 12, repeat: 0 },
+        die:    { total: 5,  frameRate: 8,  repeat: 0 }
+    };
+    Object.keys(clerigoDirsMap).forEach(dirJuego => {
+        const dirArchivo = clerigoDirsMap[dirJuego];
+        Object.keys(ilusionistaAnimsConfig).forEach(anim => {
+            const cfg = ilusionistaAnimsConfig[anim];
+            const frames = [];
+            for (let i = 1; i <= cfg.total; i++) frames.push({ key: `ilusionista_${anim}_${dirArchivo}_${i}` });
+            const animKey = (anim === 'attack') ? `ilusionista_atk_${dirJuego}` : `ilusionista_${anim}_${dirJuego}`;
+            this.anims.create({ key: animKey, frames, frameRate: cfg.frameRate, repeat: cfg.repeat });
+        });
+        const selFrames = [];
+        for (let i = 1; i <= 4; i++) selFrames.push({ key: `ilusionista_idle_${dirArchivo}_${i}` });
+        this.anims.create({ key: `ilusionista_select_${dirJuego}`, frames: selFrames, frameRate: 10, repeat: 0 });
+    });
 const clerigoAnimsConfig = {
     idle:   { total: 4,  frameRate: 8,  repeat: -1 },
     walk:   { total: 8,  frameRate: 12, repeat: -1 },
@@ -12073,7 +12198,7 @@ window.crearVasijasCiudad = crearVasijasCiudad;
     socket.on('cofreMalditoDesaparece', () => { limpiarBossCarmesi(); destruirCofreMaldito(false); });
     socket.on('cofreMalditoRecompensa', (data) => { if (!data || !Array.isArray(data.loot) || !player) return; const cx = Number(data.x) || player.x; const cy = Number(data.y) || player.y; let huboMateriales = false; data.loot.forEach(item => { if (!item) return; const dx = cx + (Math.random() - 0.5) * 120; const dy = cy + (Math.random() - 0.5) * 120; if (item.tipo === 'oro') { crearMonedaSuelo(dx, dy, item.cantidad); } else if (item.tipo === 'pocion') { agregarItemAlInventario('pocion_1', 'pocion', 'Pocion de Vida', 'pocion_img', item.cantidad || 1); } else if (item.tipo === 'pocion_mana') { agregarItemAlInventario('pocion_mana', 'pocion_mana', 'Poción de Maná', 'pocion_mana_img', item.cantidad || 1); } else if (item.tipo === 'material') { materialesInventario[item.nombre] = (materialesInventario[item.nombre] || 0) + item.cantidad; huboMateriales = true; mostrarMensaje(`+${item.cantidad} ${item.nombre}`, 'exito'); } }); actualizarMaterialesUI(); if (huboMateriales && socket && socket.connected) socket.emit('guardarMateriales', { materiales: materialesInventario }); mostrarMensaje('¡Recompensa del Cofre Maldito recibida!', 'exito'); guardarPartida(); });
     socket.on('debilidadAplicada', (data) => { mostrarMensaje('¡Estás debilitado! -35% DEF por 3s', 'error'); if (player) { player.setTint(0xaa44ff); setTimeout(() => { if (player && player.active) player.clearTint(); }, data.duracion || 3000); } });
-    socket.on('esqueletoDestroy', (data) => { if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (esq.esqueletoId === data.id) { esq.destroy(); } }); } });const spriteVisual = getSpriteVisual(pClass); let escalaJugador = 1.5; let texturaInicial; let frameInicial = 0; if (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO') { texturaInicial = 'clerigo_idle_down_1'; frameInicial = 0; escalaJugador = (pClassName === 'NECROMANCER') ? 1.0 : 1.2; } else { texturaInicial = spriteVisual + '_armed_idle_S_0'; if (pClassName === 'CAZADOR') escalaJugador = ESCALA_CAZADOR; } player = this.physics.add.sprite(857, 1197, texturaInicial, frameInicial).setScale(escalaJugador).setCollideWorldBounds(true); if (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO') {
+    socket.on('esqueletoDestroy', (data) => { if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (esq.esqueletoId === data.id) { esq.destroy(); } }); } });const spriteVisual = getSpriteVisual(pClass); let escalaJugador = 1.5; let texturaInicial; let frameInicial = 0; if (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO' || pClassName === 'ILUSIONISTA') { texturaInicial = (pClassName === 'ILUSIONISTA') ? 'ilusionista_idle_down_1' : 'clerigo_idle_down_1'; frameInicial = 0; escalaJugador = (pClassName === 'NECROMANCER') ? 1.0 : 1.2; } else { texturaInicial = spriteVisual + '_armed_idle_S_0'; if (pClassName === 'CAZADOR') escalaJugador = ESCALA_CAZADOR; } player = this.physics.add.sprite(857, 1197, texturaInicial, frameInicial).setScale(escalaJugador).setCollideWorldBounds(true); if (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO' || pClassName === 'ILUSIONISTA') {
     player.body.setSize(10, 36);
     player.body.setOffset(59, 56);
     player.setOrigin(0.5, 0.6);
@@ -12082,16 +12207,16 @@ window.crearVasijasCiudad = crearVasijasCiudad;
     player.body.setOffset(123, 123);
 }
 if (pClassName === 'CAZADOR') { player.body.setSize(12, 12); player.body.setOffset(59, 80); oscurecerSpriteCazador(player); }
-if (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO') {
+if (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO' || pClassName === 'ILUSIONISTA') {
     const TAMANO_VISUAL = 48 * 1.0;
     const ANCHO_EXTRA = 1.2;
     player.on('animationstart', (anim) => {
         const k = anim.key || '';
-        if (k.startsWith('clerigo_idle_') || k.startsWith('mago_sprite_idle_') || k.startsWith('mago_sprite_select_')) player.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48);
-        else if (k.startsWith('clerigo_walk_') || k.startsWith('mago_sprite_walk_')) player.setScale(TAMANO_VISUAL / 50 * ANCHO_EXTRA, TAMANO_VISUAL / 50);
-        else if (k.startsWith('clerigo_atk_') || k.startsWith('mago_sprite_atk_')) player.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48);
-        else if (k.startsWith('clerigo_cast_') || k.startsWith('mago_sprite_cast_')) player.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48);
-        else if (k.startsWith('clerigo_die_') || k.startsWith('mago_sprite_die_')) player.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48);
+        if (k.startsWith('clerigo_idle_') || k.startsWith('mago_sprite_idle_') || k.startsWith('mago_sprite_select_') || k.startsWith('ilusionista_idle_') || k.startsWith('ilusionista_select_')) player.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48);
+        else if (k.startsWith('clerigo_walk_') || k.startsWith('mago_sprite_walk_') || k.startsWith('ilusionista_walk_')) player.setScale(TAMANO_VISUAL / 50 * ANCHO_EXTRA, TAMANO_VISUAL / 50);
+        else if (k.startsWith('clerigo_atk_') || k.startsWith('mago_sprite_atk_') || k.startsWith('ilusionista_atk_')) player.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48);
+        else if (k.startsWith('clerigo_cast_') || k.startsWith('mago_sprite_cast_') || k.startsWith('ilusionista_cast_')) player.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48);
+        else if (k.startsWith('clerigo_die_') || k.startsWith('mago_sprite_die_') || k.startsWith('ilusionista_die_')) player.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48);
     });
 }
     if (window.minasGrupo) this.physics.add.collider(player, window.minasGrupo);
@@ -12625,7 +12750,7 @@ estatuaRanking.on('pointerdown', () => {
     player.lastDir = 'Abajo'; player.attacking = false; player.isAlive = true;
     this.cameras.main.startFollow(player, true, 0.1, 0.1);
     // Nombre del jugador sobre el personaje (mismo estilo que Aldric)
-    window._nombreLocalOffset = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? -55 : -75;
+    window._nombreLocalOffset = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'ILUSIONISTA') ? -55 : -75;
     window._nombreLocal = this.add.text(player.x, player.y + window._nombreLocalOffset, textoNombreConTitulo(pName || '', socket && socket.id), { fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3, align: 'center' }).setOrigin(0.5).setDepth(100000);
     crearAroJugador();
     // DEMONLORD - NUEVO SPRITE CON FRAMES INDIVIDUALES
@@ -12703,19 +12828,23 @@ setTimeout(() => {
         if (window.ataqueEnProceso) return;
         if (!player.attacking && player.body.enable && player.isAlive) {
             const ahora = Date.now();
-            const cdAtaqueEfectivo = COOLDOWN_ATAQUE_NORMAL / multiplicadorVelAtaqueCazador(); if (ahora - ultimoAtaqueNormal < cdAtaqueEfectivo) { const tr = ((cdAtaqueEfectivo - (ahora - ultimoAtaqueNormal)) / 1000).toFixed(1); mostrarMensaje(`Espera ${tr}s`, 'error'); return; }
+            const cdAtaqueEfectivo = (COOLDOWN_ATAQUE_NORMAL / multiplicadorVelAtaqueCazador()) / ((window._pulsoVivoFin && Date.now() < window._pulsoVivoFin) ? (window._pulsoVivoAtkMult || 1.35) : 1); if (ahora - ultimoAtaqueNormal < cdAtaqueEfectivo) { const tr = ((cdAtaqueEfectivo - (ahora - ultimoAtaqueNormal)) / 1000).toFixed(1); mostrarMensaje(`Espera ${tr}s`, 'error'); return; }
             if (pClassName === 'CAZADOR' && cazadorBloqueadoPorRecarga()) return;   // recargando la ballesta
             if (playerAguante < 5) { mostrarMensaje('Sin aguante', 'error'); return; }
             playerAguante -= 5; actualizarStatsUI();
             window.ataqueEnProceso = true; ultimoAtaqueNormal = ahora;
             player.attacking = true; player.setVelocity(0, 0);
-            const prefijoAtk = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
+            const prefijoAtk = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : (pClassName === 'ILUSIONISTA' ? 'ilusionista' : pClass);
             const atkAnimKey = prefijoAtk + '_atk_' + player.lastDir;
             player.play(atkAnimKey, true);
+            if (pClassName === 'ILUSIONISTA' && typeof window.vfxAtaqueBasicoIlusionista === 'function') window.vfxAtaqueBasicoIlusionista(currentScene, player, player.lastDir);
             // Manos Ligeras: la animación del ataque básico corre a la velocidad del ataque (tras play()).
             if (pClassName === 'CAZADOR') player.anims.timeScale = multiplicadorVelAtaqueCazador();
             if (currentScene && Math.random() < PROB_SONIDO_ATAQUE) {
-                if (pClassName === 'WARRIOR' || pClassName === 'CABALLERO' || pClassName === 'BARBARO') {
+                if (pClassName === 'ILUSIONISTA') {
+                    if (typeof reproducirNotaArpa === 'function') reproducirNotaArpa(392 + Math.random() * 160, 0.22, 0.45);
+                    if (typeof emitirNotaMusicalFlotante === 'function') emitirNotaMusicalFlotante(currentScene, player, '♪', '#d8b4ff');
+                } else if (pClassName === 'WARRIOR' || pClassName === 'CABALLERO' || pClassName === 'BARBARO') {
                     reproducirSonidoAtaqueFisico(currentScene.sound, window.volumenFX);
                 } else {
                     const nombreSonido = (pClassName === 'CAZADOR' ? 'sonidoballestacomun' : ((pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO') ? 'ataqueBasicoMagos2' : 'sonidoAtaque'));
@@ -12774,6 +12903,17 @@ setTimeout(() => {
                 // CLÉRIGO/NECROMANCER: hitbox cuadrado adelante del sprite
                 const DISTANCIA = pClassName === 'NECROMANCER' ? 24 : 20;
                 const T = pClassName === 'NECROMANCER' ? 28 : 14;
+                switch(player.lastDir) {
+                    case 'Derecha':   hitbox = { x: player.x + DISTANCIA - T/2, y: player.y - T/2, w: T, h: T }; break;
+                    case 'Izquierda': hitbox = { x: player.x - DISTANCIA - T/2, y: player.y - T/2, w: T, h: T }; break;
+                    case 'Arriba':    hitbox = { x: player.x - T/2, y: player.y - DISTANCIA - T/2, w: T, h: T }; break;
+                    case 'Abajo':     hitbox = { x: player.x - T/2, y: player.y + DISTANCIA - T/2, w: T, h: T }; break;
+                }
+            } else if (pClassName === 'ILUSIONISTA') {
+                // ILUSIONISTA: onda sonora del arpa. Hitbox amplio y centrado delante para que el golpe conecte
+                // (el daño sigue siendo bajo: la clase no es de daño, es de control/soporte).
+                const DISTANCIA = 28;
+                const T = 44;
                 switch(player.lastDir) {
                     case 'Derecha':   hitbox = { x: player.x + DISTANCIA - T/2, y: player.y - T/2, w: T, h: T }; break;
                     case 'Izquierda': hitbox = { x: player.x - DISTANCIA - T/2, y: player.y - T/2, w: T, h: T }; break;
@@ -12993,6 +13133,9 @@ socket.on('playerAttackHit', (data) => {
     if (data.playerId === socket.id && data.damage > 0 && (pClassName === 'BARBARO' || pClassName === 'WARRIOR' || pClassName === 'CABALLERO')) {
         reproducirSonidoImpactoEspada(currentScene.sound, window.volumenFX);
     }
+    if (data.playerId === socket.id && data.damage > 0 && pClassName === 'ILUSIONISTA' && data.hitbox && typeof window.vfxImpactoIlusionista === 'function') {
+        window.vfxImpactoIlusionista(currentScene, data.hitbox.x + data.hitbox.w / 2, data.hitbox.y + data.hitbox.h / 2);
+    }
     const hitbox = currentScene.add.rectangle(data.hitbox.x + data.hitbox.w/2, data.hitbox.y + data.hitbox.h/2, data.hitbox.w, data.hitbox.h, data.damage > 0 ? 0xff0000 : 0xffff00, 0);
     hitbox.setDepth(10001);
     currentScene.time.delayedCall(200, () => { if (hitbox && hitbox.active) hitbox.destroy(); });
@@ -13171,7 +13314,7 @@ socket.on('playerHeartbeat', (info) => {
         }
         if (socket && socket.connected) socket.emit('guardarMateriales', { materiales: materialesInventario });
     });
-    socket.on('dropItem', (data) => { if ((data.mapa || 'principal') === 'nevado') { const escena = resolverEscenaEfecto('nevado'); if (escena) escena.crearDropItemNevado(data); return; } const statsConTextoVerde = { ...data.stats, calidad: data.calidad, textoVerde: data.textoVerde || false, textoDorado: data.textoDorado || false, clasePermitida: data.clasePermitida || null }; const fam = familiaDropDeItem(data.itemId, data.icono, data.tipo); if (fam === 'hacha') crearDropHachaDeHierro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'espada') crearDropEspada(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'ballesta') crearDropBallesta(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'escudo') crearDropEscudo(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'armadura') crearDropArmadura(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'anillo') { const drop = currentScene.add.image(data.x, data.y, 'anillo_drop'); drop.setScale(0.8); drop.setDepth(data.y); drop.itemId = data.itemId; drop.idBase = data.itemId; drop.itemNombre = data.nombre; drop.itemTipo = data.tipo; drop.itemIcono = data.icono; drop.itemStats = statsConTextoVerde; drop.recogida = false; drop.id = 'drop_' + Date.now() + '_' + Math.random(); drop.timestamp = Date.now(); const texto = currentScene.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5); texto.setVisible(false); drop.texto = texto; drop.setInteractive({ useHandCursor: true }); drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerDrop(drop) : mostrarMensaje(`Debes acercarte más para recoger ${drop.itemNombre}`, 'error'); }); dropsSuelo.push(drop); } else if (fam === 'collar') crearDropCollar(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'baston') crearDropBaston(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'gema') crearDropGema(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, { ...statsConTextoVerde, gemaColor: data.gemaColor }); else if (fam === 'libro') crearDropLibro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else crearDropHachaDeHierro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); if (data.calidad === 'LEGENDARIA' || data.textoDorado) { reproducirSonidoPosicional('sonidoLegendario', data.x, data.y, Math.min(1.0, window.volumenFX * 4)); } });
+    socket.on('dropItem', (data) => { if ((data.mapa || 'principal') === 'nevado') { const escena = resolverEscenaEfecto('nevado'); if (escena) escena.crearDropItemNevado(data); return; } const statsConTextoVerde = { ...data.stats, calidad: data.calidad, textoVerde: data.textoVerde || false, textoDorado: data.textoDorado || false, clasePermitida: data.clasePermitida || null }; const fam = familiaDropDeItem(data.itemId, data.icono, data.tipo); if (fam === 'hacha') crearDropHachaDeHierro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'espada') crearDropEspada(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'ballesta') crearDropBallesta(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'arpa') crearDropArpa(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'escudo') crearDropEscudo(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'armadura') crearDropArmadura(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'anillo') { const drop = currentScene.add.image(data.x, data.y, 'anillo_drop'); drop.setScale(0.8); drop.setDepth(data.y); drop.itemId = data.itemId; drop.idBase = data.itemId; drop.itemNombre = data.nombre; drop.itemTipo = data.tipo; drop.itemIcono = data.icono; drop.itemStats = statsConTextoVerde; drop.recogida = false; drop.id = 'drop_' + Date.now() + '_' + Math.random(); drop.timestamp = Date.now(); const texto = currentScene.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5); texto.setVisible(false); drop.texto = texto; drop.setInteractive({ useHandCursor: true }); drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerDrop(drop) : mostrarMensaje(`Debes acercarte más para recoger ${drop.itemNombre}`, 'error'); }); dropsSuelo.push(drop); } else if (fam === 'collar') crearDropCollar(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'baston') crearDropBaston(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else if (fam === 'gema') crearDropGema(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, { ...statsConTextoVerde, gemaColor: data.gemaColor }); else if (fam === 'libro') crearDropLibro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); else crearDropHachaDeHierro(data.x, data.y, data.itemId, data.nombre, data.tipo, data.icono, statsConTextoVerde); if (data.calidad === 'LEGENDARIA' || data.textoDorado) { reproducirSonidoPosicional('sonidoLegendario', data.x, data.y, Math.min(1.0, window.volumenFX * 4)); } });
     socket.on('dropPocion', (data) => { if ((data.mapa || 'principal') === 'nevado') { const escena = resolverEscenaEfecto('nevado'); if (escena) escena.crearDropPocionNevado(data); return; } if (!currentScene) return; if (data.tipo === 'hp') { const drop = currentScene.add.image(data.x, data.y, 'frascohpdrop'); drop.setScale(0.8); drop.setDepth(data.y); drop.tipo = 'hp'; drop.cantidad = data.cantidad || 1; drop.recogida = false; drop.itemNombre = 'Pocion de Vida'; drop.timestamp = Date.now(); const texto = currentScene.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5); texto.setVisible(false); drop.texto = texto; drop.setInteractive({ useHandCursor: true }); drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerPocionSuelo(drop) : mostrarMensaje(`Muy lejos`, 'error'); }); dropsSuelo.push(drop); } else if (data.tipo === 'aguante') { const drop = currentScene.add.image(data.x, data.y, 'frascoaguantedrop'); drop.setScale(0.8); drop.setDepth(data.y); drop.tipo = 'aguante'; drop.cantidad = data.cantidad || 1; drop.recogida = false; drop.itemNombre = 'Frasco de Aguante'; drop.timestamp = Date.now(); const texto = currentScene.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5); texto.setVisible(false); drop.texto = texto; drop.setInteractive({ useHandCursor: true }); drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerPocionSuelo(drop) : mostrarMensaje(`Muy lejos`, 'error'); }); dropsSuelo.push(drop); } else { const drop = currentScene.add.image(data.x, data.y, 'frascompdrop'); drop.setScale(0.8); drop.setDepth(data.y); drop.tipo = 'mana'; drop.cantidad = data.cantidad || 1; drop.recogida = false; drop.itemNombre = 'Pocion de Mana'; drop.timestamp = Date.now(); const texto = currentScene.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: '#ffffff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5); texto.setVisible(false); drop.texto = texto; drop.setInteractive({ useHandCursor: true }); drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerPocionSuelo(drop) : mostrarMensaje(`Muy lejos`, 'error'); }); dropsSuelo.push(drop); } });
     // ═══ ÍTEMS TIRADOS POR JUGADORES: verlos todos + contador de protección ═══
     socket.on('itemTirado', (data) => { try { crearDropDeJugadorRemoto(data); } catch (e) { console.warn('itemTirado error', e); } });
@@ -13249,8 +13392,9 @@ socket.on('playerStatsUpdate', (data) => {
     // Mi propio jugador
     if (data.id === socket.id) {
         // PASO 16: Interrumpir casteo si recibe dano
-        if (data.hp !== undefined && data.hp < playerHP && casteandoActivo && pClassName === 'MAGO') {
-            interrumpirCasteoMago();
+        if (data.hp !== undefined && data.hp < playerHP && casteandoActivo) {
+            if (pClassName === 'MAGO') interrumpirCasteoMago();
+            else if (pClassName === 'ILUSIONISTA' && typeof window.interrumpirCasteoIlusionista === 'function') window.interrumpirCasteoIlusionista('te golpearon');
         }
         if (data.hp !== undefined) playerHP = data.hp;
 
@@ -14657,7 +14801,7 @@ socket.on('demonlordAtkVisual', (d) => {
             currentScene.time.delayedCall(200, () => { if (hitbox && hitbox.active) hitbox.destroy(); });
         }
     });
-    socket.on('demonlordAttackHit', (data) => { if (!currentScene) return; const hitbox = currentScene.add.rectangle(data.golpeX, data.golpeY, 50, 50, 0xff0000, 0); hitbox.setDepth(10001); currentScene.time.delayedCall(200, () => { if (hitbox && hitbox.active) hitbox.destroy(); }); if (data.targetId === socket.id && player && player.isAlive) { if ((data.damage || 0) > 0) registrarDanoMisionNpc(); crearTextoDmg(currentScene, player.x, player.y - 30, `${Math.floor(data.damage)}`, "#ff4444", "24px", data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); } });
+    socket.on('demonlordAttackHit', (data) => { if (!currentScene) return; const hitbox = currentScene.add.rectangle(data.golpeX, data.golpeY, 50, 50, 0xff0000, 0); hitbox.setDepth(10001); currentScene.time.delayedCall(200, () => { if (hitbox && hitbox.active) hitbox.destroy(); }); if (data.targetId === socket.id && player && player.isAlive) { if ((data.damage || 0) > 0 && casteandoActivo && pClassName === 'ILUSIONISTA' && typeof window.interrumpirCasteoIlusionista === 'function') window.interrumpirCasteoIlusionista('te golpearon'); if ((data.damage || 0) > 0) registrarDanoMisionNpc(); crearTextoDmg(currentScene, player.x, player.y - 30, `${Math.floor(data.damage)}`, "#ff4444", "24px", data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); } });
     socket.on('demonlordAttackMiss', (data) => { if (!currentScene) return; if (data.targetId === socket.id && player && player.isAlive) { crearTextoDmg(currentScene, player.x, player.y - 30, "MISS", "#ffff00", "14px"); } });
 
     socket.on('demonlordLanzaFlama', (data) => {
@@ -15337,7 +15481,10 @@ socket.on('esqueletoAttackAnim', (data) => {
         if (data.targetId === socket.id && player && player.isAlive) { 
             if ((data.damage || 0) > 0) registrarDanoMisionNpc();
             // PASO 16: Interrumpir casteo si ME pegan a mi
-            if (casteandoActivo && pClassName === 'MAGO') interrumpirCasteoMago();
+            if (casteandoActivo) {
+                if (pClassName === 'MAGO') interrumpirCasteoMago();
+                else if (pClassName === 'ILUSIONISTA' && typeof window.interrumpirCasteoIlusionista === 'function') window.interrumpirCasteoIlusionista('te golpearon');
+            }
 
             crearTextoDmg(currentScene, player.x, player.y - 30, `${Math.floor(data.damage)}`, "#ff4444", "18px", data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); 
         } 
@@ -15463,7 +15610,7 @@ function configurarInteraccionRoca(img) {
 
 function crearInvocadorCliente(info) { if (!currentScene) return; const letra = dirALetraMagoCliente(info.dir || 'down'); const img = currentScene.physics.add.sprite(info.x, info.y, `mago_enemigo_idle_${letra}_0`).setScale(0.5); img.invocadorId = info.id; img.currentDir = info.dir || 'down'; img.estado = info.estado || 'idle'; img.setCollideWorldBounds(true); img.setSize(30, 30); img.setOffset(49, 49); img.body.setImmovable(true); img.estaAtacando = false; img.estaMuerto = false; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) img.play(animIdle, true); img.setInteractive(); window.invocadoresGrupo.add(img); return img; } function dirALetraMagoCliente(dir) { return { 'Derecha': 'right', 'Arriba': 'up', 'Abajo': 'down', 'Izquierda': 'left', 'right': 'right', 'up': 'up', 'down': 'down', 'left': 'left' }[dir] || 'down'; } window.dirALetraMagoCliente = dirALetraMagoCliente; socket.on('invocadoresIniciales', (data) => { if (!data || !Array.isArray(data)) return; data.forEach(inv => { if (inv.isAlive) crearInvocadorCliente(inv); }); }); socket.on('invocadorNew', (data) => { if (!currentScene) return; let existe = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (existe) { existe.setPosition(data.x, data.y); existe.setVisible(true); existe.estaMuerto = false; existe.setAlpha(1); return; } crearInvocadorCliente({ id: data.id, x: data.x, y: data.y, dir: 'down', estado: 'idle' }); }); socket.on('invocadorMoved', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; const letra = window.dirALetraMagoCliente(data.dir); inv.currentDir = data.dir; inv.estado = data.estado || 'idle'; inv.setPosition(data.x, data.y); inv.setDepth(data.y); if (inv.estaAtacando) return; if (inv.estaMuerto) return; const animKey = data.isMoving ? `mago_enemigo_walk_${letra}` : `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animKey)) inv.play(animKey, true); aplicarTimeScaleCaminar(inv, factorAnimCaminar(data.vel)); }); socket.on('invocadorAttack', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; currentScene.tweens.add({ targets: inv, scale: 0.65, duration: 200, ease: 'Power2' }); const letra = window.dirALetraMagoCliente(data.dir); const animAtk = `mago_enemigo_attack_with_staff_${letra}`; if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; currentScene.tweens.add({ targets: inv, scale: 0.5, duration: 200, ease: 'Power2' }); const animIdle = `mago_enemigo_idle_${letra}`; if (!inv.estaMuerto && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorFuria', (data) => { if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (data.esqueletosIds.includes(esq.esqueletoId)) { esq.setTint(0xff3333); } }); } }); socket.on('invocadorFuriaEnd', (data) => { if (window.esqueletosGrupo) { const ids = Array.isArray(data.esqueletosIds) ? data.esqueletosIds : []; window.esqueletosGrupo.getChildren().forEach(esq => { if (ids.includes(esq.esqueletoId)) { if (esq.isAlly) esq.setTint(0x88ff88); else esq.clearTint(); } }); } }); socket.on('invocadorEscape', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estado = 'huir'; }); socket.on('invocadorTeleportStart', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir); const animTp = `mago_enemigo_levantarse_inv_${letra}`; if (currentScene.anims.exists(animTp)) inv.play(animTp, true); }); socket.on('invocadorTeleportEnd', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.setPosition(data.x, data.y); const letra = inv.currentDir ? window.dirALetraMagoCliente(inv.currentDir) : 'down'; const animLev = `mago_enemigo_levantarse_${letra}`; if (currentScene.anims.exists(animLev)) inv.play(animLev, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorDeath', (data) => { if (data && data.atacanteId === socket.id) progresoNpcMision(tipoProgresoMision('invocadores'), 1); if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaMuerto = true; const letra = window.dirALetraMagoCliente(inv.currentDir || 'down'); const animDie = `mago_enemigo_die_${letra}`; if (currentScene.anims.exists(animDie)) inv.play(animDie, true); inv.once('animationcomplete', () => { inv.setVisible(false); }); });
     socket.on('invocadorAttackMelee', (data) => { if (!currentScene || !data) return; const inv = window.invocadoresGrupo && window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv || !inv.active || inv.estaMuerto) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir || inv.currentDir); inv.currentDir = data.dir || inv.currentDir; const animAtk = `mago_enemigo_attack_${letra}`; if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (inv.active && !inv.estaMuerto && currentScene && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); });
-    socket.on('invocadorAttackHit', (data) => { if (!currentScene || !data || !player) return; if (data.targetId === socket.id && player.isAlive) { if ((data.damage || 0) > 0) registrarDanoMisionNpc(); crearTextoDmg(currentScene, player.x, player.y - 40, `${Math.floor(data.damage)}`, '#ff4444', '18px', data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); if (currentScene.cameras && currentScene.cameras.main) currentScene.cameras.main.shake(100, 0.004); } else { const dist = Phaser.Math.Distance.Between(player.x, player.y, data.x, data.y); if (dist < 600) crearTextoDmg(currentScene, data.x, data.y - 40, `${Math.floor(data.damage)}`, '#ff8888', '16px', data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); } });
+    socket.on('invocadorAttackHit', (data) => { if (!currentScene || !data || !player) return; if (data.targetId === socket.id && player.isAlive) { if ((data.damage || 0) > 0 && casteandoActivo && pClassName === 'ILUSIONISTA' && typeof window.interrumpirCasteoIlusionista === 'function') window.interrumpirCasteoIlusionista('te golpearon'); if ((data.damage || 0) > 0) registrarDanoMisionNpc(); crearTextoDmg(currentScene, player.x, player.y - 40, `${Math.floor(data.damage)}`, '#ff4444', '18px', data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); if (currentScene.cameras && currentScene.cameras.main) currentScene.cameras.main.shake(100, 0.004); } else { const dist = Phaser.Math.Distance.Between(player.x, player.y, data.x, data.y); if (dist < 600) crearTextoDmg(currentScene, data.x, data.y - 40, `${Math.floor(data.damage)}`, '#ff8888', '16px', data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); } });
     socket.on('criticoDemonlord', (data) => { if (!currentScene || !data || !player) return; const dist = Phaser.Math.Distance.Between(player.x, player.y, data.x, data.y); if (dist < 900) crearTextoDmg(currentScene, data.x, data.y - 50, '' + Math.floor(data.damage), '#ff0000', '20px', 2); });
     socket.on('furiaNecroticaEffect', (data) => {
         if (data.playerId !== socket.id) return;
@@ -15780,16 +15927,18 @@ const spriteVisual = getSpriteVisual(info.class);
 const esMagoVisual = (info.class === 'mago_sprite');  // MAGO renderiza como CLÉRIGO
 const esClerigo = (info.class === 'clerigo' || esMagoVisual); 
 const esNecromancer = (info.class === 'necromancer_sprite');
+const esIlusionista = (info.class === 'ilusionista');
 
 // Escala unificada: usar la MISMA que el player local
 let escala;
 if (esClerigo) escala = 1.2;        // CLERIGO y MAGO (visual clerigo)
 else if (esNecromancer) escala = 1.0;  // NECROMANCER
+else if (esIlusionista) escala = 1.2;  // ILUSIONISTA
 else if (spriteVisual === 'arquero') escala = ESCALA_CAZADOR;  // CAZADOR
 else escala = 1.5;                  // CABALLERO / BARBARO / WARRIOR
 
-const texturaInicial = esClerigo ? 'clerigo_idle_down_1' : (esNecromancer ? 'clerigo_idle_down_1' : (spriteVisual + '_armed_idle_S_0')); 
-const o = self.physics.add.sprite(info.x, info.y, texturaInicial).setScale(escala); if (spriteVisual === 'arquero') oscurecerSpriteCazador(o); 
+const texturaInicial = esClerigo ? 'clerigo_idle_down_1' : (esNecromancer ? 'clerigo_idle_down_1' : (esIlusionista ? 'ilusionista_idle_down_1' : (spriteVisual + '_armed_idle_S_0'))); 
+const o = self.physics.add.sprite(info.x, info.y, texturaInicial); if (esIlusionista) o.setScale(1.2, 1.0); else o.setScale(escala); if (spriteVisual === 'arquero') oscurecerSpriteCazador(o); 
     
     o.id = info.id; 
     o.pClass = info.class; 
@@ -15832,7 +15981,7 @@ const o = self.physics.add.sprite(info.x, info.y, texturaInicial).setScale(escal
     otherPlayers.add(o);
     
     // Nombre sobre el personaje (mismo estilo que Aldric)
-    o._nombreOffset = (esClerigo || esNecromancer) ? -55 : -75;
+    o._nombreOffset = (esClerigo || esNecromancer || esIlusionista) ? -55 : -75;
     o.nombreTexto = currentScene.add.text(o.x, o.y + o._nombreOffset, textoNombreConTitulo(info.name || '', info.id), { fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3, align: 'center' }).setOrigin(0.5).setDepth(100000);
     
     // Si nace muerto, mostrarlo como cadaver
@@ -15842,6 +15991,8 @@ const o = self.physics.add.sprite(info.x, info.y, texturaInicial).setScale(escal
         o.setDepth(info.y - 100);
         if (esClerigo) {
             if (self.anims.exists('clerigo_die_down')) o.play('clerigo_die_down', true);
+        } else if (esIlusionista) {
+            if (self.anims.exists('ilusionista_die_down')) o.play('ilusionista_die_down', true);
         } else {
             const dieKey = info.class + '_die_S';
             if (self.anims.exists(dieKey)) o.play(dieKey, true);
@@ -15865,23 +16016,25 @@ const o = self.physics.add.sprite(info.x, info.y, texturaInicial).setScale(escal
         // Reproducir idle inicial (sin T-pose)
         if (esClerigo) {
             if (self.anims.exists('clerigo_idle_down')) o.play('clerigo_idle_down', true);
+        } else if (esIlusionista) {
+            if (self.anims.exists('ilusionista_idle_down')) o.play('ilusionista_idle_down', true);
         } else {
             const idleKey = info.class + '_idle_S';
             if (self.anims.exists(idleKey)) o.play(idleKey, true);
         }
     }
     
-// Escalado uniforme para CLERIGO, MAGO (visual clerigo) y NECROMANCER
-if (esClerigo || esNecromancer) { 
+// Escalado uniforme para CLERIGO, MAGO (visual clerigo), NECROMANCER e ILUSIONISTA
+if (esClerigo || esNecromancer || esIlusionista) { 
     const TAMANO_VISUAL = 48 * 1.0; 
     const ANCHO_EXTRA = 1.2;
     o.on('animationstart', (anim) => { 
         const k = anim.key || '';
-        if (k.startsWith('clerigo_idle_') || k.startsWith('mago_sprite_idle_') || k.startsWith('mago_sprite_select_')) o.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48); 
-        else if (k.startsWith('clerigo_walk_') || k.startsWith('mago_sprite_walk_')) o.setScale(TAMANO_VISUAL / 50 * ANCHO_EXTRA, TAMANO_VISUAL / 50); 
-        else if (k.startsWith('clerigo_atk_') || k.startsWith('mago_sprite_atk_')) o.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48); 
-        else if (k.startsWith('clerigo_cast_') || k.startsWith('mago_sprite_cast_')) o.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48); 
-        else if (k.startsWith('clerigo_die_') || k.startsWith('mago_sprite_die_')) o.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48); 
+        if (k.startsWith('clerigo_idle_') || k.startsWith('mago_sprite_idle_') || k.startsWith('mago_sprite_select_') || k.startsWith('ilusionista_idle_') || k.startsWith('ilusionista_select_')) o.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48); 
+        else if (k.startsWith('clerigo_walk_') || k.startsWith('mago_sprite_walk_') || k.startsWith('ilusionista_walk_')) o.setScale(TAMANO_VISUAL / 50 * ANCHO_EXTRA, TAMANO_VISUAL / 50); 
+        else if (k.startsWith('clerigo_atk_') || k.startsWith('mago_sprite_atk_') || k.startsWith('ilusionista_atk_')) o.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48); 
+        else if (k.startsWith('clerigo_cast_') || k.startsWith('mago_sprite_cast_') || k.startsWith('ilusionista_cast_')) o.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48); 
+        else if (k.startsWith('clerigo_die_') || k.startsWith('mago_sprite_die_') || k.startsWith('ilusionista_die_')) o.setScale(TAMANO_VISUAL / 48 * ANCHO_EXTRA, TAMANO_VISUAL / 48); 
     }); 
 }
     
@@ -16105,6 +16258,7 @@ function update(time, delta) {
         const joystickMoviendo = esTactil && joystickActivo && (Math.abs(joystickVector.x) > 0.3 || Math.abs(joystickVector.y) > 0.3);
         if (teclasMovimiento || joystickMoviendo) {
             if (pClassName === 'MAGO') interrumpirCasteoMago();
+            else if (pClassName === 'ILUSIONISTA' && typeof interrumpirCasteoIlusionista === 'function') interrumpirCasteoIlusionista('te moviste');
             else cancelarCasteoClClerigo('te moviste');
         } else {
             player.setVelocity(0, 0);
@@ -16124,6 +16278,7 @@ function update(time, delta) {
         return;
     }
     let velocidadActual = getVelocidadActual();
+    if (window._pulsoVivoFin && Date.now() < window._pulsoVivoFin) velocidadActual = Math.floor(velocidadActual * (window._pulsoVivoVelMult || 1.35));
     let spd = this.input.keyboard.checkDown(Phaser.Input.Keyboard.KeyCodes.SHIFT) ? velocidadActual * 1.8 : velocidadActual;
     let vx = 0, vy = 0; let moviendo = false;
 const chatFocused = document.getElementById('chat-input') === document.activeElement;
@@ -16156,7 +16311,7 @@ const ligaFocused = document.getElementById('liga-invitar-input') === document.a
                 window.cazadorRecargaAnimPausada = false;
             }
         } else {
-            const prefijoAnim = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
+            const prefijoAnim = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : (pClassName === 'ILUSIONISTA' ? 'ilusionista' : pClass);
             if (!animacionGritoGuerraActiva(player)) player.play(prefijoAnim + (moviendo ? '_walk_' : '_idle_') + player.lastDir, true);
         }
         aplicarTimeScaleCaminar(player, timeScaleCaminar(Math.min(Math.hypot(vx, vy), spd) * (playerAguante <= 0 ? 0.2 : 1)));
@@ -18024,6 +18179,10 @@ function usarSkill(skillId, saltarCasteo = false) {
         mostrarMensaje('Invocando lobo...', 'exito');
         iniciarCooldownSkill(skillId, COOLDOWNS_SKILLS[skillId]);
     }
+    // ═══ ILUSIONISTA (arpa / 5 especialidades / 20 skills) ═══
+    else if (pClassName === 'ILUSIONISTA' && SKILLS_DATA[skillId] && SKILLS_DATA[skillId].soloIlusionista) {
+        if (typeof usarSkillIlusionista === 'function') usarSkillIlusionista(skillId);
+    }
 }
 // ============================================
 // FUNCIONES AUXILIARES
@@ -18816,6 +18975,1180 @@ _registrarHandlers();
 })();
 </script>
 
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- ═══ MÓDULO ILUSIONISTA: Arpa sutil + Notas + Cast + VFX ═══════ -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<script>
+(function () {
+    const COSTOS_ILUSIONISTA = {
+        acorde_espejo: 30, salto_de_cuerda: 20, estallido_de_notas: 40, eco_evasivo: 0,
+        nana_profunda: 32, nota_falsa: 36, acorde_de_miedo: 34, eco_mental: 0,
+        cuerda_psiquica: 22, bestia_nocturna: 48, requiem_oscuro: 65, herida_sonora: 0,
+        sordina: 28, voz_falsa: 26, corte_velado: 22, paso_mudo: 0,
+        muro_sonoro: 32, trampa_oculta: 30, pulso_vivo: 38, sala_de_ecos: 0
+    };
+    // Si es una magia más potente, tarda más en castear/tocar el arpa y suelta más notas
+    const CAST_ILUSIONISTA = {
+        salto_de_cuerda:    { ms: 500,  notas: 1, color: '#aaddff', escala: [523.25], glyph: ['♪'] },
+        sordina:            { ms: 600,  notas: 1, color: '#ccccff', escala: [329.63], glyph: ['♩'] },
+        corte_velado:       { ms: 500,  notas: 1, color: '#ff88ff', escala: [587.33], glyph: ['♪'] },
+        cuerda_psiquica:    { ms: 900,  notas: 2, color: '#d899ff', escala: [440.00, 554.37], glyph: ['♪', '♫'] },
+        acorde_espejo:      { ms: 1100, notas: 2, color: '#bbddff', escala: [392.00, 493.88], glyph: ['♪', '♫'] },
+        acorde_de_miedo:    { ms: 1200, notas: 2, color: '#aa66ff', escala: [311.13, 277.18], glyph: ['♫', '♬'] },
+        voz_falsa:          { ms: 1000, notas: 2, color: '#ddaaff', escala: [349.23, 415.30], glyph: ['♪', '♫'] },
+        muro_sonoro:        { ms: 1300, notas: 2, color: '#88eeff', escala: [261.63, 392.00], glyph: ['♪', '♫'] },
+        trampa_oculta:      { ms: 1200, notas: 2, color: '#99ffcc', escala: [293.66, 369.99], glyph: ['♪', '♫'] },
+        nana_profunda:      { ms: 1400, notas: 3, color: '#99ccff', escala: [392.00, 349.23, 329.63], glyph: ['♪', '♫', '♪'] },
+        nota_falsa:         { ms: 1500, notas: 3, color: '#ff99ff', escala: [440.00, 415.30, 311.13], glyph: ['♪', '♬', '♫'] },
+        estallido_de_notas: { ms: 1600, notas: 3, color: '#fff2aa', escala: [523.25, 659.25, 783.99], glyph: ['♪', '♫', '♬'] },
+        pulso_vivo:         { ms: 1400, notas: 3, color: '#ffe077', escala: [392.00, 493.88, 587.33], glyph: ['♪', '♫', '♬'] },
+        bestia_nocturna:    { ms: 2100, notas: 4, color: '#c066ff', escala: [220.00, 261.63, 311.13, 293.66], glyph: ['♩', '♪', '♫', '♬'] },
+        requiem_oscuro:     { ms: 2800, notas: 5, color: '#ff55cc', escala: [220.00, 246.94, 261.63, 329.63, 440.00], glyph: ['♩', '♪', '♫', '♬', '♫'] }
+    };
+
+    let _harpCtx = null;
+    function obtenerHarpCtx() {
+        try {
+            if (!_harpCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) _harpCtx = new AC();
+            }
+            if (_harpCtx && _harpCtx.state === 'suspended') _harpCtx.resume();
+            return _harpCtx;
+        } catch (e) { return null; }
+    }
+    window.reproducirNotaArpa = function (freq = 440, volBase = 0.22, dur = 0.65) {
+        const ctx = obtenerHarpCtx();
+        if (!ctx) return;
+        const fx = (window.volumenFX !== undefined ? window.volumenFX : 0.6);
+        const vol = Math.max(0, Math.min(0.18, volBase * fx * 0.42));
+        if (vol <= 0.001) return;
+        const t = ctx.currentTime;
+        try {
+            const osc1 = ctx.createOscillator();
+            const osc2 = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+            osc1.type = 'triangle';
+            osc1.frequency.setValueAtTime(freq, t);
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(freq * 2, t);
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(Math.min(2800, freq * 5), t);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(400, freq * 1.4), t + dur);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(vol, t + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            const g2 = ctx.createGain();
+            g2.gain.value = 0.22;
+            osc1.connect(filter);
+            osc2.connect(g2);
+            g2.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            osc1.start(t);
+            osc2.start(t);
+            osc1.stop(t + dur + 0.04);
+            osc2.stop(t + dur + 0.04);
+        } catch (e) {}
+    };
+
+    window.emitirNotaMusicalFlotante = function (escena, entidad, notaTexto = '♪', color = '#d8b4ff') {
+        if (!escena || !escena.add || !entidad) return;
+        const baseX = (entidad.x || 0) + (Math.random() - 0.5) * 18;
+        const baseY = (entidad.y || 0) - 34;
+        const txt = escena.add.text(baseX, baseY, notaTexto, {
+            fontSize: notaTexto === '♬' ? '22px' : '19px',
+            fill: color,
+            fontFamily: 'serif',
+            fontStyle: 'bold',
+            stroke: '#1a0a2e',
+            strokeThickness: 3
+        }).setOrigin(0.5).setDepth(250000);
+        const driftX = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 14);
+        escena.tweens.add({
+            targets: txt,
+            x: baseX + driftX,
+            y: baseY - (44 + Math.random() * 18),
+            alpha: 0,
+            scale: 1.25,
+            duration: 950,
+            ease: 'Sine.easeOut',
+            onComplete: () => { if (txt && txt.destroy) txt.destroy(); }
+        });
+    };
+
+    function escenaActivaIlus(mapa = null) {
+        const esNev = mapa ? mapa === 'nevado' : !!enMapaNevado;
+        if (esNev && currentScene && currentScene.scene) {
+            const nev = currentScene.scene.get('nevado');
+            if (nev && nev.scene && nev.scene.isActive()) return nev;
+        }
+        return currentScene;
+    }
+
+    function avatarLocalIlus() {
+        const esc = escenaCombateActual();
+        return (esc && esc.avatar) ? esc.avatar : player;
+    }
+
+    let _ilusCastTimers = [];
+    let _ilusCastEndTimer = null;
+
+    window.interrumpirCasteoIlusionista = function (razon, silencioso) {
+        // Si no había ningún casteo en curso, no hacer nada (evita avisos duplicados).
+        if (!casteandoActivo && !_ilusCastEndTimer) return;
+        _ilusCastTimers.forEach(t => clearTimeout(t));
+        _ilusCastTimers = [];
+        if (_ilusCastEndTimer) { clearTimeout(_ilusCastEndTimer); _ilusCastEndTimer = null; }
+        if (window._castBarInterval) { clearInterval(window._castBarInterval); window._castBarInterval = null; }
+        if (typeof destruirBarraCasteoUI === 'function') destruirBarraCasteoUI();
+        casteandoActivo = false;
+        castSkillPendiente = null;
+        window.ataqueEnProceso = false;
+        _destruirAuraCasteoIlus();
+        // Muerte / limpieza silenciosa: la escena ya se encarga de la animación.
+        if (silencioso) return;
+        // IMPORTANTE: el maná NO se descuenta acá. Solo se paga si el casteo termina completo.
+        const esc = escenaCombateActual();
+        const av = avatarLocalIlus();
+        if (av && av.active) {
+            av.attacking = false;
+            const idleKey = 'ilusionista_idle_' + (av.lastDir || 'Abajo');
+            if (esc && esc.anims && esc.anims.exists(idleKey)) av.play(idleKey, true);
+            // Igual que el Mago cuando le cortan el casteo: tint rojo + aviso flotante.
+            const tintPrevio = (av.tintTopLeft !== undefined) ? av.tintTopLeft : 0xffffff;
+            av.setTint(0xff4444);
+            setTimeout(() => {
+                if (!av || !av.active) return;
+                if (tintPrevio === 0xffffff) av.clearTint();
+                else av.setTint(tintPrevio);
+            }, 200);
+        }
+        mostrarMensaje('Casteo interrumpido (no se gastó maná)', 'error');
+        if (esc && esc.add) {
+            const pos = posicionCombateActual();
+            const textoInt = esc.add.text(pos.x, pos.y - 50, 'INTERRUMPIDO', {
+                fontSize: '14px', fill: '#ff4444', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3
+            }).setOrigin(0.5).setDepth(999999);
+            esc.tweens.add({
+                targets: textoInt, y: pos.y - 90, alpha: 0, duration: 1200, ease: 'Cubic.easeOut',
+                onComplete: () => { if (textoInt && textoInt.active) textoInt.destroy(); }
+            });
+        }
+    };
+
+    function ejecutarSkillServidor(skillId, dir) {
+        if (!socket || !socket.connected) return;
+        const pos = (typeof posicionCombateActual === 'function') ? posicionCombateActual() : { x: player.x, y: player.y, dir: player.lastDir || 'Abajo' };
+        const d = dir || pos.dir || 'Abajo';
+        const offX = d === 'Derecha' ? 65 : (d === 'Izquierda' ? -65 : 0);
+        const offY = d === 'Abajo' ? 65 : (d === 'Arriba' ? -65 : 0);
+        switch (skillId) {
+            case 'acorde_espejo':      socket.emit('ilusionistaAcordeEspejo', { x: pos.x + offX, y: pos.y + offY }); break;
+            case 'salto_de_cuerda':    socket.emit('ilusionistaSaltoCuerda'); break;
+            case 'estallido_de_notas': socket.emit('ilusionistaEstallidoNotas'); break;
+            case 'nana_profunda':      socket.emit('ilusionistaNanaProfunda', {}); break;
+            case 'nota_falsa':         socket.emit('ilusionistaNotaFalsa', {}); break;
+            case 'acorde_de_miedo':    socket.emit('ilusionistaAcordeMiedo', { dir: d }); break;
+            case 'cuerda_psiquica':    socket.emit('ilusionistaCuerdaPsiquica', {}); break;
+            case 'bestia_nocturna':    socket.emit('ilusionistaBestiaNocturna', {}); break;
+            case 'requiem_oscuro':     socket.emit('ilusionistaRequiemOscuro'); break;
+            case 'sordina':            socket.emit('ilusionistaSordina'); break;
+            case 'voz_falsa':          socket.emit('ilusionistaVozFalsa'); break;
+            case 'corte_velado':       socket.emit('ilusionistaCorteVelado'); break;
+            case 'muro_sonoro':        socket.emit('ilusionistaMuroSonoro', { x: pos.x + offX, y: pos.y + offY, dir: d }); break;
+            case 'trampa_oculta':      socket.emit('ilusionistaTrampaOculta', { x: pos.x, y: pos.y }); break;
+            case 'pulso_vivo':         socket.emit('ilusionistaPulsoVivo'); break;
+        }
+    }
+
+    function iniciarCasteoIlusionista(skillId) {
+        if (casteandoActivo) { mostrarMensaje('Ya estás tocando una melodía', 'error'); return; }
+        const cfg = CAST_ILUSIONISTA[skillId];
+        if (!cfg) return;
+        const costo = COSTOS_ILUSIONISTA[skillId] || 0;
+        if (playerMana < costo) { mostrarMensaje(`Maná insuficiente (${costo})`, 'error'); return; }
+
+        const esc = escenaCombateActual();
+        const av = avatarLocalIlus();
+        if (!av || !av.active) return;
+
+        casteandoActivo = true;
+        castSkillPendiente = skillId;
+        window.ataqueEnProceso = false;
+        av.attacking = true;
+        if (av.setVelocity) av.setVelocity(0, 0);
+        const dir = av.lastDir || 'Abajo';
+        const castKey = 'ilusionista_cast_' + dir;
+        if (esc && esc.anims && esc.anims.exists(castKey)) av.play(castKey, true);
+        _crearAuraCasteoIlus(esc, av, cfg.color);
+
+        if (typeof crearBarraCasteoUI === 'function') crearBarraCasteoUI(cfg.ms, skillId);
+        const inicio = Date.now();
+        if (window._castBarInterval) clearInterval(window._castBarInterval);
+        window._castBarInterval = setInterval(() => {
+            if (!castBarraUI) { clearInterval(window._castBarInterval); window._castBarInterval = null; return; }
+            const prog = Math.min(1, (Date.now() - inicio) / cfg.ms);
+            castBarraUI.progreso = prog;
+            if (typeof dibujarBarraCasteo === 'function') dibujarBarraCasteo(prog);
+            if (prog >= 1) { clearInterval(window._castBarInterval); window._castBarInterval = null; }
+        }, 30);
+
+        _ilusCastTimers.forEach(t => clearTimeout(t));
+        _ilusCastTimers = [];
+        for (let i = 0; i < cfg.notas; i++) {
+            const delay = cfg.notas === 1 ? 40 : Math.floor((i * (cfg.ms * 0.78)) / (cfg.notas - 1));
+            const nota = cfg.glyph[i % cfg.glyph.length];
+            const freq = cfg.escala[i % cfg.escala.length];
+            const tid = setTimeout(() => {
+                if (!casteandoActivo || castSkillPendiente !== skillId) return;
+                const a = avatarLocalIlus();
+                const e = escenaCombateActual();
+                if (a && a.active) {
+                    emitirNotaMusicalFlotante(e, a, nota, cfg.color);
+                    reproducirNotaArpa(freq, 0.25, 0.7);
+                    if (e && e.add) _ilusAnillo(e, a.x, a.y + 25, 6, 26, _ilusHexANum(cfg.color), { alpha: 0.3, dur: 480, scaleY: 0.5, depth: a.y - 1 });
+                    if (socket && socket.connected) {
+                        socket.emit('ilusionistaNotaCasteo', { nota, color: cfg.color, freq });
+                    }
+                }
+            }, delay);
+            _ilusCastTimers.push(tid);
+        }
+
+        _ilusCastEndTimer = setTimeout(() => {
+            _ilusCastTimers = [];
+            _ilusCastEndTimer = null;
+            // Seguridad: si el casteo fue cancelado/interrumpido (muerte, daño, movimiento),
+            // no se ejecuta la skill y NO se descuenta maná.
+            if (!casteandoActivo || castSkillPendiente !== skillId) return;
+            if (window._castBarInterval) { clearInterval(window._castBarInterval); window._castBarInterval = null; }
+            if (typeof destruirBarraCasteoUI === 'function') destruirBarraCasteoUI();
+            casteandoActivo = false;
+            castSkillPendiente = null;
+            _destruirAuraCasteoIlus();
+            const a = avatarLocalIlus();
+            const e = escenaCombateActual();
+            if (a && a.active) {
+                a.attacking = false;
+                const idleKey = 'ilusionista_idle_' + (a.lastDir || dir);
+                if (e && e.anims && e.anims.exists(idleKey)) a.play(idleKey, true);
+            }
+            if (playerMana < costo) { mostrarMensaje(`Maná insuficiente (${costo})`, 'error'); return; }
+            playerMana = Math.max(0, playerMana - costo);
+            actualizarStatsUI();
+            if (socket && socket.connected) socket.emit('sincronizarMana', { mana: playerMana });
+            ejecutarSkillServidor(skillId, dir);
+            const cd = COOLDOWNS_SKILLS[skillId];
+            if (cd) iniciarCooldownSkill(skillId, cd);
+        }, cfg.ms);
+    }
+
+    window.usarSkillIlusionista = function (skillId) {
+        const def = SKILLS_DATA[skillId];
+        if (!def) return;
+        if (def.esPasiva) {
+            mostrarMensaje(`[PASIVA] ${def.nombre}: ${def.descripcion}`, 'info');
+            return;
+        }
+        iniciarCasteoIlusionista(skillId);
+    };
+
+    const clonesSprites = new Map();
+    const bestiasSprites = new Map();
+    const murosSprites = new Map();
+    const trampasSprites = new Map();
+    let _ilusCastAura = null;
+    let _pulsoVivoAuraCleanup = null;
+    let _sordinaTween = null;
+    let _sordinaTimeout = null;
+    let _sordinaFin = 0;
+
+    // ═══ VFX ILUSIONISTA: épico y sutil (cristales, notas, ondas, reflejos) ═══
+    const ILUS = {
+        lila: 0xd8b4ff, violeta: 0xb388ff, profundo: 0x7a4dff,
+        celeste: 0x88ddff, hielo: 0xbfeaff, dorado: 0xffe077, ambar: 0xffc966,
+        rosa: 0xff88cc, magenta: 0xff55cc, blanco: 0xffffff,
+        azul: 0x99ccff, verde: 0x88ffcc, sombra: 0x2a0a3a
+    };
+    const ILUS_NOTAS = ['♪', '♫', '♬', '♩'];
+    const ILUS_COLORES_TEXTO = ['#d8b4ff', '#b388ff', '#88ddff', '#ffe077', '#ff88cc', '#ffffff'];
+
+    function _ilusBlend(obj) {
+        try { if (obj && obj.setBlendMode && typeof Phaser !== 'undefined' && Phaser.BlendModes) obj.setBlendMode(Phaser.BlendModes.ADD); } catch (e) {}
+        return obj;
+    }
+    function _ilusKillTweens(obj) {
+        try { if (obj && obj.scene && obj.scene.tweens) obj.scene.tweens.killTweensOf(obj); } catch (e) {}
+    }
+    function _ilusDestruirContainer(cont) {
+        if (!cont) return;
+        try { _ilusKillTweens(cont); } catch (e) {}
+        try { if (cont.list && cont.list.length) cont.list.forEach(hijo => _ilusKillTweens(hijo)); } catch (e) {}
+        try { if (cont.active !== false && cont.destroy) cont.destroy(); } catch (e) {}
+    }
+    function _ilusAnillo(esc, x, y, r0, r1, color, opts = {}) {
+        if (!esc || !esc.add) return null;
+        const dur = opts.dur || 520;
+        const alpha = opts.alpha != null ? opts.alpha : 0.5;
+        const delay = opts.delay || 0;
+        const ring = esc.add.circle(x, y, r0, color, 0);
+        ring.setStrokeStyle(opts.grosor || 2, color, alpha);
+        ring.setDepth(opts.depth != null ? opts.depth : y + 1);
+        if (opts.blend !== false) _ilusBlend(ring);
+        if (opts.scaleY) ring.setScale(1, opts.scaleY);
+        const sx = r1 / r0;
+        const sy = sx * (opts.scaleY || 1);
+        esc.tweens.add({
+            targets: ring, scaleX: sx, scaleY: sy, alpha: 0,
+            duration: dur, delay, ease: opts.ease || 'Cubic.easeOut',
+            onComplete: () => { try { ring.destroy(); } catch (e) {} }
+        });
+        return ring;
+    }
+    function _ilusFlash(esc, x, y, r, color, alpha = 0.35, dur = 300, scaleTo = 2.2, opts = {}) {
+        if (!esc || !esc.add) return null;
+        const c = esc.add.circle(x, y, r, color, alpha);
+        c.setDepth(opts.depth != null ? opts.depth : y + 2);
+        if (opts.blend !== false) _ilusBlend(c);
+        esc.tweens.add({
+            targets: c, scale: scaleTo, alpha: 0,
+            duration: dur, ease: 'Cubic.easeOut',
+            onComplete: () => { try { c.destroy(); } catch (e) {} }
+        });
+        return c;
+    }
+    function _ilusNota(esc, x, y, glyph, color, opts = {}) {
+        if (!esc || !esc.add) return null;
+        const txt = esc.add.text(x, y, glyph || '♪', {
+            fontSize: opts.fontSize || '16px',
+            fill: color || '#d8b4ff',
+            fontFamily: 'serif',
+            fontStyle: 'bold',
+            stroke: opts.stroke || '#16061f',
+            strokeThickness: opts.strokeThickness != null ? opts.strokeThickness : 2
+        }).setOrigin(0.5).setDepth(opts.depth != null ? opts.depth : y + 40);
+        if (opts.blend !== false) _ilusBlend(txt);
+        txt.setAlpha(opts.alphaIn != null ? opts.alphaIn : 0.85);
+        if (opts.scaleIn) txt.setScale(opts.scaleIn);
+        esc.tweens.add({
+            targets: txt,
+            x: x + (opts.dx || 0),
+            y: y + (opts.dy != null ? opts.dy : -34),
+            alpha: 0,
+            scale: opts.scaleOut || 1.15,
+            angle: opts.angle != null ? opts.angle : (Math.random() - 0.5) * 18,
+            duration: opts.dur || 720,
+            delay: opts.delay || 0,
+            ease: opts.ease || 'Sine.easeOut',
+            onComplete: () => { try { txt.destroy(); } catch (e) {} }
+        });
+        return txt;
+    }
+    function _ilusNotas(esc, x, y, cantidad, radio, opts = {}) {
+        if (!esc || !esc.add) return;
+        const colores = opts.colores || ILUS_COLORES_TEXTO;
+        const glyphs = opts.glyphs || ILUS_NOTAS;
+        const baseAng = opts.angulo != null ? opts.angulo : -Math.PI / 2;
+        const spread = opts.spread != null ? opts.spread : Math.PI * 2;
+        for (let i = 0; i < cantidad; i++) {
+            const ang = opts.radial === false
+                ? baseAng + (i - (cantidad - 1) / 2) * (opts.separacion != null ? opts.separacion : 0.28)
+                : baseAng + (i / Math.max(1, cantidad)) * spread + (Math.random() - 0.5) * 0.35;
+            const dist = radio * (0.55 + Math.random() * 0.45);
+            const dx = Math.cos(ang) * dist;
+            const dy = Math.sin(ang) * dist * (opts.vertical || 1) - (opts.rise || 0);
+            _ilusNota(esc, x + (Math.random() - 0.5) * 8, y + (Math.random() - 0.5) * 6, glyphs[i % glyphs.length], colores[i % colores.length], {
+                dx, dy,
+                dur: (opts.dur || 760) + Math.random() * 220,
+                delay: (opts.delay || 0) + i * (opts.stagger != null ? opts.stagger : 28),
+                fontSize: opts.fontSize || (i % 3 === 0 ? '18px' : '14px'),
+                depth: opts.depth,
+                alphaIn: opts.alphaIn
+            });
+        }
+    }
+    function _ilusChispas(esc, x, y, cantidad, radio, color, opts = {}) {
+        if (!esc || !esc.add) return;
+        for (let i = 0; i < cantidad; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const dist = radio * (0.5 + Math.random() * 0.6);
+            const r = 1.4 + Math.random() * 1.8;
+            const c = esc.add.circle(x, y, r, color, opts.alpha != null ? opts.alpha : 0.75);
+            c.setDepth(opts.depth != null ? opts.depth : y + 30);
+            _ilusBlend(c);
+            esc.tweens.add({
+                targets: c,
+                x: x + Math.cos(ang) * dist,
+                y: y + Math.sin(ang) * dist - (opts.rise || 0),
+                alpha: 0, scale: 0.4,
+                duration: (opts.dur || 520) + Math.random() * 220,
+                delay: (opts.delay || 0) + Math.random() * 120,
+                ease: 'Cubic.easeOut',
+                onComplete: () => { try { c.destroy(); } catch (e) {} }
+            });
+        }
+    }
+    function _ilusHalo(esc, x, y, rx, ry, color, alpha, opts = {}) {
+        if (!esc || !esc.add) return null;
+        const h = esc.add.ellipse(x, y, rx * 2, ry * 2, color, alpha);
+        h.setDepth(opts.depth != null ? opts.depth : y - 1);
+        if (opts.blend !== false) _ilusBlend(h);
+        if (opts.pulso) {
+            esc.tweens.add({ targets: h, alpha: alpha * 0.45, scale: 1.06, duration: opts.pulso, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        }
+        return h;
+    }
+    function _ilusPuff(esc, x, y, cantidad, radio, color, opts = {}) {
+        if (!esc || !esc.add) return;
+        for (let i = 0; i < cantidad; i++) {
+            const ang = (i / Math.max(1, cantidad)) * Math.PI * 2 + Math.random() * 0.5;
+            const dist = radio * (0.6 + Math.random() * 0.4);
+            const c = esc.add.circle(x + (Math.random() - 0.5) * 8, y - 8 + (Math.random() - 0.5) * 8, opts.r0 || 5, color, opts.alpha != null ? opts.alpha : 0.35);
+            c.setDepth(opts.depth != null ? opts.depth : y + 12);
+            if (opts.blend !== false) _ilusBlend(c);
+            esc.tweens.add({
+                targets: c,
+                x: x + Math.cos(ang) * dist,
+                y: y - 8 + Math.sin(ang) * dist * 0.7 - (opts.rise || 8),
+                scale: opts.scaleTo || 1.9, alpha: 0,
+                duration: (opts.dur || 520) + Math.random() * 160,
+                ease: 'Cubic.easeOut',
+                onComplete: () => { try { c.destroy(); } catch (e) {} }
+            });
+        }
+    }
+    function _ilusDirAngulo(dir) {
+        return dir === 'Derecha' ? 0 : (dir === 'Izquierda' ? Math.PI : (dir === 'Arriba' ? -Math.PI / 2 : Math.PI / 2));
+    }
+    function _ilusDirVec(dir) {
+        return dir === 'Derecha' ? { x: 1, y: 0 } : (dir === 'Izquierda' ? { x: -1, y: 0 } : (dir === 'Arriba' ? { x: 0, y: -1 } : { x: 0, y: 1 }));
+    }
+    function _ilusHexANum(hex) {
+        const n = parseInt(String(hex || '#d8b4ff').replace('#', ''), 16);
+        return isNaN(n) ? ILUS.lila : n;
+    }
+    function _crearAuraCasteoIlus(esc, av, colorHex) {
+        _destruirAuraCasteoIlus();
+        if (!esc || !esc.add || !av) return;
+        const col = _ilusHexANum(colorHex);
+        // Elipse del casteo: a la altura EXACTA de los pies (los frames del clérigo/ilusionista
+        // tienen los pies en la fila ~100 de 128 y el origen es 0.6, así que quedan en y + ~24).
+        const aura = esc.add.ellipse(av.x, av.y + 25, 66, 26, col, 0.16);
+        aura.setDepth(av.y - 2);
+        _ilusBlend(aura);
+        _ilusCastAura = aura;
+        if (esc.tweens) {
+            esc.tweens.add({ targets: aura, alpha: 0.3, scaleX: 1.12, scaleY: 1.12, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        }
+    }
+    function _destruirAuraCasteoIlus() {
+        if (!_ilusCastAura) return;
+        _ilusKillTweens(_ilusCastAura);
+        try { if (_ilusCastAura.active) _ilusCastAura.destroy(); } catch (e) {}
+        _ilusCastAura = null;
+    }
+
+    // Ataque básico: arco de onda sonora + notas (sutil, no tapa la acción)
+    window.vfxAtaqueBasicoIlusionista = function (esc, entidad, dir) {
+        if (!esc || !esc.add || !entidad) return;
+        const d = dir || entidad.lastDir || 'Abajo';
+        const ang = _ilusDirAngulo(d);
+        const v = _ilusDirVec(d);
+        const ox = entidad.x, oy = entidad.y - 10;
+        for (let k = 0; k < 2; k++) {
+            const g = esc.add.graphics().setPosition(ox, oy).setDepth(oy + 45);
+            g.lineStyle(k === 0 ? 3 : 1.5, k === 0 ? ILUS.celeste : ILUS.lila, k === 0 ? 0.22 : 0.55);
+            g.beginPath();
+            g.arc(0, 0, 26 + k * 7, ang - 0.62, ang + 0.62, false);
+            g.strokePath();
+            _ilusBlend(g);
+            esc.tweens.add({
+                targets: g, scale: 1.35 + k * 0.1, alpha: 0,
+                duration: 230 + k * 70, ease: 'Cubic.easeOut',
+                onComplete: () => { try { g.destroy(); } catch (e) {} }
+            });
+        }
+        _ilusFlash(esc, ox + v.x * 30, oy + v.y * 30, 5, ILUS.lila, 0.35, 220, 2.0);
+        _ilusNotas(esc, ox + v.x * 26, oy + v.y * 26, 2, 26, {
+            radial: false, angulo: ang, separacion: 0.34, rise: 8,
+            colores: ['#d8b4ff', '#88ddff', '#ffffff'], dur: 430, stagger: 40, fontSize: '15px'
+        });
+    };
+    window.vfxImpactoIlusionista = function (esc, x, y) {
+        if (!esc || !esc.add) return;
+        _ilusAnillo(esc, x, y, 6, 26, ILUS.lila, { alpha: 0.55, dur: 300, grosor: 1.5, depth: y + 46 });
+        _ilusNotas(esc, x, y - 6, 2, 20, { radial: true, colores: ['#ffffff', '#d8b4ff'], dur: 430, fontSize: '13px' });
+    };
+
+    function registrarHandlersIlusionista() {
+        if (typeof socket === 'undefined' || !socket) { setTimeout(registrarHandlersIlusionista, 300); return; }
+
+        socket.on('ilusionistaNotaCasteo', (data) => {
+            if (!data || data.id === socket.id) return;
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            let entidad = { x: data.x, y: data.y };
+            if (typeof otherPlayers !== 'undefined' && otherPlayers) {
+                const o = otherPlayers.getChildren().find(x => x.id === data.id);
+                if (o) entidad = o;
+            }
+            emitirNotaMusicalFlotante(esc, entidad, data.nota || '♪', data.color || '#d8b4ff');
+            if (esc.add) _ilusAnillo(esc, entidad.x, entidad.y + 4, 6, 22, _ilusHexANum(data.color), { alpha: 0.3, dur: 420, scaleY: 0.5, depth: entidad.y - 1 });
+            const av = avatarLocalIlus();
+            if (av) {
+                const d = Math.hypot(entidad.x - av.x, entidad.y - av.y);
+                if (d < 500) reproducirNotaArpa(data.freq || 523.25, 0.14 * Math.max(0.2, 1 - d / 500), 0.55);
+            }
+        });
+
+        socket.on('ilusionistaTexto', (data) => {
+            const esc = escenaActivaIlus(data && data.mapa);
+            if (!esc || !data) return;
+            const t = esc.add.text(data.x, data.y, data.texto, {
+                fontSize: '13px', fill: data.color || '#ffffff', fontFamily: 'monospace',
+                fontStyle: 'bold', stroke: '#000', strokeThickness: 3
+            }).setOrigin(0.5).setDepth(260000).setScale(0.82);
+            esc.tweens.add({ targets: t, y: data.y - 34, alpha: 0, scale: 1, duration: 1050, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
+            if (/CORTE VELADO/i.test(String(data.texto || ''))) {
+                // Tajo velado: dos líneas finas cruzadas + destello rosa + notas
+                for (let i = 0; i < 2; i++) {
+                    const g = esc.add.graphics().setPosition(data.x, data.y + 10).setDepth(260001);
+                    g.lineStyle(i === 0 ? 4 : 1.5, i === 0 ? ILUS.rosa : ILUS.blanco, i === 0 ? 0.32 : 0.85);
+                    const a = i === 0 ? -0.62 : 0.62;
+                    g.lineBetween(Math.cos(a) * -32, Math.sin(a) * -32, Math.cos(a) * 32, Math.sin(a) * 32);
+                    _ilusBlend(g);
+                    esc.tweens.add({ targets: g, scale: 1.25, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => { try { g.destroy(); } catch (e) {} } });
+                }
+                _ilusAnillo(esc, data.x, data.y + 10, 8, 42, ILUS.magenta, { alpha: 0.5, dur: 380, depth: data.y + 30 });
+                _ilusNotas(esc, data.x, data.y + 2, 3, 28, { colores: ['#ff88cc', '#ffd6ff', '#d8b4ff'], dur: 560, fontSize: '14px' });
+            }
+        });
+
+        socket.on('ilusionistaClonSpawn', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const dirMap = { Arriba: 'up', Abajo: 'down', Izquierda: 'left', Derecha: 'right' };
+            const key = `ilusionista_idle_${dirMap[data.dir] || 'down'}_1`;
+            // Reflejo al aparecer: columna tenue, ondas de espejo y notas
+            const col = esc.add.rectangle(data.x, data.y - 24, 26, 64, 0xbbddff, 0.16).setDepth(data.y + 2);
+            _ilusBlend(col);
+            esc.tweens.add({ targets: col, scaleX: 0.35, alpha: 0, duration: 620, ease: 'Cubic.easeOut', onComplete: () => { try { col.destroy(); } catch (e) {} } });
+            _ilusAnillo(esc, data.x, data.y + 6, 10, 44, ILUS.celeste, { alpha: 0.55, dur: 520, scaleY: 0.42, depth: data.y - 1 });
+            _ilusAnillo(esc, data.x, data.y + 6, 6, 32, ILUS.lila, { alpha: 0.45, dur: 460, delay: 90, scaleY: 0.42, depth: data.y - 1 });
+            _ilusNotas(esc, data.x, data.y - 16, 3, 30, { radial: true, colores: ['#bbddff', '#d8b4ff', '#ffffff'], dur: 760, rise: 12 });
+            _ilusChispas(esc, data.x, data.y - 10, 5, 30, ILUS.celeste, { dur: 480 });
+            const aura = _ilusHalo(esc, data.x, data.y + 8, 24, 10, 0xaaddff, 0.2, { pulso: 900, depth: data.y - 2 });
+            const avL = avatarLocalIlus();
+            const clonScX = (avL && avL.scaleX) ? avL.scaleX : 1.2;
+            const clonScY = (avL && avL.scaleY) ? avL.scaleY : 1.0;
+            const sp = esc.add.sprite(data.x, data.y, esc.textures.exists(key) ? key : 'ilusionista_idle_down_1')
+                .setScale(clonScX, clonScY).setOrigin(0.5, 0.6).setAlpha(0.68).setTint(0xaaddff).setDepth(data.y);
+            if (esc.anims && esc.anims.exists('ilusionista_idle_' + (data.dir || 'Abajo'))) sp.play('ilusionista_idle_' + (data.dir || 'Abajo'), true);
+            const lbl = esc.add.text(data.x, data.y - 46, '♪ Clon', { fontSize: '9px', fill: '#bbddff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5);
+            esc.tweens.add({ targets: sp, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
+            clonesSprites.set(data.id, { sp, lbl, aura, mapa: data.mapa });
+        });
+
+        socket.on('ilusionistaClonDano', (data) => {
+            const c = clonesSprites.get(data.id);
+            if (c && c.sp && c.sp.active) {
+                c.sp.setTint(0xffffff);
+                setTimeout(() => { if (c.sp && c.sp.active) c.sp.setTint(0xaaddff); }, 120);
+                const esc = escenaActivaIlus((data && data.mapa) || c.mapa);
+                if (esc && esc.add) _ilusChispas(esc, c.sp.x, c.sp.y - 8, 4, 22, ILUS.celeste, { dur: 360, alpha: 0.8 });
+            }
+        });
+
+        socket.on('ilusionistaClonDestroy', (data) => {
+            const c = clonesSprites.get(data.id);
+            const esc = escenaActivaIlus((data && data.mapa) || (c && c.mapa));
+            let cx = data && data.x, cy = data && data.y;
+            if (c) {
+                if (c.sp && c.sp.active) { cx = c.sp.x; cy = c.sp.y; }
+                clonesSprites.delete(data.id);
+                if (c.aura) { _ilusKillTweens(c.aura); try { if (c.aura.active) c.aura.destroy(); } catch (e) {} }
+                if (c.sp) { _ilusKillTweens(c.sp); try { if (c.sp.active) c.sp.destroy(); } catch (e) {} }
+                if (c.lbl && c.lbl.active) c.lbl.destroy();
+            }
+            if (esc && cx != null) {
+                const razon = (data && data.razon) || 'expira';
+                const col = razon === 'estallido' ? ILUS.dorado : (razon === 'requiem' ? ILUS.magenta : (razon === 'roto' ? ILUS.celeste : ILUS.lila));
+                const cssCol = razon === 'estallido' ? '#ffe077' : (razon === 'requiem' ? '#ff88cc' : (razon === 'roto' ? '#88ddff' : '#d8b4ff'));
+                _ilusAnillo(esc, cx, cy + 6, 8, 34, col, { alpha: 0.5, dur: 420, scaleY: 0.6, depth: cy - 1 });
+                _ilusPuff(esc, cx, cy - 6, 4, 24, col, { dur: 420, alpha: 0.25, r0: 4 });
+                _ilusNotas(esc, cx, cy - 14, 2, 22, { colores: [cssCol, '#ffffff'], dur: 600, fontSize: '14px' });
+            }
+        });
+
+        socket.on('ilusionistaSaltoExec', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            const av = avatarLocalIlus();
+            if (data.playerId === socket.id) {
+                if (av && av.active) av.setPosition(data.playerX, data.playerY);
+            }
+            const c = clonesSprites.get(data.clonId);
+            if (c && c.sp && c.sp.active) {
+                c.sp.setPosition(data.clonX, data.clonY).setDepth(data.clonY);
+                if (c.lbl && c.lbl.active) c.lbl.setPosition(data.clonX, data.clonY - 46).setDepth(data.clonY + 5);
+                if (c.aura && c.aura.active) c.aura.setPosition(data.clonX, data.clonY + 8).setDepth(data.clonY - 2);
+            }
+            if (!esc || !esc.add) return;
+            const x1 = data.playerX, y1 = data.playerY, x2 = data.clonX, y2 = data.clonY;
+            // Hilo de luz entre origen y destino
+            const g = esc.add.graphics().setDepth(Math.max(y1, y2) + 30);
+            g.lineStyle(6, ILUS.celeste, 0.10); g.lineBetween(x1, y1 - 6, x2, y2 - 6);
+            g.lineStyle(2, ILUS.lila, 0.45); g.lineBetween(x1, y1 - 6, x2, y2 - 6);
+            g.lineStyle(1, ILUS.blanco, 0.7); g.lineBetween(x1, y1 - 6, x2, y2 - 6);
+            _ilusBlend(g);
+            esc.tweens.add({ targets: g, alpha: 0, duration: 420, ease: 'Cubic.easeOut', onComplete: () => { try { g.destroy(); } catch (e) {} } });
+            // Anillos, destellos y chispas en ambos extremos
+            [{ x: x1, y: y1 }, { x: x2, y: y2 }].forEach((pt, i) => {
+                _ilusAnillo(esc, pt.x, pt.y + 6, 8, 38, ILUS.celeste, { alpha: 0.55, dur: 460, delay: i * 70, scaleY: 0.5, depth: pt.y - 1 });
+                _ilusFlash(esc, pt.x, pt.y - 8, 10, ILUS.lila, 0.32, 320, 2.0);
+                _ilusChispas(esc, pt.x, pt.y - 10, 4, 26, ILUS.celeste, { dur: 420 });
+            });
+            // Notas viajando de un punto al otro
+            const dx = x2 - x1, dy = y2 - y1;
+            const dist = Math.hypot(dx, dy) || 1;
+            const nx = -dy / dist, ny = dx / dist;
+            for (let i = 0; i < 5; i++) {
+                const t = i / 4;
+                _ilusNota(esc, x1 + dx * t, y1 + dy * t - 8, ILUS_NOTAS[i % ILUS_NOTAS.length], i % 2 ? '#88ddff' : '#d8b4ff', {
+                    dx: dx * 0.22 + nx * (i % 2 ? 10 : -10), dy: dy * 0.22 + ny * (i % 2 ? 10 : -10) - 6,
+                    dur: 620, delay: i * 45, fontSize: '14px', alphaIn: 0.7
+                });
+            }
+            // Fantasmas tenues del avatar en origen y destino
+            const texKey = (av && av.texture && av.texture.key) ? av.texture.key : 'ilusionista_idle_down_1';
+            if (esc.textures && esc.textures.exists(texKey)) {
+                [{ x: x1, y: y1 }, { x: x2, y: y2 }].forEach((pt, i) => {
+                    const gScX = (av && av.scaleX) ? av.scaleX : 1.2;
+                    const gScY = (av && av.scaleY) ? av.scaleY : 1.0;
+                    const ghost = esc.add.image(pt.x, pt.y, texKey).setScale(gScX, gScY).setOrigin(0.5, 0.6).setAlpha(0.32).setTint(0xaaddff).setDepth(pt.y - 1);
+                    _ilusBlend(ghost);
+                    esc.tweens.add({ targets: ghost, scaleX: gScX * 1.06, scaleY: gScY * 1.06, alpha: 0, duration: 380, delay: i * 60, onComplete: () => { try { ghost.destroy(); } catch (e) {} } });
+                });
+            }
+        });
+
+        socket.on('ilusionistaOndaCegadora', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const r = data.radio || 180;
+            // Onda de choque en capas doradas y lilas
+            _ilusAnillo(esc, data.x, data.y + 4, 14, r, ILUS.dorado, { alpha: 0.55, dur: 560, grosor: 3, depth: data.y - 1 });
+            _ilusAnillo(esc, data.x, data.y + 4, 10, r * 0.82, ILUS.blanco, { alpha: 0.45, dur: 480, delay: 70, grosor: 2, depth: data.y - 1 });
+            _ilusAnillo(esc, data.x, data.y + 4, 8, r * 0.62, ILUS.lila, { alpha: 0.5, dur: 440, delay: 130, grosor: 2, depth: data.y - 1 });
+            _ilusFlash(esc, data.x, data.y - 8, 16, 0xfff2aa, 0.35, 360, 2.6);
+            _ilusPuff(esc, data.x, data.y - 8, 5, r * 0.32, ILUS.dorado, { dur: 500, alpha: 0.22, r0: 6 });
+            _ilusNotas(esc, data.x, data.y - 14, 10, r * 0.72, { colores: ['#fff2aa', '#ffe077', '#d8b4ff', '#ffffff'], dur: 820, stagger: 22 });
+            _ilusChispas(esc, data.x, data.y - 8, 10, r * 0.6, ILUS.dorado, { dur: 620, alpha: 0.8 });
+        });
+
+        socket.on('ilusionistaConoMiedo', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const ang = _ilusDirAngulo(data.dir);
+            const rango = data.rango || 220;
+            const g = esc.add.graphics().setPosition(data.x, data.y).setDepth(data.y + 12);
+            // Capas del cono: relleno tenue, aristas finas y arcos internos
+            g.fillStyle(0xaa66ff, 0.10);
+            g.slice(0, 0, rango, ang - 0.65, ang + 0.65, false); g.fillPath();
+            g.fillStyle(0xc9a0ff, 0.07);
+            g.slice(0, 0, rango * 0.72, ang - 0.65, ang + 0.65, false); g.fillPath();
+            g.lineStyle(2, 0xd8b4ff, 0.5);
+            g.beginPath(); g.arc(0, 0, rango, ang - 0.65, ang + 0.65, false); g.strokePath();
+            g.lineStyle(1.2, 0xaa66ff, 0.35);
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(ang - 0.65) * rango, Math.sin(ang - 0.65) * rango); g.strokePath();
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(ang + 0.65) * rango, Math.sin(ang + 0.65) * rango); g.strokePath();
+            g.beginPath(); g.arc(0, 0, rango * 0.62, ang - 0.65, ang + 0.65, false); g.strokePath();
+            g.beginPath(); g.arc(0, 0, rango * 0.34, ang - 0.65, ang + 0.65, false); g.strokePath();
+            _ilusBlend(g);
+            g.setScale(0.82); g.setAlpha(0.95);
+            esc.tweens.add({ targets: g, scale: 1.04, alpha: 0, duration: 560, ease: 'Cubic.easeOut', onComplete: () => { try { g.destroy(); } catch (e) {} } });
+            // Notas fantasma que huyen por el cono
+            const vx = Math.cos(ang), vy = Math.sin(ang);
+            _ilusNotas(esc, data.x + vx * 30, data.y + vy * 30 - 8, 6, rango * 0.62, {
+                radial: false, angulo: ang, separacion: 0.2, vertical: 0.8, rise: 6,
+                colores: ['#c9a0ff', '#aa66ff', '#d8b4ff', '#ffffff'], dur: 760, stagger: 35, fontSize: '15px'
+            });
+            _ilusChispas(esc, data.x + vx * 26, data.y + vy * 26 - 8, 5, 34, ILUS.violeta, { dur: 480 });
+        });
+
+        socket.on('ilusionistaHiloPsiquico', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const x1 = data.x1, y1 = data.y1, x2 = data.x2, y2 = data.y2;
+            const dx = x2 - x1, dy = y2 - y1;
+            const dist = Math.hypot(dx, dy) || 1;
+            const nx = -dy / dist, ny = dx / dist;
+            const segs = 10;
+            const g = esc.add.graphics().setDepth(Math.max(y1, y2) + 40);
+            const dibujar = (amp, ancho, color, alpha) => {
+                g.lineStyle(ancho, color, alpha);
+                g.beginPath();
+                for (let i = 0; i <= segs; i++) {
+                    const t = i / segs;
+                    const off = Math.sin(t * Math.PI) * amp * Math.sin(t * Math.PI * 3);
+                    const px = x1 + dx * t + nx * off;
+                    const py = y1 + dy * t + ny * off;
+                    if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+                }
+                g.strokePath();
+            };
+            dibujar(7, 7, 0xd899ff, 0.10);
+            dibujar(5, 3, 0xe088ff, 0.42);
+            dibujar(3, 1.2, 0xffffff, 0.85);
+            _ilusBlend(g);
+            esc.tweens.add({ targets: g, alpha: 0, duration: 480, ease: 'Cubic.easeOut', onComplete: () => { try { g.destroy(); } catch (e) {} } });
+            // Pulso viajando por el hilo
+            for (let k = 0; k < 3; k++) {
+                const dot = esc.add.circle(x1, y1, 3.2, 0xffffff, 0.85).setDepth(Math.max(y1, y2) + 41);
+                _ilusBlend(dot);
+                esc.tweens.add({
+                    targets: dot, x: x2, y: y2, alpha: 0.2, scale: 1.8,
+                    duration: 300 + k * 40, delay: k * 70, ease: 'Sine.easeIn',
+                    onComplete: () => { try { dot.destroy(); } catch (e) {} }
+                });
+            }
+            // Impacto en el objetivo
+            _ilusAnillo(esc, x2, y2, 6, 26, ILUS.lila, { alpha: 0.6, dur: 340, delay: 240, grosor: 1.5, depth: y2 + 42 });
+            _ilusNotas(esc, x2, y2 - 8, 3, 24, { colores: ['#ffffff', '#e088ff', '#d8b4ff'], dur: 520, delay: 220, fontSize: '14px' });
+        });
+
+        socket.on('ilusionistaBestiaSpawn', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            _ilusAnillo(esc, data.x, data.y + 6, 8, 34, 0xc066ff, { alpha: 0.5, dur: 520, scaleY: 0.45, depth: data.y - 1 });
+            _ilusPuff(esc, data.x, data.y - 4, 5, 26, 0x220033, { dur: 600, alpha: 0.4, r0: 7, blend: false });
+            _ilusChispas(esc, data.x, data.y - 6, 4, 22, 0xc066ff, { dur: 520 });
+            const aura = _ilusHalo(esc, data.x, data.y + 6, 20, 9, 0xc066ff, 0.28, { pulso: 700, depth: data.y - 2 });
+            const c = esc.add.circle(data.x, data.y, 16, 0x1a0528, 0.9).setDepth(data.y);
+            c.setStrokeStyle(2.5, 0xc066ff, 0.9);
+            const ojoL = esc.add.circle(data.x - 5, data.y - 3, 2, 0xe6c8ff, 0.9).setDepth(data.y + 1);
+            const ojoR = esc.add.circle(data.x + 5, data.y - 3, 2, 0xe6c8ff, 0.9).setDepth(data.y + 1);
+            _ilusBlend(ojoL); _ilusBlend(ojoR);
+            const lbl = esc.add.text(data.x, data.y - 26, 'Sombra', { fontSize: '9px', fill: '#dd99ff', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5);
+            esc.tweens.add({ targets: c, scale: 1.16, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+            bestiasSprites.set(data.id, { c, aura, lbl, ojoL, ojoR, mapa: data.mapa, lastTrail: 0 });
+        });
+
+        socket.on('ilusionistaBestiaMoved', (data) => {
+            const b = bestiasSprites.get(data.id);
+            if (!b || !b.c || !b.c.active) return;
+            const esc = escenaActivaIlus(data.mapa || b.mapa);
+            const ahora = Date.now();
+            if (esc && esc.add && ahora - (b.lastTrail || 0) > 110) {
+                b.lastTrail = ahora;
+                const w = esc.add.circle(b.c.x, b.c.y, 8, 0x2a0a3a, 0.32).setDepth(b.c.y - 2);
+                esc.tweens.add({ targets: w, scale: 0.3, alpha: 0, duration: 420, onComplete: () => { try { w.destroy(); } catch (e) {} } });
+            }
+            b.c.setPosition(data.x, data.y).setDepth(data.y);
+            if (b.aura && b.aura.active) b.aura.setPosition(data.x, data.y + 6).setDepth(data.y - 2);
+            if (b.lbl && b.lbl.active) b.lbl.setPosition(data.x, data.y - 26).setDepth(data.y + 5);
+            if (b.ojoL && b.ojoL.active) b.ojoL.setPosition(data.x - 5, data.y - 3).setDepth(data.y + 1);
+            if (b.ojoR && b.ojoR.active) b.ojoR.setPosition(data.x + 5, data.y - 3).setDepth(data.y + 1);
+        });
+
+        socket.on('ilusionistaBestiaBite', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const tx = data.targetX, ty = data.targetY;
+            // Zarpazo: tres trazos finos
+            const g = esc.add.graphics().setDepth(ty + 46);
+            for (let i = 0; i < 3; i++) {
+                g.lineStyle(i === 1 ? 3 : 1.5, i === 1 ? 0xe6c8ff : 0xc066ff, i === 1 ? 0.75 : 0.5);
+                g.beginPath();
+                const off = (i - 1) * 9;
+                g.moveTo(tx - 18 + off, ty - 16);
+                g.lineTo(tx - 4 + off, ty);
+                g.lineTo(tx - 14 + off, ty + 16);
+                g.strokePath();
+            }
+            _ilusBlend(g);
+            esc.tweens.add({ targets: g, alpha: 0, duration: 280, ease: 'Cubic.easeOut', onComplete: () => { try { g.destroy(); } catch (e) {} } });
+            _ilusAnillo(esc, tx, ty, 6, 22, 0xc066ff, { alpha: 0.5, dur: 300, grosor: 1.5, depth: ty + 44 });
+            _ilusChispas(esc, tx, ty - 4, 3, 20, 0xdd99ff, { dur: 360 });
+        });
+
+        socket.on('ilusionistaBestiaDestroy', (data) => {
+            const b = bestiasSprites.get(data.id);
+            if (b) {
+                bestiasSprites.delete(data.id);
+                const esc = escenaActivaIlus((data && data.mapa) || b.mapa);
+                if (esc && esc.add && b.c && b.c.active) {
+                    _ilusPuff(esc, b.c.x, b.c.y - 4, 4, 22, 0x2a0a3a, { dur: 460, alpha: 0.35, r0: 6, blend: false });
+                    _ilusAnillo(esc, b.c.x, b.c.y + 4, 6, 26, 0xc066ff, { alpha: 0.4, dur: 380, scaleY: 0.5, depth: b.c.y - 1 });
+                }
+                if (b.aura) { _ilusKillTweens(b.aura); try { if (b.aura.active) b.aura.destroy(); } catch (e) {} }
+                if (b.c) { _ilusKillTweens(b.c); try { if (b.c.active) b.c.destroy(); } catch (e) {} }
+                if (b.ojoL && b.ojoL.active) b.ojoL.destroy();
+                if (b.ojoR && b.ojoR.active) b.ojoR.destroy();
+                if (b.lbl && b.lbl.active) b.lbl.destroy();
+            }
+        });
+
+        socket.on('ilusionistaRequiemBoom', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const x = data.x, y = data.y, r = data.radio || 190;
+            // Eclipse oscuro que se expande + ondas de luz rosadas/violetas
+            const eclipse = esc.add.circle(x, y + 4, 20, 0x16031f, 0.5).setDepth(y - 2);
+            esc.tweens.add({ targets: eclipse, scale: r / 20, alpha: 0, duration: 680, ease: 'Cubic.easeOut', onComplete: () => { try { eclipse.destroy(); } catch (e) {} } });
+            _ilusAnillo(esc, x, y + 4, 16, r, ILUS.magenta, { alpha: 0.55, dur: 640, grosor: 3, depth: y - 1 });
+            _ilusAnillo(esc, x, y + 4, 12, r * 0.8, ILUS.violeta, { alpha: 0.45, dur: 560, delay: 90, grosor: 2, depth: y - 1 });
+            _ilusAnillo(esc, x, y + 4, 8, r * 0.55, 0xffd6ff, { alpha: 0.4, dur: 480, delay: 170, grosor: 2, depth: y - 1 });
+            // Columna de luz tenue
+            const col = esc.add.rectangle(x, y - 44, 22, 110, 0xff88dd, 0.16).setDepth(y + 40);
+            _ilusBlend(col);
+            esc.tweens.add({ targets: col, scaleX: 0.35, scaleY: 1.25, alpha: 0, duration: 560, ease: 'Cubic.easeOut', onComplete: () => { try { col.destroy(); } catch (e) {} } });
+            _ilusFlash(esc, x, y - 8, 18, 0xff88dd, 0.34, 380, 2.8);
+            // Notas ascendentes alrededor
+            _ilusNotas(esc, x, y - 12, 10, r * 0.62, { colores: ['#ff55cc', '#d8b4ff', '#aa66ff', '#ffd6ff', '#ffffff'], dur: 980, stagger: 28, rise: 34 });
+            _ilusChispas(esc, x, y - 8, 12, r * 0.55, 0xff88dd, { dur: 720, alpha: 0.8 });
+            try { if (esc.cameras && esc.cameras.main) esc.cameras.main.shake(160, 0.0018); } catch (e) {}
+        });
+
+        socket.on('ilusionistaSordinaOk', (data) => {
+            const av = avatarLocalIlus();
+            const esc = escenaCombateActual();
+            const dur = (data && data.duracion) || 6000;
+            if (esc && esc.add && av) {
+                _ilusPuff(esc, av.x, av.y - 6, 6, 34, 0x9a7bd0, { dur: 560, alpha: 0.26, r0: 5 });
+                _ilusAnillo(esc, av.x, av.y + 6, 10, 46, ILUS.lila, { alpha: 0.45, dur: 480, scaleY: 0.45, depth: av.y - 1 });
+                _ilusNota(esc, av.x, av.y - 36, '♪', '#ccccff', { dx: 6, dy: -26, dur: 780, fontSize: '17px', alphaIn: 0.6 });
+            }
+            if (av && av.active) {
+                if (_sordinaTween) { try { _sordinaTween.stop(); } catch (e) {} _sordinaTween = null; }
+                av.setAlpha(0.28);
+                if (av.scene && av.scene.tweens) {
+                    _sordinaTween = av.scene.tweens.add({ targets: av, alpha: 0.22, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+                }
+            }
+            mostrarMensaje('Sordina activa: invisible', 'exito');
+            _sordinaFin = Date.now() + dur;
+            if (_sordinaTimeout) clearTimeout(_sordinaTimeout);
+            _sordinaTimeout = setTimeout(() => {
+                _sordinaTimeout = null;
+                if (Date.now() < _sordinaFin) return;
+                const a = avatarLocalIlus();
+                const e2 = escenaCombateActual();
+                if (_sordinaTween) { try { _sordinaTween.stop(); } catch (err) {} _sordinaTween = null; }
+                if (a && a.active) {
+                    a.setAlpha(1);
+                    if (e2 && e2.add) {
+                        _ilusPuff(e2, a.x, a.y - 6, 5, 28, 0x9a7bd0, { dur: 480, alpha: 0.22, r0: 4 });
+                        _ilusAnillo(e2, a.x, a.y + 6, 8, 34, ILUS.lila, { alpha: 0.4, dur: 400, scaleY: 0.45, depth: a.y - 1 });
+                    }
+                }
+                if (socket && socket.connected) socket.emit('desactivarSigilo');
+            }, dur);
+        });
+
+        // Si el sigilo se rompe antes (p. ej. Corte Velado), restaurar la opacidad local
+        socket.on('jugadorSigilo', (data) => {
+            if (!data || data.id !== socket.id || data.activo) return;
+            if (_sordinaTween) { try { _sordinaTween.stop(); } catch (e) {} _sordinaTween = null; }
+            if (_sordinaTimeout) { clearTimeout(_sordinaTimeout); _sordinaTimeout = null; }
+            const av = avatarLocalIlus();
+            if (av && av.active) av.setAlpha(1);
+        });
+
+        socket.on('ilusionistaDisfraz', (data) => {
+            if (!data || !data.objetivo) return;
+            const esc = escenaActivaIlus(data.mapa);
+            if (data.id === socket.id) {
+                const av = avatarLocalIlus();
+                if (av && av.active) {
+                    av.setTint(0xcc99ff);
+                    setTimeout(() => { if (av && av.active) av.clearTint(); }, data.duracion || 12000);
+                    if (esc && esc.add) {
+                        _ilusAnillo(esc, av.x, av.y + 6, 10, 42, ILUS.celeste, { alpha: 0.5, dur: 520, scaleY: 0.5, depth: av.y - 1 });
+                        _ilusAnillo(esc, av.x, av.y + 6, 6, 30, ILUS.lila, { alpha: 0.45, dur: 460, delay: 90, scaleY: 0.5, depth: av.y - 1 });
+                        _ilusNota(esc, av.x + 14, av.y - 40, '♪', '#ddaaff', { dx: 8, dy: -24, dur: 780, fontSize: '16px' });
+                        _ilusChispas(esc, av.x, av.y - 12, 5, 28, ILUS.lila, { dur: 480 });
+                    }
+                }
+                mostrarMensaje(`Voz Falsa: imitando a ${data.objetivo.nombre}`, 'exito');
+            } else if (esc && esc.add) {
+                // Otros jugadores ven un breve reflejo en el lugar del disfrazado
+                let ox = data.x, oy = data.y;
+                if (typeof otherPlayers !== 'undefined' && otherPlayers) {
+                    const o = otherPlayers.getChildren().find(x => x.id === data.id);
+                    if (o) { ox = o.x; oy = o.y; }
+                }
+                if (ox != null) {
+                    _ilusAnillo(esc, ox, oy + 6, 8, 34, ILUS.celeste, { alpha: 0.4, dur: 460, scaleY: 0.5, depth: oy - 1 });
+                    _ilusNota(esc, ox, oy - 36, '♪', '#ddaaff', { dx: 0, dy: -22, dur: 720, fontSize: '14px', alphaIn: 0.6 });
+                }
+            }
+        });
+
+        socket.on('ilusionistaCorteVeladoOk', (data) => {
+            const av = avatarLocalIlus();
+            const esc = escenaCombateActual();
+            if (av && av.active) {
+                av.setTint(0xff66ff);
+                setTimeout(() => { if (av && av.active) av.clearTint(); }, 900);
+                if (esc && esc.add) {
+                    const d = av.lastDir || 'Abajo';
+                    const ang = _ilusDirAngulo(d);
+                    const v = _ilusDirVec(d);
+                    const g = esc.add.graphics().setPosition(av.x, av.y - 10).setDepth(av.y + 46);
+                    g.lineStyle(3, 0xff88ff, 0.55);
+                    g.beginPath(); g.arc(0, 0, 30, ang - 0.7, ang + 0.7, false); g.strokePath();
+                    g.lineStyle(1.2, 0xffffff, 0.85);
+                    g.beginPath(); g.arc(0, 0, 34, ang - 0.5, ang + 0.5, false); g.strokePath();
+                    _ilusBlend(g);
+                    esc.tweens.add({ targets: g, scale: 1.2, alpha: 0, duration: 340, ease: 'Cubic.easeOut', onComplete: () => { try { g.destroy(); } catch (e) {} } });
+                    _ilusFlash(esc, av.x + v.x * 26, av.y - 10 + v.y * 26, 6, 0xff88ff, 0.4, 280, 2.0);
+                    _ilusNota(esc, av.x + v.x * 20, av.y - 34 + v.y * 10, '♪', '#ffd6ff', { dx: v.x * 14, dy: -22, dur: 620, fontSize: '15px' });
+                }
+            }
+            mostrarMensaje(data && data.desdeInvis ? '¡Corte Velado listo (CRÍTICO x2.5)!' : 'Corte Velado preparado', 'exito');
+        });
+
+        socket.on('ilusionistaMuroSpawn', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const horiz = data.dir === 'Arriba' || data.dir === 'Abajo';
+            const largo = (data.radio || 68) * 1.9;
+            const grosor = 20;
+            const w = horiz ? largo : grosor;
+            const h = horiz ? grosor : largo;
+            const cont = esc.add.container(data.x, data.y).setDepth(data.y + 4);
+            const base = esc.add.rectangle(0, 0, w, h, 0x66ddff, 0.16);
+            base.setStrokeStyle(1.5, 0xd8f6ff, 0.55);
+            cont.add(base);
+            // Líneas de pentagrama tenues dentro del muro
+            const lineas = esc.add.graphics();
+            lineas.lineStyle(1, 0xd8b4ff, 0.4);
+            for (let i = -1; i <= 1; i++) {
+                if (horiz) {
+                    const yy = i * 5.5;
+                    lineas.beginPath(); lineas.moveTo(-largo * 0.42, yy); lineas.lineTo(largo * 0.42, yy); lineas.strokePath();
+                } else {
+                    const xx = i * 5.5;
+                    lineas.beginPath(); lineas.moveTo(xx, -largo * 0.42); lineas.lineTo(xx, largo * 0.42); lineas.strokePath();
+                }
+            }
+            _ilusBlend(lineas);
+            cont.add(lineas);
+            // Notas flotando en el muro
+            for (let i = 0; i < 3; i++) {
+                const off = (i - 1) * largo * 0.28;
+                const nota = esc.add.text(horiz ? off : (Math.random() - 0.5) * 8, horiz ? -4 : off, ILUS_NOTAS[i % ILUS_NOTAS.length], {
+                    fontSize: '13px', fill: i % 2 ? '#88eeff' : '#d8b4ff', fontFamily: 'serif', fontStyle: 'bold', stroke: '#06131f', strokeThickness: 2
+                }).setOrigin(0.5).setAlpha(0.7);
+                _ilusBlend(nota);
+                cont.add(nota);
+                esc.tweens.add({ targets: nota, y: nota.y - 16, alpha: 0, duration: 1500, delay: i * 220, ease: 'Sine.easeOut', onComplete: () => { try { nota.destroy(); } catch (e) {} } });
+            }
+            cont.setAlpha(0);
+            if (horiz) cont.setScale(1, 0.4); else cont.setScale(0.4, 1);
+            esc.tweens.add({ targets: cont, alpha: 1, scaleX: 1, scaleY: 1, duration: 280, ease: 'Cubic.easeOut' });
+            const pulso = esc.tweens.add({ targets: base, alpha: 0.26, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: 300 });
+            _ilusAnillo(esc, data.x, data.y, 8, Math.max(w, h) * 0.6, ILUS.celeste, { alpha: 0.4, dur: 420, scaleY: horiz ? 0.35 : 1, depth: data.y + 2 });
+            murosSprites.set(data.id, { cont, base, pulso, mapa: data.mapa });
+        });
+
+        socket.on('ilusionistaMuroDestroy', (data) => {
+            const m = murosSprites.get(data.id);
+            if (!m) return;
+            murosSprites.delete(data.id);
+            try { if (m.pulso) m.pulso.stop(); } catch (e) {}
+            if (m.cont && m.cont.active) {
+                const esc = m.cont.scene;
+                try { if (esc && esc.tweens) esc.tweens.killTweensOf(m.cont); } catch (e) {}
+                if (esc && esc.tweens) {
+                    esc.tweens.add({ targets: m.cont, alpha: 0, scaleY: 0.5, duration: 220, onComplete: () => _ilusDestruirContainer(m.cont) });
+                } else { _ilusDestruirContainer(m.cont); }
+            }
+        });
+
+        socket.on('ilusionistaTrampaSpawn', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const esDueno = data.ownerId === socket.id;
+            const r = data.radio || 58;
+            const cont = esc.add.container(data.x, data.y).setDepth(2);
+            // Runas sutiles (solo el dueño las ve; los demás ven una brizna casi invisible)
+            const anillo = esc.add.ellipse(0, 0, r * 2, r * 0.9, 0x88ffaa, esDueno ? 0.08 : 0.0);
+            anillo.setStrokeStyle(1.5, 0x88ffaa, esDueno ? 0.45 : 0.0);
+            _ilusBlend(anillo);
+            cont.add(anillo);
+            if (esDueno) {
+                const runas = esc.add.graphics();
+                runas.lineStyle(1.2, 0x9cffd0, 0.5);
+                for (let i = 0; i < 8; i++) {
+                    const a = (i / 8) * Math.PI * 2;
+                    const x1 = Math.cos(a) * r * 0.86, y1 = Math.sin(a) * r * 0.86 * 0.45;
+                    const x2 = Math.cos(a) * r * 0.72, y2 = Math.sin(a) * r * 0.72 * 0.45;
+                    runas.beginPath(); runas.moveTo(x1, y1); runas.lineTo(x2, y2); runas.strokePath();
+                }
+                _ilusBlend(runas);
+                cont.add(runas);
+                const centro = esc.add.text(0, 0, '♪', { fontSize: '14px', fill: '#9cffd0', fontFamily: 'serif', fontStyle: 'bold', stroke: '#04140c', strokeThickness: 2 }).setOrigin(0.5).setAlpha(0.35);
+                _ilusBlend(centro);
+                cont.add(centro);
+                esc.tweens.add({ targets: cont, alpha: 0.65, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+                esc.tweens.add({ targets: runas, angle: 360, duration: 18000, repeat: -1 });
+                esc.tweens.add({ targets: centro, angle: -360, duration: 12000, repeat: -1 });
+            }
+            trampasSprites.set(data.id, { cont, anillo, esDueno, mapa: data.mapa });
+        });
+
+        socket.on('ilusionistaTrampaDetonar', (data) => {
+            const t = trampasSprites.get(data.id);
+            if (t) {
+                trampasSprites.delete(data.id);
+                if (t.cont && t.cont.active) _ilusDestruirContainer(t.cont);
+            }
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const r = data.radio || 80;
+            _ilusAnillo(esc, data.x, data.y, 12, r, ILUS.verde, { alpha: 0.55, dur: 480, grosor: 2.5, depth: data.y - 1 });
+            _ilusAnillo(esc, data.x, data.y, 8, r * 0.7, ILUS.blanco, { alpha: 0.45, dur: 400, delay: 70, grosor: 1.5, depth: data.y - 1 });
+            _ilusFlash(esc, data.x, data.y - 4, 12, 0x88ffcc, 0.32, 320, 2.2);
+            _ilusNotas(esc, data.x, data.y - 8, 7, r * 0.7, { colores: ['#88ffcc', '#b6ffe0', '#d8b4ff', '#ffffff'], dur: 700, stagger: 26 });
+            _ilusChispas(esc, data.x, data.y - 4, 8, r * 0.6, ILUS.verde, { dur: 520 });
+        });
+
+        socket.on('ilusionistaTrampaDestroy', (data) => {
+            const t = trampasSprites.get(data.id);
+            if (!t) return;
+            trampasSprites.delete(data.id);
+            if (t.cont && t.cont.active) {
+                const esc = t.cont.scene;
+                try {
+                    if (esc && esc.tweens) {
+                        esc.tweens.killTweensOf(t.cont);
+                        esc.tweens.add({ targets: t.cont, alpha: 0, duration: 200, onComplete: () => _ilusDestruirContainer(t.cont) });
+                        return;
+                    }
+                } catch (e) {}
+                _ilusDestruirContainer(t.cont);
+            }
+        });
+
+        socket.on('ilusionistaPulsoBuff', (data) => {
+            const dur = (data && data.duracion) || 8000;
+            window._pulsoVivoFin = Date.now() + dur;
+            window._pulsoVivoVelMult = (data && data.velMult) || 1.35;
+            window._pulsoVivoAtkMult = (data && data.atkMult) || 1.35;
+            mostrarMensaje('¡Pulso Vivo! +Velocidad y Ataque', 'exito');
+            // Aura dorada sutil siguiendo al jugador mientras dura el buff
+            const esc = escenaCombateActual();
+            const av = avatarLocalIlus();
+            try { if (typeof _pulsoVivoAuraCleanup === 'function') _pulsoVivoAuraCleanup(); } catch (e) {}
+            if (esc && esc.add && av) {
+                const aura = esc.add.ellipse(av.x, av.y + 8, 62, 24, ILUS.dorado, 0.16).setDepth(av.y - 2);
+                _ilusBlend(aura);
+                const tPulso = esc.tweens.add({ targets: aura, alpha: 0.28, scaleX: 1.08, scaleY: 1.08, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+                const onUpd = () => {
+                    if (!aura || !aura.active) return;
+                    const a = avatarLocalIlus();
+                    if (a && a.active) { aura.setPosition(a.x, a.y + 8).setDepth(a.y - 2); }
+                };
+                esc.events.on('update', onUpd);
+                const notasTimer = esc.time.addEvent({
+                    delay: 1300, repeat: Math.max(0, Math.floor(dur / 1300) - 1),
+                    callback: () => {
+                        const a = avatarLocalIlus();
+                        if (a && a.active && aura && aura.active) _ilusNota(esc, a.x + (Math.random() - 0.5) * 26, a.y - 26, '♪', '#ffe077', { dx: (Math.random() - 0.5) * 12, dy: -22, dur: 700, fontSize: '13px', alphaIn: 0.55 });
+                    }
+                });
+                let miCleanup = null;
+                miCleanup = () => {
+                    try { esc.events.off('update', onUpd); } catch (e) {}
+                    try { tPulso.stop(); } catch (e) {}
+                    try { notasTimer.remove(); } catch (e) {}
+                    try { if (aura && aura.active) aura.destroy(); } catch (e) {}
+                    if (_pulsoVivoAuraCleanup === miCleanup) _pulsoVivoAuraCleanup = null;
+                };
+                _pulsoVivoAuraCleanup = miCleanup;
+                esc.time.delayedCall(dur, () => { if (_pulsoVivoAuraCleanup === miCleanup) miCleanup(); });
+            }
+        });
+
+        socket.on('ilusionistaPulsoAura', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            const r = data.radio || 200;
+            _ilusAnillo(esc, data.x, data.y + 4, 16, r, ILUS.dorado, { alpha: 0.5, dur: 640, grosor: 2.5, depth: data.y - 1 });
+            _ilusAnillo(esc, data.x, data.y + 4, 12, r * 0.78, 0xfff2aa, { alpha: 0.4, dur: 560, delay: 90, grosor: 2, depth: data.y - 1 });
+            _ilusAnillo(esc, data.x, data.y + 4, 8, r * 0.5, ILUS.ambar, { alpha: 0.4, dur: 480, delay: 170, grosor: 1.5, depth: data.y - 1 });
+            _ilusFlash(esc, data.x, data.y - 8, 14, 0xffee99, 0.3, 340, 2.4);
+            _ilusNotas(esc, data.x, data.y - 14, 8, r * 0.62, { colores: ['#ffe077', '#fff2aa', '#ffc966', '#ffffff'], dur: 860, stagger: 30 });
+            _ilusChispas(esc, data.x, data.y - 8, 8, r * 0.5, ILUS.dorado, { dur: 620 });
+        });
+
+        socket.on('ilusionistaEstado', (data) => {
+            const esc = escenaActivaIlus(data && data.mapa);
+            if (!esc || !data || !data.activo || data.x == null) return;
+            const dur = Math.max(600, data.duracion || 1200);
+            const x = data.x, y = data.y;
+            const estado = data.estado;
+            const cfg = estado === 'sueno'
+                ? { col: ILUS.azul, col2: 0x6ea8ff, css: '#cfe4ff', glyph: '☾', marca: 'Zzz', anilloY: 0.42 }
+                : estado === 'confusion'
+                ? { col: ILUS.rosa, col2: 0xd86bff, css: '#ff99ff', glyph: '?', marca: '¿?', anilloY: 0.55 }
+                : estado === 'miedo'
+                ? { col: ILUS.violeta, col2: 0x7a3dff, css: '#c9a0ff', glyph: '!', marca: '♪', anilloY: 0.5 }
+                : { col: ILUS.dorado, col2: 0xfff2aa, css: '#fff2aa', glyph: '✦', marca: '✦', anilloY: 0.5 };
+            // Aura suave + anillos en el suelo
+            _ilusAnillo(esc, x, y + 4, 10, 40, cfg.col, { alpha: 0.55, dur: Math.min(900, dur), scaleY: cfg.anilloY, depth: y - 1 });
+            _ilusAnillo(esc, x, y + 4, 6, 30, cfg.col2, { alpha: 0.4, dur: Math.min(760, dur), delay: 80, scaleY: cfg.anilloY, depth: y - 1 });
+            const halo = esc.add.circle(x, y - 10, 22, cfg.col, 0.26).setDepth(y + 12);
+            _ilusBlend(halo);
+            esc.tweens.add({ targets: halo, scale: 1.55, alpha: 0, duration: Math.min(1600, dur), ease: 'Cubic.easeOut', onComplete: () => { try { halo.destroy(); } catch (e) {} } });
+            // Icono de estado flotante durante la duración
+            const marca = esc.add.text(x, y - 48, cfg.marca, {
+                fontSize: '15px', fill: cfg.css, fontFamily: 'serif', fontStyle: 'bold',
+                stroke: '#12051c', strokeThickness: 3
+            }).setOrigin(0.5).setDepth(y + 80).setAlpha(0);
+            _ilusBlend(marca);
+            esc.tweens.add({ targets: marca, alpha: 0.9, y: y - 54, duration: 260, ease: 'Sine.easeOut' });
+            esc.tweens.add({ targets: marca, y: y - 60, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+            esc.time.delayedCall(dur, () => {
+                if (!marca || !marca.active) return;
+                esc.tweens.add({ targets: marca, alpha: 0, duration: 320, onComplete: () => { try { marca.destroy(); } catch (e) {} } });
+            });
+            if (estado === 'sueno') {
+                // Luna creciente + Zzz subiendo
+                const luna = esc.add.text(x + 16, y - 44, '☾', { fontSize: '22px', fill: '#cfe4ff', fontFamily: 'serif', fontStyle: 'bold', stroke: '#0a1830', strokeThickness: 3 }).setOrigin(0.5).setDepth(y + 82);
+                _ilusBlend(luna);
+                esc.tweens.add({ targets: luna, alpha: 0, y: y - 76, duration: 1400, ease: 'Sine.easeOut', onComplete: () => { try { luna.destroy(); } catch (e) {} } });
+                for (let i = 0; i < 4; i++) {
+                    const z = esc.add.text(x - 14 + i * 6, y - 38 - i * 4, i % 2 ? 'z' : 'Z', { fontSize: (12 + i * 3) + 'px', fill: '#bfe0ff', fontFamily: 'serif', fontStyle: 'bold', stroke: '#0a1830', strokeThickness: 2 }).setOrigin(0.5).setDepth(y + 81);
+                    _ilusBlend(z);
+                    esc.tweens.add({ targets: z, x: z.x + 16 + i * 4, y: z.y - 26, alpha: 0, duration: 1300, delay: 120 + i * 150, ease: 'Sine.easeOut', onComplete: () => { try { z.destroy(); } catch (e) {} } });
+                }
+                _ilusNotas(esc, x, y - 26, 2, 26, { colores: ['#bfe0ff', '#88aaff'], glyphs: ['♪', '♫'], dur: 900, delay: 120 });
+            } else if (estado === 'confusion') {
+                // Espiral de notas y signos rosas
+                for (let i = 0; i < 4; i++) {
+                    const ang = (i / 4) * Math.PI * 2;
+                    const q = esc.add.text(x + Math.cos(ang) * 20, y - 34 + Math.sin(ang) * 8, i % 2 ? '?' : '♪', { fontSize: '15px', fill: '#ff99ff', fontFamily: 'serif', fontStyle: 'bold', stroke: '#2a0620', strokeThickness: 2 }).setOrigin(0.5).setDepth(y + 81);
+                    _ilusBlend(q);
+                    esc.tweens.add({ targets: q, x: x + Math.cos(ang + 1.8) * 34, y: y - 46 + Math.sin(ang + 1.8) * 14, alpha: 0, duration: 980, delay: i * 90, ease: 'Sine.easeOut', onComplete: () => { try { q.destroy(); } catch (e) {} } });
+                }
+                _ilusAnillo(esc, x, y - 18, 14, 44, ILUS.rosa, { alpha: 0.35, dur: 700, grosor: 1.5, depth: y + 14 });
+            } else if (estado === 'miedo') {
+                _ilusPuff(esc, x, y - 12, 4, 30, ILUS.violeta, { dur: 600, alpha: 0.24, r0: 5 });
+                _ilusNotas(esc, x, y - 20, 3, 32, { colores: ['#c9a0ff', '#8f6bff', '#ffffff'], glyphs: ['♫', '♬', '♪'], dur: 800, rise: 16 });
+            } else {
+                // Ceguera: destello dorado tenue y chispas
+                _ilusChispas(esc, x, y - 12, 6, 30, ILUS.dorado, { dur: 560, alpha: 0.8 });
+                _ilusFlash(esc, x, y - 10, 10, 0xfff2aa, 0.28, 420, 2.0);
+            }
+        });
+    }
+    registrarHandlersIlusionista();
+})();
+</script>
 <!-- ═══ MERCADO ═══ -->
 <div id="mercado-ui" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#000; border:3px solid #fff; padding:22px; z-index:2147483647; width:640px; max-height:92vh; overflow-y:auto;">
     <h3 style="color:#fff;text-align:center;margin:0 0 14px 0;border-bottom:1px solid #fff;padding-bottom:12px;font-size:26px;">MERCADO</h3>

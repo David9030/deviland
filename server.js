@@ -133,7 +133,8 @@ const CONFIG = {
         cazador: { fuerza: 10, defensaFisica: 0, defensaMagica: 0, agilidad: 8, vitalidad: 10, attackSpeed: 1.0, baseDamage: 50, mana: 60, velocidad: 110 },
         mago: { fuerza: 5, defensaFisica: 0, defensaMagica: 40, agilidad: 7, vitalidad: 8, attackSpeed: 0.7, baseDamage: 35, mana: 150, velocidad: 100 },
         necromancer: { fuerza: 5, defensaFisica: 0, defensaMagica: 40, agilidad: 7, vitalidad: 10, attackSpeed: 0.7, baseDamage: 35, mana: 150, velocidad: 100 },
-        clerigo: { fuerza: 8, defensaFisica: 12, defensaMagica: 30, agilidad: 6, vitalidad: 12, attackSpeed: 0.8, baseDamage: 40, mana: 120, velocidad: 95 }
+        clerigo: { fuerza: 8, defensaFisica: 12, defensaMagica: 30, agilidad: 6, vitalidad: 12, attackSpeed: 0.8, baseDamage: 40, mana: 120, velocidad: 95 },
+        ilusionista: { fuerza: 5, defensaFisica: 4, defensaMagica: 32, agilidad: 10, vitalidad: 9, attackSpeed: 0.9, baseDamage: 22, mana: 160, velocidad: 112 }
     }},
     ELEMENTAL_ALIADO: { ESCALA: 0.15, RESPAWN: 45000, RANGO: 650, ALCANCE: 360, CUERPO_A_CUERPO: 65, VELOCIDAD: 110, COOLDOWN: 1300 },
     // Lobo mascota del Cazador (sincronizado por servidor)
@@ -1308,6 +1309,13 @@ function getValorEspecialidad(jugadorId, stat) {
         case 'critico':      return nivel * 0.0025;
         case 'legion':       return nivel * 0.0025;
 
+        // ═══ Ilusionista ═══
+        case 'maestroSenuelos':      return nivel;
+        case 'hipnotizador':         return nivel;
+        case 'tejedorSombras':       return nivel;
+        case 'embaucador':           return nivel;
+        case 'arquitectoEspejismos': return nivel;
+
         // ═══ Elementales (ATAQUE) — ×5 por nivel ═══
         case 'atqFuego':     return nivel * 5;
         case 'atqAgua':      return nivel * 5;
@@ -1355,7 +1363,7 @@ function recalcularMaxHp(jugadorId) {
     const bonusAc = aplicarBonusAcademia(jugadorId);
     const bonusTitulo = aplicarBonusTitulo(jugadorId);
     const hpBase = (j.className === 'BARBARO' ? 800
-                  : (j.className === 'MAGO' || j.className === 'NECROMANCER' ? 300 : (j.className === 'CABALLERO' ? 1000 : 500)))
+                  : (j.className === 'MAGO' || j.className === 'NECROMANCER' ? 300 : (j.className === 'CABALLERO' ? 1000 : (j.className === 'ILUSIONISTA' ? 420 : 500))))
                   + ((j.stats?.vitalidad || 0) * 10)
                   + (bonusAc.hp || 0)
                   + (bonusTitulo.hp || 0);
@@ -3285,6 +3293,12 @@ const ITEMS_DATA = {
     ballesta_2: { nombre: 'Ballesta++', tipo: 'ballesta', icono: 'ballesta_img', stats: { ataqueFisico: 55, velocidad: 0 }, calidad: '++', dropChance: 0.0, textoVerde: false, clasePermitida: ['CAZADOR'] },
     ballesta_3: { nombre: 'Ballesta+++', tipo: 'ballesta', icono: 'ballesta_img', stats: { ataqueFisico: 80, velocidad: 0 }, calidad: '+++', dropChance: 0.0, textoVerde: true, clasePermitida: ['CAZADOR'] },
     ballestalegendaria: { nombre: 'Ballesta Legendaria', tipo: 'ballesta', icono: 'ballestalegendaria_img', stats: { ataqueFisico: 300, velocidad: 0 }, calidad: 'LEGENDARIA', dropChance: 0.0, textoDorado: true, lootIndicator: 'yellow', clasePermitida: ['CAZADOR'] },
+    // ARPAS (exclusivas del ILUSIONISTA; poco daño directo, enfocadas en control y maná)
+    arpa: { nombre: 'Arpa', tipo: 'arpa', icono: 'arpa_img', stats: { ataqueFisico: 8, ataqueMagico: 12, manaBonus: 40, velocidad: 2 }, calidad: '', dropChance: 0.04, textoVerde: false, clasePermitida: ['ILUSIONISTA'] },
+    arpa_1: { nombre: 'Arpa+', tipo: 'arpa', icono: 'arpa_img', stats: { ataqueFisico: 12, ataqueMagico: 22, manaBonus: 65, velocidad: 3 }, calidad: '+', dropChance: 0.02, textoVerde: false, clasePermitida: ['ILUSIONISTA'] },
+    arpa_2: { nombre: 'Arpa++', tipo: 'arpa', icono: 'arpa_img', stats: { ataqueFisico: 16, ataqueMagico: 36, manaBonus: 95, velocidad: 4 }, calidad: '++', dropChance: 0.01, textoVerde: false, clasePermitida: ['ILUSIONISTA'] },
+    arpa_3: { nombre: 'Arpa+++', tipo: 'arpa', icono: 'arpa_img', stats: { ataqueFisico: 22, ataqueMagico: 55, manaBonus: 135, velocidad: 5 }, calidad: '+++', dropChance: 0.004, textoVerde: true, clasePermitida: ['ILUSIONISTA'] },
+    arpaleg: { nombre: 'Arpa del Espejismo Legendaria', tipo: 'arpa', icono: 'arpa_img', stats: { ataqueFisico: 32, ataqueMagico: 110, manaBonus: 260, velocidad: 8 }, calidad: 'LEGENDARIA', dropChance: 0.0, textoDorado: true, lootIndicator: 'yellow', clasePermitida: ['ILUSIONISTA'], efectoEspecial: 'ecoIlusorio' },
     // GEMAS (caen de cofres; se venden caras; se incrustan en armaduras). Todas parten del sprite rojo y se tiñen por código.
     rubi:     { nombre: 'Rubí',     tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'rubi',     stats: { ataqueFisico: 10 },  dropChance: 0.0, precioVenta: 5000 },
     jade:     { nombre: 'Jade',     tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'jade',     stats: { defensaFisica: 15 }, dropChance: 0.0, precioVenta: 5000 },
@@ -3325,6 +3339,7 @@ const MEJORAS_TABLA = {
     bastondesangre:          { prefijo: 'bastondesangre_',           niveles: { 1: { m: { mithril: 8, plata: 20 }, oro: 6000 },       2: { m: { mithril: 15, plata: 40, adamantium: 3 }, oro: 30000 } } },
     bastondehueso:           { prefijo: 'bastondehueso_',            niveles: { 1: { m: { mithril: 8, plata: 20 }, oro: 6000 },       2: { m: { mithril: 15, plata: 40, adamantium: 3 }, oro: 30000 } } },
     ballesta:                { prefijo: 'ballesta_',                 niveles: { 1: { m: { hierro: 25, acero: 5 }, oro: 3000 },       2: { m: { hierro: 50, acero: 15 }, oro: 12000 } } },
+    arpa:                    { prefijo: 'arpa_',                     niveles: { 1: { m: { plata: 15, cobre: 10 }, oro: 2500 },       2: { m: { plata: 35, mithril: 8 }, oro: 12000 } } },
     pico:                    { prefijo: 'pico_',                     niveles: { 1: { m: { hierro: 20, acero: 5 }, oro: 1500 },        2: { m: { hierro: 40, acero: 15, plata: 10 }, oro: 6000 } } }
 };
 
@@ -4972,7 +4987,40 @@ function generarElementales() {
 }
 function generarInvocadores() { invocadores.length = 0; for (let i = 0; i < CONFIG.INVOCADOR.CANTIDAD; i++) { const pos = posicionSpawnEnemigo(); invocadores.push({ id: 'invocador_' + (nextInvocadorId++), x: pos.x, y: pos.y, hp: CONFIG.INVOCADOR.MAX_HP, maxHp: CONFIG.INVOCADOR.MAX_HP, isAlive: true, dir: 'Abajo', estado: 'idle', attackCooldown: 0, furiaCooldown: 0, furiaActiva: false, furiaFin: 0, golpesRecibidos: [], escapeInicio: 0, teleportDestino: null, mapa: 'principal', esInvocador: true, velActual: CONFIG.INVOCADOR.SPEED, atacandoMelee: false, atacandoHechizo: false, ultimoAtaqueMelee: 0 }); } console.log(`${invocadores.length} invocadores generados`); }
 
-function buscarObjetivo(e) { const ahora = Date.now(); if (e.ultimoAtacante && e.ultimoAtacanteId && ahora - e.ultimoAtacante < 3000) { let atacante = players[e.ultimoAtacanteId] || elementalesInvocados.get(e.ultimoAtacanteId) || encontrarElementalInvocadoPorId(e.ultimoAtacanteId) || esqueletos.find(s => s.id === e.ultimoAtacanteId) || (demonlord.id === e.ultimoAtacanteId ? demonlord : null) || invocadores.find(i => i.id === e.ultimoAtacanteId) || lobosAliados.get(e.ultimoAtacanteId); if (atacante && atacante.isAlive !== false && !jugadorEnSigilo(atacante)) { return { closest: atacante, closestDist: getDistance(e.x, e.y, atacante.x, atacante.y), closestType: 'aggro' }; } } let closest = null, closestDist = Infinity, closestType = null; for (let id in players) { let p = players[id]; if (p && p.isAlive && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { let d = getDistance(e.x, e.y, p.x, p.y); if (d < closestDist && d < CONFIG.SKELETON.VISION_RANGE) { closestDist = d; closest = p; closestType = 'player'; } } } for (let oe of esqueletos) { if (oe.isAlive && oe.isAlly && oe.id !== e.id) { let d = getDistance(e.x, e.y, oe.x, oe.y); if (d < closestDist && d < CONFIG.SKELETON.VISION_RANGE) { closestDist = d; closest = oe; closestType = 'ally_skeleton'; } } } // NUEVO: buscar guardias como objetivo
+function buscarObjetivo(e) { const ahora = Date.now();
+    // ═══ ILUSIONISTA: Nota Falsa (confusión) -> el enemigo ataca a sus propios aliados ═══
+    if (e.confusionHasta && e.confusionHasta > ahora) {
+        let aliadoEnemigo = null, dMin = Infinity;
+        for (const oe of esqueletos) {
+            if (oe.isAlive && !oe.isAlly && oe.id !== e.id && (oe.mapa || 'principal') === (e.mapa || 'principal')) {
+                const d = getDistance(e.x, e.y, oe.x, oe.y);
+                if (d < dMin && d < CONFIG.SKELETON.VISION_RANGE) { dMin = d; aliadoEnemigo = oe; }
+            }
+        }
+        for (const inv of invocadores) {
+            if (inv.isAlive) {
+                const d = getDistance(e.x, e.y, inv.x, inv.y);
+                if (d < dMin && d < CONFIG.SKELETON.VISION_RANGE) { dMin = d; aliadoEnemigo = inv; }
+            }
+        }
+        if (demonlord && demonlord.isAlive) {
+            const d = getDistance(e.x, e.y, demonlord.x, demonlord.y);
+            if (d < dMin && d < CONFIG.SKELETON.VISION_RANGE) { dMin = d; aliadoEnemigo = demonlord; }
+        }
+        if (aliadoEnemigo) return { closest: aliadoEnemigo, closestDist: dMin, closestType: 'confusion_aliado' };
+    }
+    // ═══ ILUSIONISTA: Acorde Espejo (clones señuelo con prioridad de taunt) ═══
+    let clonClosest = null, clonDist = Infinity, clonScore = Infinity;
+    for (const cl of ilusionistaClones.values()) {
+        if (!cl.isAlive || cl.mapa !== 'principal' || estaEnZonaSegura(cl.x, cl.y)) continue;
+        const d = getDistance(e.x, e.y, cl.x, cl.y);
+        if (d < CONFIG.SKELETON.VISION_RANGE * 1.25 && !bloqueadoPorMuroSonoro(e.x, e.y, cl.x, cl.y, 'principal')) {
+            const score = d * 0.25;
+            if (score < clonScore) { clonScore = score; clonDist = d; clonClosest = cl; }
+        }
+    }
+    if (clonClosest) return { closest: clonClosest, closestDist: clonDist, closestType: 'clon_ilusionista' };
+    if (e.ultimoAtacante && e.ultimoAtacanteId && ahora - e.ultimoAtacante < 3000) { let atacante = players[e.ultimoAtacanteId] || elementalesInvocados.get(e.ultimoAtacanteId) || encontrarElementalInvocadoPorId(e.ultimoAtacanteId) || esqueletos.find(s => s.id === e.ultimoAtacanteId) || (demonlord.id === e.ultimoAtacanteId ? demonlord : null) || invocadores.find(i => i.id === e.ultimoAtacanteId) || lobosAliados.get(e.ultimoAtacanteId); if (atacante && atacante.isAlive !== false && !jugadorEnSigilo(atacante)) { return { closest: atacante, closestDist: getDistance(e.x, e.y, atacante.x, atacante.y), closestType: 'aggro' }; } } let closest = null, closestDist = Infinity, closestType = null; for (let id in players) { let p = players[id]; if (p && p.isAlive && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { let d = getDistance(e.x, e.y, p.x, p.y); let rangoVis = CONFIG.SKELETON.VISION_RANGE * pasoMudoFactor(id); if (d < closestDist && d < rangoVis && !bloqueadoPorMuroSonoro(e.x, e.y, p.x, p.y, 'principal')) { closestDist = d; closest = p; closestType = 'player'; } } } for (let oe of esqueletos) { if (oe.isAlive && oe.isAlly && oe.id !== e.id) { let d = getDistance(e.x, e.y, oe.x, oe.y); if (d < closestDist && d < CONFIG.SKELETON.VISION_RANGE) { closestDist = d; closest = oe; closestType = 'ally_skeleton'; } } } // NUEVO: buscar guardias como objetivo
     for (const el of elementalesInvocados.values()) {
         if (el.isAlive && el.mapa === 'principal' && !estaEnZonaSegura(el.x, el.y)) {
             const d = getDistance(e.x, e.y, el.x, el.y);
@@ -5068,7 +5116,7 @@ function desactivarFuriaInvocador(invocadorId) {
 
 function teletransportarInvocador(invocadorId) { const inv = invocadores.find(i => i.id === invocadorId); if (!inv || !inv.isAlive) return; const atacanteCercano = players[inv.ultimoAtacanteId]; let cx = inv.x, cy = inv.y; if (atacanteCercano && atacanteCercano.isAlive) { cx = atacanteCercano.x; cy = atacanteCercano.y; } let nuevoX, nuevoY, intentos = 0, valido = false; while (!valido && intentos < 20) { intentos++; const angulo = Math.random() * Math.PI * 2; const dist = CONFIG.INVOCADOR.TELEPORT_MIN_DIST + Math.random() * (CONFIG.INVOCADOR.TELEPORT_MAX_DIST - CONFIG.INVOCADOR.TELEPORT_MIN_DIST); nuevoX = Math.min(Math.max(cx + Math.cos(angulo) * dist, 100), 2900); nuevoY = Math.min(Math.max(cy + Math.sin(angulo) * dist, 100), 2900); if (!colisionaConObjeto(nuevoX, nuevoY, 50) && !estaEnCiudadSpawn(nuevoX, nuevoY)) valido = true; } if (!valido) { const posTele = posicionSpawnEnemigo(); nuevoX = posTele.x; nuevoY = posTele.y; } inv.x = nuevoX; inv.y = nuevoY; inv.golpesRecibidos = []; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; inv.estado = 'reaparecer'; io.emit('invocadorTeleportEnd', { id: inv.id, x: inv.x, y: inv.y }); }
 
-function daniarInvocador(invocadorId, danio, atacanteId, tipoDanio = null, esCritico = false) { const inv = invocadores.find(i => i.id === invocadorId); if (!inv || !inv.isAlive) return; if (inv.debilidadHasta && inv.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); const ahora = Date.now(); inv.golpesRecibidos.push(ahora); inv.golpesRecibidos = inv.golpesRecibidos.filter(t => ahora - t < CONFIG.INVOCADOR.HIT_WINDOW); inv.ultimoAtacante = ahora; inv.ultimoAtacanteId = atacanteId; inv.hp = Math.max(0, inv.hp - danio); io.emit('enemyDamaged', { id: inv.id, x: inv.x, y: inv.y, dmg: danio, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (inv.hp <= 0) { inv.isAlive = false; if (inv.furiaActiva) desactivarFuriaInvocador(inv.id); else esqueletos.filter(e => e.ownerId === inv.id).forEach(e => { e.damageBonus = 0; e.speedBonus = 0; }); const oro = CONFIG.INVOCADOR.DROP_ORO.min + Math.floor(Math.random() * (CONFIG.INVOCADOR.DROP_ORO.max - CONFIG.INVOCADOR.DROP_ORO.min + 1)); io.emit('crearMonedaServidor', { x: inv.x, y: inv.y, cantidad: aplicarOroExtra(atacanteId, oro) }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x + 20, y: inv.y, tipo: 'hp', cantidad: CONFIG.INVOCADOR.DROP_POCION_HP }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x - 20, y: inv.y, tipo: 'mana', cantidad: CONFIG.INVOCADOR.DROP_POCION_MANA }); if (Math.random() < CONFIG.INVOCADOR.DROP_ITEM_RARO) { const items = ['espada_2', 'escudo_2', 'armadura_2']; dropearItem(inv.x, inv.y + 30, items[Math.floor(Math.random() * items.length)]); } dropLegendario(atacanteId, inv.x + 40, inv.y + 50, 'invocador'); if (Math.random() < 0.25) dropearItem(inv.x - 40, inv.y + 50, 'bastondehueso'); if (Math.random() < 0.15) dropearItem(inv.x - 20, inv.y + 60, 'bastondehueso_1'); if (Math.random() < 0.08) dropearItem(inv.x, inv.y + 70, 'bastondehueso_2'); if (Math.random() < 0.04) dropearItem(inv.x + 20, inv.y + 80, 'bastondehueso_3'); darExpAJugadorYEquipo(atacanteId, CONFIG.INVOCADOR.EXP); const ligaInv = getLigaDeJugador(atacanteId); if (ligaInv) aportarProgresoMision(ligaInv, 'matar_invocadores', 1); io.emit('invocadorDeath', { id: inv.id, x: inv.x, y: inv.y, atacanteId }); setTimeout(() => { inv.hp = CONFIG.INVOCADOR.MAX_HP; inv.isAlive = true; const posInv = posicionSpawnEnemigo(); inv.x = posInv.x; inv.y = posInv.y; inv.golpesRecibidos = []; inv.estado = 'idle'; inv.furiaActiva = false; inv.aturdido = false; inv.congelado = false; inv.atacandoMelee = false; inv.atacandoHechizo = false; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; io.emit('invocadorNew', { id: inv.id, x: inv.x, y: inv.y }); }, CONFIG.INVOCADOR.RESPAWN_TIME); return; } if (inv.golpesRecibidos.length >= CONFIG.INVOCADOR.HIT_THRESHOLD && inv.estado !== 'huir' && inv.estado !== 'escapar' && inv.estado !== 'reaparecer') { inv.estado = 'huir'; inv.escapeInicio = ahora; inv.golpesRecibidos = []; io.emit('invocadorEscape', { id: inv.id }); } }
+function daniarInvocador(invocadorId, danio, atacanteId, tipoDanio = null, esCritico = false) { const inv = invocadores.find(i => i.id === invocadorId); if (inv) despertarSiDuerme(inv); if (!inv || !inv.isAlive) return; if (inv.debilidadHasta && inv.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); const ahora = Date.now(); inv.golpesRecibidos.push(ahora); inv.golpesRecibidos = inv.golpesRecibidos.filter(t => ahora - t < CONFIG.INVOCADOR.HIT_WINDOW); inv.ultimoAtacante = ahora; inv.ultimoAtacanteId = atacanteId; inv.hp = Math.max(0, inv.hp - danio); io.emit('enemyDamaged', { id: inv.id, x: inv.x, y: inv.y, dmg: danio, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (inv.hp <= 0) { inv.isAlive = false; if (inv.furiaActiva) desactivarFuriaInvocador(inv.id); else esqueletos.filter(e => e.ownerId === inv.id).forEach(e => { e.damageBonus = 0; e.speedBonus = 0; }); const oro = CONFIG.INVOCADOR.DROP_ORO.min + Math.floor(Math.random() * (CONFIG.INVOCADOR.DROP_ORO.max - CONFIG.INVOCADOR.DROP_ORO.min + 1)); io.emit('crearMonedaServidor', { x: inv.x, y: inv.y, cantidad: aplicarOroExtra(atacanteId, oro) }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x + 20, y: inv.y, tipo: 'hp', cantidad: CONFIG.INVOCADOR.DROP_POCION_HP }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x - 20, y: inv.y, tipo: 'mana', cantidad: CONFIG.INVOCADOR.DROP_POCION_MANA }); if (Math.random() < CONFIG.INVOCADOR.DROP_ITEM_RARO) { const items = ['espada_2', 'escudo_2', 'armadura_2']; dropearItem(inv.x, inv.y + 30, items[Math.floor(Math.random() * items.length)]); } dropLegendario(atacanteId, inv.x + 40, inv.y + 50, 'invocador'); if (Math.random() < 0.25) dropearItem(inv.x - 40, inv.y + 50, 'bastondehueso'); if (Math.random() < 0.15) dropearItem(inv.x - 20, inv.y + 60, 'bastondehueso_1'); if (Math.random() < 0.08) dropearItem(inv.x, inv.y + 70, 'bastondehueso_2'); if (Math.random() < 0.04) dropearItem(inv.x + 20, inv.y + 80, 'bastondehueso_3'); darExpAJugadorYEquipo(atacanteId, CONFIG.INVOCADOR.EXP); const ligaInv = getLigaDeJugador(atacanteId); if (ligaInv) aportarProgresoMision(ligaInv, 'matar_invocadores', 1); io.emit('invocadorDeath', { id: inv.id, x: inv.x, y: inv.y, atacanteId }); setTimeout(() => { inv.hp = CONFIG.INVOCADOR.MAX_HP; inv.isAlive = true; const posInv = posicionSpawnEnemigo(); inv.x = posInv.x; inv.y = posInv.y; inv.golpesRecibidos = []; inv.estado = 'idle'; inv.furiaActiva = false; inv.aturdido = false; inv.congelado = false; inv.atacandoMelee = false; inv.atacandoHechizo = false; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; io.emit('invocadorNew', { id: inv.id, x: inv.x, y: inv.y }); }, CONFIG.INVOCADOR.RESPAWN_TIME); return; } if (inv.golpesRecibidos.length >= CONFIG.INVOCADOR.HIT_THRESHOLD && inv.estado !== 'huir' && inv.estado !== 'escapar' && inv.estado !== 'reaparecer') { inv.estado = 'huir'; inv.escapeInicio = ahora; inv.golpesRecibidos = []; io.emit('invocadorEscape', { id: inv.id }); } }
 
 function dropearItem(x, y, itemId, mapa = 'principal') {
     const item = ITEMS_DATA[itemId];
@@ -5128,7 +5176,8 @@ const LEGENDARIOS_POR_CLASE = {
     CABALLERO:   ['hachadehierroleg'],
     CLERIGO:     ['hachadehierroleg'],
     WARRIOR:     ['hachadehierroleg'],
-    CAZADOR:     ['ballestalegendaria']
+    CAZADOR:     ['ballestalegendaria'],
+    ILUSIONISTA: ['arpaleg']
 };
 // Probabilidad base de que CAIGA un legendario por muerte/apertura (fuente).
 // Los esqueletos NO sueltan legendarios. Los cofres escalan por rareza (Común = casi nada).
@@ -5490,10 +5539,249 @@ function convertirEsqueletoEnAliado(esq, ownerId) {
     io.to(ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: '¡Eros! Enamoraste un esqueleto' });
     return true;
 }
-function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false) { if (!esqueleto || !esqueleto.isAlive) return; if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < data.dropChance && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, CONFIG.SKELETON.EXP)); else darExpAJugadorYEquipo(atacanteId, CONFIG.SKELETON.EXP); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : CONFIG.SKELETON.EXP, attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { registrarKillEsqueleto(a); const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
+function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false) { if (!esqueleto || !esqueleto.isAlive) return; despertarSiDuerme(esqueleto); if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < data.dropChance && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, CONFIG.SKELETON.EXP)); else darExpAJugadorYEquipo(atacanteId, CONFIG.SKELETON.EXP); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : CONFIG.SKELETON.EXP, attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { registrarKillEsqueleto(a); const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
 
 // ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
 // ═══ FIN PARTE 1/3 — SERVIDOR ═══
+// ═══════════════════════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════════════════════
+// ═══ SISTEMA DEL ILUSIONISTA (5 especialidades / 20 skills) ═══
+// ═══════════════════════════════════════════════════════════════
+const ilusionistaClones = new Map();
+const bestiasNocturnas = new Map();
+const murosSonoros = new Map();
+const trampasOcultas = new Map();
+let nextIlusionId = 1;
+
+function ecoEvasivoBonus(jugadorId) {
+    const j = players[jugadorId];
+    if (!j || j.className !== 'ILUSIONISTA') return 0;
+    let clones = 0;
+    for (const cl of ilusionistaClones.values()) {
+        if (cl.isAlive && cl.ownerId === jugadorId) clones++;
+    }
+    if (clones <= 0) return 0;
+    const lvl = nivelEspecialidadJugador(jugadorId, 'maestroSenuelos');
+    return Math.min(75, clones * Math.min(35, 8 + lvl * 0.5));
+}
+function ecoMentalMult(jugadorId) {
+    const j = players[jugadorId];
+    if (!j || j.className !== 'ILUSIONISTA') return 1;
+    const lvl = nivelEspecialidadJugador(jugadorId, 'hipnotizador');
+    return Math.min(2.2, 1 + 0.10 + lvl * 0.02);
+}
+function heridaSonoraPct(jugadorId) {
+    const j = players[jugadorId];
+    if (!j || j.className !== 'ILUSIONISTA') return 0;
+    const lvl = nivelEspecialidadJugador(jugadorId, 'tejedorSombras');
+    return Math.min(0.60, 0.25 + lvl * 0.005);
+}
+function pasoMudoFactor(jugadorId) {
+    const j = players[jugadorId];
+    if (!j || j.className !== 'ILUSIONISTA') return 1;
+    const lvl = nivelEspecialidadJugador(jugadorId, 'embaucador');
+    return Math.max(0.35, 1 - (0.15 + lvl * 0.005));
+}
+function salaDeEcosMult(jugadorId) {
+    const j = players[jugadorId];
+    if (!j || j.className !== 'ILUSIONISTA') return 1;
+    const lvl = nivelEspecialidadJugador(jugadorId, 'arquitectoEspejismos');
+    return Math.min(2.0, 1 + 0.15 + lvl * 0.015);
+}
+function distSegmentoPunto(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+function bloqueadoPorMuroSonoro(x1, y1, x2, y2, mapa = 'principal') {
+    const ahora = Date.now();
+    for (const m of murosSonoros.values()) {
+        if (m.fin <= ahora || (m.mapa || 'principal') !== mapa) continue;
+        if (distSegmentoPunto(m.x, m.y, x1, y1, x2, y2) <= m.radio) return true;
+    }
+    return false;
+}
+function despertarSiDuerme(obj) {
+    if (!obj || !obj.suenoHasta) return;
+    if (obj.suenoHasta > Date.now()) {
+        obj.suenoHasta = 0;
+        io.emit('ilusionistaEstado', { id: obj.id || 'demonlord', estado: 'sueno', activo: false });
+        io.emit('ilusionistaTexto', { x: obj.x, y: (obj.y || 0) - 52, texto: '¡DESPIERTA!', color: '#ffee99', mapa: obj.mapa || 'principal' });
+    }
+}
+function daniarClonIlusionista(clonId, dano) {
+    const cl = ilusionistaClones.get(clonId);
+    if (!cl || !cl.isAlive) return 0;
+    const d = Math.max(1, Math.floor(dano));
+    cl.hp = Math.max(0, cl.hp - d);
+    io.emit('ilusionistaClonDano', { id: cl.id, hp: cl.hp, maxHp: cl.maxHp, dmg: d, x: cl.x, y: cl.y, mapa: cl.mapa });
+    if (cl.hp <= 0) {
+        cl.isAlive = false;
+        ilusionistaClones.delete(cl.id);
+        io.emit('ilusionistaClonDestroy', { id: cl.id, x: cl.x, y: cl.y, mapa: cl.mapa, razon: 'roto' });
+    }
+    return d;
+}
+function limpiarIlusionesDeJugador(jugadorId) {
+    for (const [id, cl] of ilusionistaClones) {
+        if (cl.ownerId === jugadorId) {
+            ilusionistaClones.delete(id);
+            io.emit('ilusionistaClonDestroy', { id, x: cl.x, y: cl.y, mapa: cl.mapa, razon: 'logout' });
+        }
+    }
+    for (const [id, b] of bestiasNocturnas) {
+        if (b.ownerId === jugadorId) {
+            bestiasNocturnas.delete(id);
+            io.emit('ilusionistaBestiaDestroy', { id, mapa: b.mapa });
+        }
+    }
+    for (const [id, m] of murosSonoros) {
+        if (m.ownerId === jugadorId) {
+            murosSonoros.delete(id);
+            io.emit('ilusionistaMuroDestroy', { id, mapa: m.mapa });
+        }
+    }
+    for (const [id, t] of trampasOcultas) {
+        if (t.ownerId === jugadorId) {
+            trampasOcultas.delete(id);
+            io.emit('ilusionistaTrampaDestroy', { id, mapa: t.mapa });
+        }
+    }
+}
+function danoPsiquicoBaseIlusionista(j) {
+    const mana = (j && j.maxMana) || 160;
+    const lvl = j ? nivelEspecialidadJugador(j.id, 'tejedorSombras') : 0;
+    const intel = (j && j.stats && j.stats.inteligencia) || 0;
+    let armaMag = 0;
+    const inv = j && inventariosJugadores[j.id];
+    if (inv && j.equipamiento && j.equipamiento.arma) {
+        const arma = inv.items.find(i => i.id === j.equipamiento.arma);
+        if (arma) armaMag = arma.ataqueMagico || (arma.stats && arma.stats.ataqueMagico) || 0;
+    }
+    return Math.max(18, Math.floor(24 + intel * 1.4 + armaMag * 0.9 + lvl * 2.2 + mana * 0.04));
+}
+function enemigosEnMapa(mapa) {
+    const list = [];
+    if (mapa === 'nevado') {
+        elementales.forEach(el => { if (el.isAlive) list.push({ obj: el, tipo: 'elemental' }); });
+    } else {
+        esqueletos.forEach(e => { if (e.isAlive && !e.isAlly) list.push({ obj: e, tipo: 'esqueleto' }); });
+        invocadores.forEach(inv => { if (inv.isAlive) list.push({ obj: inv, tipo: 'invocador' }); });
+        if (demonlord && demonlord.isAlive) list.push({ obj: demonlord, tipo: 'demonlord' });
+    }
+    return list;
+}
+function daniarEnemigoIlusionista(entry, ownerId, dano, etiqueta = 'psiquico', esCrit = false) {
+    if (!entry || !entry.obj || !entry.obj.isAlive) return 0;
+    const e = entry.obj;
+    const d = Math.max(1, Math.floor(dano));
+    despertarSiDuerme(e);
+    if (entry.tipo === 'esqueleto') {
+        daniarEsqueleto(e, ownerId, d, null, etiqueta, esCrit);
+    } else if (entry.tipo === 'invocador') {
+        daniarInvocador(e.id, d, ownerId, etiqueta, esCrit);
+    } else if (entry.tipo === 'demonlord') {
+        e.hp = Math.max(0, e.hp - d);
+        if (!e.attackers) e.attackers = [];
+        if (!e.attackers.includes(ownerId)) e.attackers.push(ownerId);
+        io.emit('enemyDamaged', { id: 'demonlord', x: e.x, y: e.y, dmg: d, hp: e.hp, tipo: etiqueta, esCritico: esCrit });
+    } else if (entry.tipo === 'elemental') {
+        aplicarDanioElemental(e, ownerId, d);
+    }
+    return d;
+}
+function aplicarEstadoIlusionista(entry, estado, durMs, ownerId, extra = {}) {
+    if (!entry || !entry.obj || !entry.obj.isAlive) return;
+    const e = entry.obj;
+    const ahora = Date.now();
+    const durFinal = Math.floor(durMs * ecoMentalMult(ownerId));
+    if (estado === 'ceguera') e.cegueraHasta = Math.max(e.cegueraHasta || 0, ahora + durFinal);
+    if (estado === 'sueno') e.suenoHasta = Math.max(e.suenoHasta || 0, ahora + durFinal);
+    if (estado === 'confusion') { e.confusionHasta = Math.max(e.confusionHasta || 0, ahora + durFinal); e.confusionOwnerId = ownerId; }
+    if (estado === 'miedo') {
+        e.miedoHasta = Math.max(e.miedoHasta || 0, ahora + durFinal);
+        e.miedoOrigenX = extra.origenX;
+        e.miedoOrigenY = extra.origenY;
+    }
+    io.emit('ilusionistaEstado', { id: e.id || 'demonlord', estado, activo: true, duracion: durFinal, x: e.x, y: e.y, mapa: e.mapa || (entry.tipo === 'elemental' ? 'nevado' : 'principal') });
+}
+setInterval(() => {
+    const ahora = Date.now();
+    for (const [id, cl] of ilusionistaClones) {
+        if (!cl.isAlive || cl.fin <= ahora) {
+            ilusionistaClones.delete(id);
+            io.emit('ilusionistaClonDestroy', { id, x: cl.x, y: cl.y, mapa: cl.mapa, razon: 'expira' });
+        }
+    }
+    for (const [id, b] of bestiasNocturnas) {
+        const owner = players[b.ownerId];
+        if (!b.isAlive || b.fin <= ahora || !owner || !owner.isAlive) {
+            bestiasNocturnas.delete(id);
+            io.emit('ilusionistaBestiaDestroy', { id, mapa: b.mapa });
+            continue;
+        }
+        const lista = enemigosEnMapa(b.mapa);
+        let entry = lista.find(en => (en.obj.id || 'demonlord') === b.targetId);
+        if (!entry) {
+            let bestD = Infinity;
+            for (const en of lista) {
+                const d = getDistance(b.x, b.y, en.obj.x, en.obj.y);
+                if (d < 480 && d < bestD) { bestD = d; entry = en; }
+            }
+            if (entry) b.targetId = entry.obj.id || 'demonlord';
+        }
+        if (entry) {
+            const dx = entry.obj.x - b.x, dy = entry.obj.y - b.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d > 34) {
+                const step = Math.min(d - 28, 22);
+                b.x = Math.min(Math.max(b.x + (dx / d) * step, 50), 2950);
+                b.y = Math.min(Math.max(b.y + (dy / d) * step, 50), 2950);
+                b.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'Derecha' : 'Izquierda') : (dy > 0 ? 'Abajo' : 'Arriba');
+                io.emit('ilusionistaBestiaMoved', { id: b.id, x: b.x, y: b.y, dir: b.dir, mapa: b.mapa });
+            } else if (ahora >= b.nextBite) {
+                b.nextBite = ahora + 950;
+                const dPsi = daniarEnemigoIlusionista(entry, b.ownerId, b.dmg, 'sombra', false);
+                const pctFis = heridaSonoraPct(b.ownerId);
+                if (pctFis > 0) {
+                    const dFis = Math.max(1, Math.floor(dPsi * pctFis));
+                    daniarEnemigoIlusionista(entry, b.ownerId, dFis, 'fisico', false);
+                    io.emit('ilusionistaTexto', { x: entry.obj.x, y: entry.obj.y - 44, texto: `Herida +${dFis}`, color: '#ffbb77', mapa: b.mapa });
+                }
+                io.emit('ilusionistaBestiaBite', { id: b.id, x: b.x, y: b.y, targetX: entry.obj.x, targetY: entry.obj.y, mapa: b.mapa });
+            }
+        }
+    }
+    for (const [id, m] of murosSonoros) {
+        if (m.fin <= ahora) {
+            murosSonoros.delete(id);
+            io.emit('ilusionistaMuroDestroy', { id, mapa: m.mapa });
+        }
+    }
+    for (const [id, t] of trampasOcultas) {
+        if (!t.activa || t.fin <= ahora) {
+            trampasOcultas.delete(id);
+            io.emit('ilusionistaTrampaDestroy', { id, mapa: t.mapa });
+            continue;
+        }
+        const lista = enemigosEnMapa(t.mapa);
+        const victima = lista.find(en => getDistance(t.x, t.y, en.obj.x, en.obj.y) <= t.radio);
+        if (victima) {
+            t.activa = false;
+            trampasOcultas.delete(id);
+            const afectados = lista.filter(en => getDistance(t.x, t.y, en.obj.x, en.obj.y) <= t.radio * 1.4);
+            afectados.forEach(en => {
+                daniarEnemigoIlusionista(en, t.ownerId, t.dmg, 'trampa', false);
+                aplicarEstadoIlusionista(en, 'ceguera', 3200, t.ownerId);
+            });
+            io.emit('ilusionistaTrampaDetonar', { id, x: t.x, y: t.y, radio: t.radio * 1.4, mapa: t.mapa });
+        }
+    }
+}, 200);
 // ═══════════════════════════════════════════════════════════════
 
 // ═══════════════════════════════════════════════════════════════
@@ -6187,7 +6475,14 @@ setInterval(() => {
 
     // ... (resto de la IA del Demonlord: moverse, atacar) ...
     let closest = null, closestDist = Infinity;
-    for (let id in players) { let p = players[id]; if (p && p.isAlive && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { let d = getDistance(demonlord.x, demonlord.y, p.x, p.y); if (d < closestDist) { closestDist = d; closest = p; } } }
+    // ═══ ILUSIONISTA: estados mentales en el Demonlord ═══
+    if (demonlord.suenoHasta && demonlord.suenoHasta > Date.now()) { io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false }); return; }
+    for (const cl of ilusionistaClones.values()) {
+        if (!cl.isAlive || cl.mapa !== 'principal' || estaEnZonaSegura(cl.x, cl.y)) continue;
+        const d = getDistance(demonlord.x, demonlord.y, cl.x, cl.y);
+        if (d < CONFIG.DEMONLORD.VISION_RANGE * 1.25 && d < closestDist) { closestDist = d; closest = cl; }
+    }
+    if (!closest) { for (let id in players) { let p = players[id]; if (p && p.isAlive && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { let d = getDistance(demonlord.x, demonlord.y, p.x, p.y); let rangoVisDL = CONFIG.DEMONLORD.VISION_RANGE * pasoMudoFactor(id); if (d < closestDist && d < rangoVisDL && !bloqueadoPorMuroSonoro(demonlord.x, demonlord.y, p.x, p.y, 'principal')) { closestDist = d; closest = p; } } } }
     for (const el of elementalesInvocados.values()) {
         if (!el.isAlive || el.mapa !== 'principal' || estaEnZonaSegura(el.x, el.y)) continue;
         const d = getDistance(demonlord.x, demonlord.y, el.x, el.y);
@@ -6245,7 +6540,11 @@ setInterval(() => {
                 let objetivoBody;
                 if (players[closestRef.id]) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; } else { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 if (rectanguloColisiona(hitboxRef, objetivoBody)) {
-                    if (closestRef.esLoboAliado) {
+                    if (demonlord.cegueraHasta && demonlord.cegueraHasta > Date.now()) { io.emit('demonlordAttackMiss', { targetId: closestRef.id }); demonlord._atacandoServer = false; return; }
+                    if (closestRef.esClonIlusionista) {
+                        const df = daniarClonIlusionista(closestRef.id, reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE));
+                        io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: df, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
+                    } else if (closestRef.esLoboAliado) {
                         // El Demonlord también golpea a los lobos del Cazador
                         const danoFinal = daniarLobo(closestRef.id, reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE), 'fisico', null, 'demonlord');
                         io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: danoFinal, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
@@ -6254,7 +6553,8 @@ setInterval(() => {
                         io.emit('demonlordAttackHit', { targetId: closestRef.id, damage, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                     } else if (players[closestRef.id]) {
                         const jugadorObj = players[closestRef.id];
-                        if (jugadorObj && jugadorObj.stats && jugadorObj.stats.destreza > 0) { const esquivaChance = 5 + (jugadorObj.stats.destreza||0); if (Math.random()*100 < esquivaChance) { io.to(closestRef.id).emit('chatMessage', { type:'system', name:'Sistema', msg:'Esquivaste el ataque del Demonlord!' }); io.emit('demonlordAttackMiss', { targetId: closestRef.id }); demonlord._atacandoServer = false; return; } }
+                        const evasionEcoDL = ecoEvasivoBonus(closestRef.id);
+                        if ((jugadorObj && jugadorObj.stats && jugadorObj.stats.destreza > 0) || evasionEcoDL > 0) { const esquivaChance = (jugadorObj && jugadorObj.stats && jugadorObj.stats.destreza > 0 ? 5 + (jugadorObj.stats.destreza||0) : 0) + evasionEcoDL; if (Math.random()*100 < esquivaChance) { io.to(closestRef.id).emit('chatMessage', { type:'system', name:'Sistema', msg:'¡Esquivaste el ataque del Demonlord!' }); io.emit('demonlordAttackMiss', { targetId: closestRef.id }); demonlord._atacandoServer = false; return; } }
                         let damage = calcularDanoFinal(closestRef.id, reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE), 'fisico', null, 'demonlord'); damage = Math.max(0, damage);
                         const j = players[closestRef.id];
                         if (j && tieneHachaLegendaria(j)) { j.contraGolpeContador = (j.contraGolpeContador||0)+1; j.contraGolpeDanioAcumulado = (j.contraGolpeDanioAcumulado||0)+damage; if (j.contraGolpeContador >= 10) { j.contraGolpeBonus = Math.floor(j.contraGolpeDanioAcumulado*0.15); j.contraGolpeCargado = true; io.emit('contraGolpeCargado', { playerId: j.id }); j.contraGolpeContador = 0; j.contraGolpeDanioAcumulado = 0; /* [SPAM] io.to(j.id).emit('chatMessage', { type:'system', name:'Sistema', msg:`Contra-golpe listo! +${j.contraGolpeBonus} de dano.` }); */ } }
@@ -6472,6 +6772,23 @@ setInterval(() => {
         if (e.reviviendoHasta && Date.now() < e.reviviendoHasta) { emitirMovEsqueleto(e, false); return; }
         if (e.reviviendoHasta && Date.now() >= e.reviviendoHasta) { e.reviviendoHasta = null; }
         if (e.aturdido) { emitirMovEsqueleto(e, false); return; }
+        // ═══ ILUSIONISTA: Nana Profunda (sueño) y Acorde de Miedo (huida) ═══
+        const _ahoraIl = Date.now();
+        if (e.suenoHasta && e.suenoHasta > _ahoraIl) { emitirMovEsqueleto(e, false); return; }
+        if (e.miedoHasta && e.miedoHasta > _ahoraIl) {
+            const ox = (e.miedoOrigenX != null) ? e.miedoOrigenX : e.x;
+            const oy = (e.miedoOrigenY != null) ? e.miedoOrigenY : e.y;
+            const dxM = e.x - ox, dyM = e.y - oy;
+            const dM = Math.hypot(dxM, dyM) || 1;
+            const velM = CONFIG.SKELETON.SPEED * 1.4;
+            const nxM = Math.min(Math.max(e.x + (dxM / dM) * velM, 50), 2950);
+            const nyM = Math.min(Math.max(e.y + (dyM / dM) * velM, 50), 2950);
+            if (!colisionaConMuro(nxM, e.y, 20)) e.x = nxM;
+            if (!colisionaConMuro(e.x, nyM, 20)) e.y = nyM;
+            e.dir = Math.abs(dxM) > Math.abs(dyM) ? (dxM > 0 ? 'Derecha' : 'Izquierda') : (dyM > 0 ? 'Abajo' : 'Arriba');
+            emitirMovEsqueleto(e, true, false, 1.4);
+            return;
+        }
         if (e.isAlly) {
             const owner = players[e.ownerId];
             if (!owner || !owner.isAlive) { e.regresandoAlOwner = false; emitirMovEsqueleto(e, false); return; }
@@ -6559,22 +6876,28 @@ setInterval(() => {
                 else if (closestRef.isAlly) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 else if (closestRef.esElementalInvocado) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 else if (closestRef.esLoboAliado) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
+                else if (closestRef.esClonIlusionista) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
+                else if (!closestRef.isAlly && esqueletos.find(s => s.id === closestRef.id && s.isAlive)) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 else if (invocadores.find(i => i.id === closestRef.id)) { objetivoBody = { x: closestRef.x - 25, y: closestRef.y + 15, w: 10, h: 10 }; } else if (guardiasNPC.guardias.find(function(g){ return g.id === closestRef.id; })) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 else { io.emit('esqueletoAttackMiss', { id: esqueletoRef.id, targetId: closestRef.id }); return; }
                 if (rectanguloColisiona(hitboxRef, objetivoBody)) {
+                    if (esqueletoRef.cegueraHasta && esqueletoRef.cegueraHasta > Date.now()) { io.emit('esqueletoAttackMiss', { id: esqueletoRef.id, targetId: closestRef.id }); return; }
                     let danioBase = Math.max(0, (esqueletoRef.esBossEvento ? CONFIG_COFRE_MALDITO.BOSS_ATTACK_DAMAGE : CONFIG.SKELETON.ATTACK_DAMAGE) + (esqueletoRef.damageBonus || 0)), damage;
                     if (maldicionActiva(esqueletoRef)) danioBase = reducirDanioPorMaldicion(esqueletoRef, danioBase);
                     if (players[closestRef.id]) {
                         const j = players[closestRef.id];
                         if (esqueletoRef.esBossEvento) intentarRupturaDefensaBoss(j);
+                        const evEco = ecoEvasivoBonus(closestRef.id);
+                        if (evEco > 0 && Math.random() * 100 < evEco) { io.emit('esqueletoAttackMiss', { id: esqueletoRef.id, targetId: closestRef.id }); io.emit('ilusionistaTexto', { x: j.x, y: j.y - 52, texto: '¡ESQUIVA!', color: '#bbddff', mapa: mapaDeJugador(j.id) }); return; }
                         damage = Math.max(0, Math.floor(calcularDanoFinal(closestRef.id, danioBase, 'fisico', null, esqueletoRef.id)));
                         if (j && tieneHachaLegendaria(j)) { j.contraGolpeContador = (j.contraGolpeContador||0)+1; j.contraGolpeDanioAcumulado = (j.contraGolpeDanioAcumulado||0)+damage; if (j.contraGolpeContador >= 10) { j.contraGolpeBonus = Math.floor(j.contraGolpeDanioAcumulado*0.15); j.contraGolpeCargado = true; io.emit('contraGolpeCargado', { playerId: j.id }); j.contraGolpeContador = 0; j.contraGolpeDanioAcumulado = 0; /* [SPAM] io.to(j.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Contra-golpe listo! +${j.contraGolpeBonus} de dano.` }); */ } }
                         if (angelBloqueaDano(closestRef.id)) { io.emit('angelAbsorbe', { jugadorId: closestRef.id, x: closestRef.x, y: closestRef.y }); return; } closestRef.hp = Math.max(0, closestRef.hp - damage); emitirStatsJugador(closestRef.id); intentarMaldicionDesdeEnemigo(closestRef.id, 'esqueleto');
                         if (j && j.className === 'CABALLERO') { const inv = inventariosJugadores[closestRef.id]; const escId = j.equipamiento?.escudo; if (escId && inv && inv.items) { const esc = inv.items.find(i => i.id === escId); if (esc && esc.nombre && esc.nombre.includes('Escudo Espejo')) { const prob = esc.nombre.includes('+++') ? 0.30 : (esc.nombre.includes('++') ? 0.20 : 0.15); if (Math.random() < prob) { const ese = esqueletos.find(e => e.id === esqueletoRef.id); if (ese) { ese.hp = Math.max(0, ese.hp - damage); io.emit('enemyDamaged', { id: ese.id, x: ese.x, y: ese.y, dmg: damage }); } } } } }
-                    } else if (closestRef.esElementalInvocado) { damage = daniarObjetivoElemental(closestRef, danioBase, null, esqueletoRef.ownerId); }
+                    } else if (closestRef.esClonIlusionista) { damage = daniarClonIlusionista(closestRef.id, danioBase); }
+                    else if (closestRef.esElementalInvocado) { damage = daniarObjetivoElemental(closestRef, danioBase, null, esqueletoRef.ownerId); }
                     else if (closestRef.esLoboAliado) { damage = daniarLobo(closestRef.id, danioBase, 'fisico', null, esqueletoRef.ownerId); }
-                    else if (closestRef.id === 'demonlord') { damage = 0; io.emit('esqueletoAttackHit', { id: esqueletoRef.id, targetId: closestRef.id, damage: 0, espadaX: hitboxRef.x + hitboxRef.w/2, espadaY: hitboxRef.y + hitboxRef.h/2 }); return; }
-                    else if (closestRef.isAlly) { damage = danioBase; closestRef.hp = Math.max(0, closestRef.hp - damage); io.emit('enemyDamaged', { id: closestRef.id, x: closestRef.x, y: closestRef.y, dmg: Math.max(0, Math.floor(damage)) }); if (closestRef.hp <= 0) { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); io.emit('esqueletoDeath', { id: closestRef.id, x: closestRef.x, y: closestRef.y, exp: 0, attackers: [], dir: closestRef.dir || 'Abajo' }); } }
+                    else if (closestRef.id === 'demonlord') { if (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now()) { damage = danioBase; despertarSiDuerme(demonlord); demonlord.hp = Math.max(0, demonlord.hp - damage); io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: Math.floor(damage), hp: demonlord.hp }); } else { damage = 0; io.emit('esqueletoAttackHit', { id: esqueletoRef.id, targetId: closestRef.id, damage: 0, espadaX: hitboxRef.x + hitboxRef.w/2, espadaY: hitboxRef.y + hitboxRef.h/2 }); return; } }
+                    else if (closestRef.isAlly || (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now() && !closestRef.isAlly && esqueletos.find(s => s.id === closestRef.id))) { damage = danioBase; despertarSiDuerme(closestRef); closestRef.hp = Math.max(0, closestRef.hp - damage); io.emit('enemyDamaged', { id: closestRef.id, x: closestRef.x, y: closestRef.y, dmg: Math.max(0, Math.floor(damage)) }); if (closestRef.hp <= 0) { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); io.emit('esqueletoDeath', { id: closestRef.id, x: closestRef.x, y: closestRef.y, exp: closestRef.isAlly ? 0 : CONFIG.SKELETON.EXP, attackers: [esqueletoRef.confusionOwnerId].filter(Boolean), dir: closestRef.dir || 'Abajo' }); if (!closestRef.isAlly && esqueletoRef.confusionOwnerId) darExpAJugadorYEquipo(esqueletoRef.confusionOwnerId, CONFIG.SKELETON.EXP); } }
                     else if (invocadores.find(i => i.id === closestRef.id)) { damage = danioBase; daniarInvocador(closestRef.id, damage, esqueletoRef.ownerId); } else if (closestRef.tipo === 'guardia' || guardiasNPC.guardias.find(function(g){ return g.id === closestRef.id; })) { damage = danioBase; guardiasNPC.danarGuardia(closestRef, damage, esqueletoRef.ownerId); }
                     io.emit('esqueletoAttackHit', { id: esqueletoRef.id, targetId: closestRef.id, damage: Math.max(0, Math.floor(damage)), espadaX: hitboxRef.x + hitboxRef.w/2, espadaY: hitboxRef.y + hitboxRef.h/2 });
                     if (closestRef.hp <= 0) {
@@ -7048,7 +7371,14 @@ setInterval(() => {
         }
         let jugadorCercano = null;
         let menorDist = Infinity;
-        for (let id in players) { const p = players[id]; if (p && p.isAlive && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { const d = getDistance(inv.x, inv.y, p.x, p.y); if (d < menorDist) { menorDist = d; jugadorCercano = p; } } }
+        // ═══ ILUSIONISTA: Nana Profunda (sueño) en invocador ═══
+        if (inv.suenoHasta && inv.suenoHasta > ahora) { io.emit('invocadorMoved', { id: inv.id, x: inv.x, y: inv.y, dir: inv.dir, isMoving: false, estado: 'idle' }); return; }
+        for (const cl of ilusionistaClones.values()) {
+            if (!cl.isAlive || cl.mapa !== 'principal' || estaEnZonaSegura(cl.x, cl.y)) continue;
+            const d = getDistance(inv.x, inv.y, cl.x, cl.y);
+            if (d < menorDist && d < CONFIG.INVOCADOR.VISION_RANGE * 1.25) { menorDist = d; jugadorCercano = cl; }
+        }
+        if (!jugadorCercano) { for (let id in players) { const p = players[id]; if (p && p.isAlive && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { const d = getDistance(inv.x, inv.y, p.x, p.y); const rVisInv = CONFIG.INVOCADOR.VISION_RANGE * pasoMudoFactor(id); if (d < menorDist && d < rVisInv && !bloqueadoPorMuroSonoro(inv.x, inv.y, p.x, p.y, 'principal')) { menorDist = d; jugadorCercano = p; } } } }
         for (const el of elementalesInvocados.values()) {
             if (!el.isAlive || el.mapa !== 'principal' || estaEnZonaSegura(el.x, el.y)) continue;
             const d = getDistance(inv.x, inv.y, el.x, el.y);
@@ -7083,8 +7413,11 @@ setInterval(() => {
                 setTimeout(() => {
                     if (!inv.isAlive || !jugadorRef || !jugadorRef.isAlive) { inv.atacandoMelee = false; return; }
                     if (jugadorEnAlcanceMeleeInvocador(inv, jugadorRef)) {
+                        if (inv.cegueraHasta && inv.cegueraHasta > Date.now()) { inv.atacandoMelee = false; return; }
+                        if (jugadorRef.esClonIlusionista) { const df = daniarClonIlusionista(jugadorRef.id, reducirDanioPorMaldicion(inv, CONFIG.INVOCADOR.ATTACK_DAMAGE)); io.emit('invocadorAttackHit', { targetId: jugadorRef.id, damage: df, x: jugadorRef.x, y: jugadorRef.y }); inv.atacandoMelee = false; return; }
                         const jObj = players[jugadorRef.id];
-                        if (jObj && jObj.stats && jObj.stats.destreza > 0) { const esquiva = 5 + (jObj.stats.destreza || 0); if (Math.random() * 100 < esquiva) { io.to(jugadorRef.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Esquivaste el ataque del invocador!' }); inv.atacandoMelee = false; return; } }
+                        const evEcoInv = ecoEvasivoBonus(jugadorRef.id);
+                        if ((jObj && jObj.stats && jObj.stats.destreza > 0) || evEcoInv > 0) { const esquiva = (jObj && jObj.stats && jObj.stats.destreza > 0 ? 5 + (jObj.stats.destreza || 0) : 0) + evEcoInv; if (Math.random() * 100 < esquiva) { io.to(jugadorRef.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: '¡Esquivaste el ataque del invocador!' }); inv.atacandoMelee = false; return; } }
                         const damage = reducirDanioPorMaldicion(inv, CONFIG.INVOCADOR.ATTACK_DAMAGE);
                         if (jugadorRef.esLoboAliado) {
                             const danoFinal = daniarLobo(jugadorRef.id, damage, 'fisico', null, inv.id);
@@ -7240,7 +7573,8 @@ io.on('connection', (socket) => {
                                 'corte', 'regeneracion', 'destreza', 'virtuoso', 'brutalidad', 'actoFugaz',
                                 'sacrificio', 'furia', 'critico', 'legion',
                                 'atqFuego', 'atqAgua', 'atqViento', 'atqTierra', 'atqRayo', 'atqLuz', 'atqOscuridad',
-                                'defFuego', 'defAgua', 'defViento', 'defRayo', 'defLuz', 'defOscuridad'];
+                                'defFuego', 'defAgua', 'defViento', 'defRayo', 'defLuz', 'defOscuridad',
+                                'maestroSenuelos', 'hipnotizador', 'tejedorSombras', 'embaucador', 'arquitectoEspejismos'];
 
         especialidades.forEach(stat => {
             if (data[stat] !== undefined) {
@@ -7396,6 +7730,7 @@ socket.on('newPlayer', (d) => { console.log('[SERVER newPlayer] esPartidaNueva =
     else if (d.className === 'MAGO') { atq = 15; hpInicial = 300; }
     else if (d.className === 'NECROMANCER') { atq = 15; hpInicial = 300; }
     else if (d.className === 'CLERIGO') { atq = 40; hpInicial = 500; }
+    else if (d.className === 'ILUSIONISTA') { atq = 22; hpInicial = 420; }
 
     // FIX: sumar bonus de academia al HP inicial (SOLO si NO es partida nueva)
     if (!d.esPartidaNueva && academiaPersistencia[d.name] && academiaPersistencia[d.name].academia) {
@@ -7414,12 +7749,13 @@ socket.on('newPlayer', (d) => { console.log('[SERVER newPlayer] esPartidaNueva =
             corte: 0, regeneracion: 0, destreza: 0, virtuoso: 0, brutalidad: 0, actoFugaz: 0,
             bendito: 0, sacrificio: 0, furia: 0, critico: 0,
             atqFuego: 0, atqAgua: 0, atqViento: 0, atqTierra: 0, atqLuz: 0, atqRayo: 0, atqOscuridad: 0, juicio: 0, templanza: 0, fe: 0, angel: 0, plegarias: 0,
+            maestroSenuelos: 0, hipnotizador: 0, tejedorSombras: 0, embaucador: 0, arquitectoEspejismos: 0,
         },
         minerales: {},
         equipamiento: { cabeza: null, pecho: null, piernas: null, pies: null, arma: null, escudo: null, ring1: null, ring2: null, collar: null },
         mana: bs.mana || 100, maxMana: bs.mana || 100,
         esqueletosSummon: 0,
-        skillsEquipadas: d.className === 'NECROMANCER' ? ['levantar_muerto', 'furia_necrotica', 'ataque_distancia'] : (d.className === 'MAGO' ? ['fireball'] : []),
+        skillsEquipadas: d.className === 'NECROMANCER' ? ['levantar_muerto', 'furia_necrotica', 'ataque_distancia'] : (d.className === 'MAGO' ? ['fireball'] : (d.className === 'ILUSIONISTA' ? ['acorde_espejo', 'nota_falsa', 'cuerda_psiquica'] : [])),
         attackSpeedModifier: bs.attackSpeed || 1.0,
         baseDamage: bs.baseDamage || 50,
         ataqueFisico: atq,
@@ -8172,6 +8508,11 @@ socket.on('actualizarInventario', (data) => {
         j.stats.templanza = Math.max(0, stats.templanza || 0);
         j.stats.fe = Math.max(0, stats.fe || 0);
         j.stats.angel = Math.max(0, stats.angel || 0);
+        j.stats.maestroSenuelos = Math.max(0, stats.maestroSenuelos || 0);
+        j.stats.hipnotizador = Math.max(0, stats.hipnotizador || 0);
+        j.stats.tejedorSombras = Math.max(0, stats.tejedorSombras || 0);
+        j.stats.embaucador = Math.max(0, stats.embaucador || 0);
+        j.stats.arquitectoEspejismos = Math.max(0, stats.arquitectoEspejismos || 0);
 
         // FIX: recalcular maxHp/maxMana con academia y pilar
         recalcularMaxHp(socket.id);
@@ -8542,6 +8883,10 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
         }
         let hitbox = data.hitbox || { x: j.x - 5, y: j.y - 10, w: 10, h: 22 };
         let golpeo = false;
+        // ILUSIONISTA: la onda sonora del arpa golpea hasta 3 enemigos dentro del area (mismo daño bajo).
+        const esIlusionistaAtaque = j.className === 'ILUSIONISTA';
+        let hitsIlusionista = 0;
+        const MAX_OBJETIVOS_ILUSIONISTA = 3;
         // ═══ NUEVO: ATAQUE A PILARES ═══
         for (let p of pilares) {
             if (p.hp <= 0) continue;
@@ -8557,13 +8902,17 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
             const dlBody = { x: demonlord.x - 25, y: demonlord.y - 40, w: 50, h: 80 };
             if (rectanguloColisiona(hitbox, dlBody)) {
                 let dmg = Math.floor(Math.max(1, danoTotal));
-                if (data.esCritico && !data.criticoTexto) dmg *= 2;
+                despertarSiDuerme(demonlord);
+                let _esCritCVDL = false;
+                if (j.className === 'ILUSIONISTA' && (j.corteVeladoActivo || jugadorEnSigilo(j))) { dmg = Math.floor(dmg * 2.5); _esCritCVDL = true; j.corteVeladoActivo = false; j.sigiloHasta = 0; io.emit('jugadorSigilo', { id: socket.id, activo: false }); io.emit('ilusionistaTexto', { x: demonlord.x, y: demonlord.y - 60, texto: '¡CORTE VELADO!', color: '#ff66ff', mapa: 'principal' }); }
+                if (data.esCritico && !data.criticoTexto && !_esCritCVDL) dmg *= 2;
                 demonlord.hp = Math.max(0, demonlord.hp - dmg);
                 if (!demonlord.attackers) demonlord.attackers = [];
                 if (!demonlord.attackers.includes(socket.id)) demonlord.attackers.push(socket.id);
                 io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: dmg, hp: demonlord.hp, esCritico: !!(data.esCritico || data.esSuperCritico), esSuperCritico: !!data.esSuperCritico });
                 io.emit('playerAttackHit', { playerId: socket.id, targetId: 'demonlord', hitbox: hitbox, damage: dmg });
                 golpeo = true;
+                if (esIlusionistaAtaque) hitsIlusionista++;
                 if (demonlord.hp <= 0) {
                     demonlord.isAlive = false; demonlord.hp = 0; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; registrarMuerteDemonlord();
                     { const partDL = new Set(demonlord.attackers || []); partDL.add(socket.id); partDL.forEach(a => dropLegendario(a, demonlord.x, demonlord.y, 'demonlord')); }
@@ -8580,20 +8929,24 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
                 }
             }
         }
-        if (!golpeo) {
+        if (!golpeo || (esIlusionistaAtaque && hitsIlusionista < MAX_OBJETIVOS_ILUSIONISTA)) {
             for (let e of esqueletos) {
                 if (e.isAlive && !e.isAlly) {
                     const eBody = { x: e.x - 20, y: e.y - 20, w: 40, h: 40 };
                     if (rectanguloColisiona(hitbox, eBody)) {
-                        daniarEsqueleto(e, socket.id, Math.floor(Math.max(1, danoTotal)), null, null, data.esSuperCritico ? 2 : (!!data.esCritico));
+                        let _dmgCV = Math.floor(Math.max(1, danoTotal));
+                        let _critCV = data.esSuperCritico ? 2 : (!!data.esCritico);
+                        if (j.className === 'ILUSIONISTA' && (j.corteVeladoActivo || jugadorEnSigilo(j))) { _dmgCV = Math.floor(_dmgCV * 2.5); _critCV = 2; j.corteVeladoActivo = false; j.sigiloHasta = 0; io.emit('jugadorSigilo', { id: socket.id, activo: false }); io.emit('ilusionistaTexto', { x: e.x, y: e.y - 50, texto: '¡CORTE VELADO!', color: '#ff66ff', mapa: 'principal' }); }
+                        daniarEsqueleto(e, socket.id, _dmgCV, null, null, _critCV);
                         io.emit('playerAttackHit', { playerId: socket.id, targetId: e.id, hitbox: hitbox, damage: Math.floor(Math.max(1, danoTotal)) });
                         golpeo = true;
+                        if (esIlusionistaAtaque) { hitsIlusionista++; if (hitsIlusionista < MAX_OBJETIVOS_ILUSIONISTA) continue; }
                         break;
                     }
                 }
             }
         }
-        if (!golpeo) {
+        if (!golpeo || (esIlusionistaAtaque && hitsIlusionista < MAX_OBJETIVOS_ILUSIONISTA)) {
             for (let inv of invocadores) {
                 if (inv.isAlive) {
                     // FIX: estaba 10x10 offset (0,+15) -> invisible arriba/abajo del sprite.
@@ -8602,9 +8955,12 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
                     if (rectanguloColisiona(hitbox, invBody)) {
                         let dmgInv = Math.floor(Math.max(1, danoTotal));
                         if (data.esCritico && !data.criticoTexto) dmgInv *= 2;
-                        daniarInvocador(inv.id, dmgInv, socket.id, null, data.esSuperCritico ? 2 : (!!data.esCritico));
+                        let esCritInv = data.esSuperCritico ? 2 : (!!data.esCritico);
+                        if (j.className === 'ILUSIONISTA' && (j.corteVeladoActivo || jugadorEnSigilo(j))) { dmgInv = Math.floor(dmgInv * 2.5); esCritInv = 2; j.corteVeladoActivo = false; j.sigiloHasta = 0; io.emit('jugadorSigilo', { id: socket.id, activo: false }); io.emit('ilusionistaTexto', { x: inv.x, y: inv.y - 50, texto: '¡CORTE VELADO!', color: '#ff66ff', mapa: 'principal' }); }
+                        daniarInvocador(inv.id, dmgInv, socket.id, null, esCritInv);
                         io.emit('playerAttackHit', { playerId: socket.id, targetId: inv.id, hitbox: hitbox, damage: dmgInv });
                         golpeo = true;
+                        if (esIlusionistaAtaque) { hitsIlusionista++; if (hitsIlusionista < MAX_OBJETIVOS_ILUSIONISTA) continue; }
                         break;
                     }
                 }
@@ -10544,8 +10900,336 @@ socket.on('solicitarJugadoresActuales', () => {
         }
     });
 
+    // ═══════════════════════════════════════════════════════════════
+    // ═══ ILUSIONISTA: SOCKETS DE SKILLS Y NOTAS MUSICALES ═══
+    // ═══════════════════════════════════════════════════════════════
+    socket.on('ilusionistaNotaCasteo', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive) return;
+        const pos = posicionDeJugador(socket.id);
+        socket.broadcast.emit('ilusionistaNotaCasteo', {
+            id: socket.id, x: pos.x, y: pos.y,
+            nota: (data && data.nota) || '♪',
+            color: (data && data.color) || '#d8b4ff',
+            freq: Number(data && data.freq) || 523.25,
+            mapa: mapaDeJugador(socket.id)
+        });
+    });
+
+    socket.on('ilusionistaAcordeEspejo', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const propios = [...ilusionistaClones.values()].filter(c => c.ownerId === socket.id && c.isAlive);
+        if (propios.length >= 3) {
+            const viejo = propios[0];
+            ilusionistaClones.delete(viejo.id);
+            io.emit('ilusionistaClonDestroy', { id: viejo.id, x: viejo.x, y: viejo.y, mapa: viejo.mapa, razon: 'reemplazo' });
+        }
+        const lvl = nivelEspecialidadJugador(socket.id, 'maestroSenuelos');
+        const id = 'clon_' + (nextIlusionId++);
+        const tx = Math.min(Math.max(Number(data && data.x) || (pos.x + 55), 60), 2940);
+        const ty = Math.min(Math.max(Number(data && data.y) || pos.y, 60), 2940);
+        // El clon es un señuelo: se rompe de UN solo golpe (no es una mascota de combate).
+        const hpMax = 1;
+        const durMs = 12000 + lvl * 300;
+        const cl = { id, ownerId: socket.id, x: tx, y: ty, hp: hpMax, maxHp: hpMax, isAlive: true, mapa, dir: j.dir || 'Abajo', fin: Date.now() + durMs, esClonIlusionista: true };
+        ilusionistaClones.set(id, cl);
+        io.emit('ilusionistaClonSpawn', { id, ownerId: socket.id, name: j.name, x: tx, y: ty, dir: cl.dir, hp: hpMax, maxHp: hpMax, duracion: durMs, mapa });
+    });
+
+    socket.on('ilusionistaSaltoCuerda', () => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        let clon = null, dMin = Infinity;
+        for (const cl of ilusionistaClones.values()) {
+            if (cl.ownerId === socket.id && cl.isAlive && cl.mapa === mapa) {
+                const d = getDistance(pos.x, pos.y, cl.x, cl.y);
+                if (d < dMin) { dMin = d; clon = cl; }
+            }
+        }
+        if (!clon) { socket.emit('mensaje', 'No tenés ningún clon activo para intercambiar'); return; }
+        const oldPX = pos.x, oldPY = pos.y;
+        const newPX = clon.x, newPY = clon.y;
+        clon.x = oldPX; clon.y = oldPY;
+        j.x = newPX; j.y = newPY;
+        io.emit('ilusionistaSaltoExec', { playerId: socket.id, clonId: clon.id, playerX: newPX, playerY: newPY, clonX: oldPX, clonY: oldPY, mapa });
+    });
+
+    socket.on('ilusionistaEstallidoNotas', () => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const propios = [...ilusionistaClones.values()].filter(c => c.ownerId === socket.id && c.isAlive && c.mapa === mapa);
+        const radio = Math.floor(180 * salaDeEcosMult(socket.id));
+        const lvl = nivelEspecialidadJugador(socket.id, 'maestroSenuelos');
+        const durCeg = 4000 + lvl * 80;
+        const lista = enemigosEnMapa(mapa);
+        if (propios.length === 0) {
+            const pos = posicionDeJugador(socket.id);
+            lista.forEach(en => { if (getDistance(pos.x, pos.y, en.obj.x, en.obj.y) <= radio * 0.7) aplicarEstadoIlusionista(en, 'ceguera', durCeg * 0.7, socket.id); });
+            io.emit('ilusionistaOndaCegadora', { x: pos.x, y: pos.y, radio: Math.floor(radio * 0.7), mapa });
+            return;
+        }
+        propios.forEach(cl => {
+            lista.forEach(en => { if (getDistance(cl.x, cl.y, en.obj.x, en.obj.y) <= radio) aplicarEstadoIlusionista(en, 'ceguera', durCeg, socket.id); });
+            io.emit('ilusionistaOndaCegadora', { x: cl.x, y: cl.y, radio, mapa });
+            ilusionistaClones.delete(cl.id);
+            io.emit('ilusionistaClonDestroy', { id: cl.id, x: cl.x, y: cl.y, mapa, razon: 'estallido' });
+        });
+    });
+
+    socket.on('ilusionistaNanaProfunda', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const lista = enemigosEnMapa(mapa);
+        let entry = data && data.targetId ? lista.find(en => (en.obj.id || 'demonlord') === data.targetId) : null;
+        if (!entry) {
+            let bestD = Infinity;
+            for (const en of lista) { const d = getDistance(pos.x, pos.y, en.obj.x, en.obj.y); if (d < 420 && d < bestD) { bestD = d; entry = en; } }
+        }
+        if (!entry) { socket.emit('mensaje', 'No hay enemigos en rango para Nana Profunda'); return; }
+        const lvl = nivelEspecialidadJugador(socket.id, 'hipnotizador');
+        aplicarEstadoIlusionista(entry, 'sueno', 6000 + lvl * 100, socket.id);
+        io.emit('ilusionistaTexto', { x: entry.obj.x, y: entry.obj.y - 54, texto: 'Zzz...', color: '#99ccff', mapa });
+    });
+
+    socket.on('ilusionistaNotaFalsa', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const lista = enemigosEnMapa(mapa);
+        let entry = data && data.targetId ? lista.find(en => (en.obj.id || 'demonlord') === data.targetId) : null;
+        if (!entry) {
+            let bestD = Infinity;
+            for (const en of lista) { const d = getDistance(pos.x, pos.y, en.obj.x, en.obj.y); if (d < 420 && d < bestD) { bestD = d; entry = en; } }
+        }
+        if (!entry) { socket.emit('mensaje', 'No hay enemigos en rango para Nota Falsa'); return; }
+        const lvl = nivelEspecialidadJugador(socket.id, 'hipnotizador');
+        aplicarEstadoIlusionista(entry, 'confusion', 6000 + lvl * 100, socket.id);
+        io.emit('ilusionistaTexto', { x: entry.obj.x, y: entry.obj.y - 54, texto: '¿?! CONFUSO', color: '#ff99ff', mapa });
+    });
+
+    socket.on('ilusionistaAcordeMiedo', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const dir = (data && data.dir) || j.dir || 'Abajo';
+        const dirVec = dir === 'Derecha' ? { x: 1, y: 0 } : (dir === 'Izquierda' ? { x: -1, y: 0 } : (dir === 'Arriba' ? { x: 0, y: -1 } : { x: 0, y: 1 }));
+        const rango = Math.floor(240 * salaDeEcosMult(socket.id));
+        const lvl = nivelEspecialidadJugador(socket.id, 'hipnotizador');
+        const dur = 3500 + lvl * 80;
+        const lista = enemigosEnMapa(mapa);
+        let golpeados = 0;
+        lista.forEach(en => {
+            const dx = en.obj.x - pos.x, dy = en.obj.y - pos.y;
+            const d = Math.hypot(dx, dy);
+            if (d <= rango && d > 0) {
+                const dot = (dx * dirVec.x + dy * dirVec.y) / d;
+                if (dot >= 0.45) {
+                    aplicarEstadoIlusionista(en, 'miedo', dur, socket.id, { origenX: pos.x, origenY: pos.y });
+                    io.emit('ilusionistaTexto', { x: en.obj.x, y: en.obj.y - 54, texto: '¡MIEDO!', color: '#aa66ff', mapa });
+                    golpeados++;
+                }
+            }
+        });
+        io.emit('ilusionistaConoMiedo', { x: pos.x, y: pos.y, dir, rango, mapa, golpeados });
+    });
+
+    socket.on('ilusionistaCuerdaPsiquica', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const lista = enemigosEnMapa(mapa);
+        let entry = data && data.targetId ? lista.find(en => (en.obj.id || 'demonlord') === data.targetId) : null;
+        if (!entry) {
+            let bestD = Infinity;
+            for (const en of lista) { const d = getDistance(pos.x, pos.y, en.obj.x, en.obj.y); if (d < 460 && d < bestD) { bestD = d; entry = en; } }
+        }
+        if (!entry) { socket.emit('mensaje', 'No hay enemigos en rango para Cuerda Psíquica'); return; }
+        const dmgPsi = danoPsiquicoBaseIlusionista(j);
+        daniarEnemigoIlusionista(entry, socket.id, dmgPsi, 'psiquico', false);
+        const pctFis = heridaSonoraPct(socket.id);
+        if (pctFis > 0) {
+            const dmgFis = Math.max(1, Math.floor(dmgPsi * pctFis));
+            daniarEnemigoIlusionista(entry, socket.id, dmgFis, 'fisico', false);
+            io.emit('ilusionistaTexto', { x: entry.obj.x, y: entry.obj.y - 56, texto: `Herida +${dmgFis}`, color: '#ffbb77', mapa });
+        }
+        io.emit('ilusionistaHiloPsiquico', { x1: pos.x, y1: pos.y - 16, x2: entry.obj.x, y2: entry.obj.y - 10, mapa });
+    });
+
+    socket.on('ilusionistaBestiaNocturna', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const propias = [...bestiasNocturnas.values()].filter(b => b.ownerId === socket.id && b.isAlive);
+        if (propias.length >= 2) {
+            const vieja = propias[0];
+            bestiasNocturnas.delete(vieja.id);
+            io.emit('ilusionistaBestiaDestroy', { id: vieja.id, mapa: vieja.mapa });
+        }
+        const lista = enemigosEnMapa(mapa);
+        let entry = data && data.targetId ? lista.find(en => (en.obj.id || 'demonlord') === data.targetId) : null;
+        if (!entry) {
+            let bestD = Infinity;
+            for (const en of lista) { const d = getDistance(pos.x, pos.y, en.obj.x, en.obj.y); if (d < 480 && d < bestD) { bestD = d; entry = en; } }
+        }
+        const lvl = nivelEspecialidadJugador(socket.id, 'tejedorSombras');
+        const id = 'bestia_' + (nextIlusionId++);
+        const b = { id, ownerId: socket.id, targetId: entry ? (entry.obj.id || 'demonlord') : null, x: pos.x + 28, y: pos.y + 10, dir: j.dir || 'Abajo', isAlive: true, mapa, fin: Date.now() + 10000 + lvl * 200, dmg: Math.floor(danoPsiquicoBaseIlusionista(j) * 0.72), nextBite: Date.now() + 400 };
+        bestiasNocturnas.set(id, b);
+        io.emit('ilusionistaBestiaSpawn', { id, x: b.x, y: b.y, dir: b.dir, mapa });
+    });
+
+    socket.on('ilusionistaRequiemOscuro', () => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const radio = Math.floor(190 * salaDeEcosMult(socket.id));
+        const basePsi = Math.floor(danoPsiquicoBaseIlusionista(j) * 1.45);
+        const pctFis = heridaSonoraPct(socket.id);
+        const lista = enemigosEnMapa(mapa);
+        const fuentes = [];
+        for (const [id, cl] of ilusionistaClones) {
+            if (cl.ownerId === socket.id && cl.isAlive && cl.mapa === mapa) {
+                fuentes.push({ x: cl.x, y: cl.y });
+                ilusionistaClones.delete(id);
+                io.emit('ilusionistaClonDestroy', { id, x: cl.x, y: cl.y, mapa, razon: 'requiem' });
+            }
+        }
+        for (const [id, b] of bestiasNocturnas) {
+            if (b.ownerId === socket.id && b.isAlive && b.mapa === mapa) {
+                fuentes.push({ x: b.x, y: b.y });
+                bestiasNocturnas.delete(id);
+                io.emit('ilusionistaBestiaDestroy', { id, mapa });
+            }
+        }
+        if (fuentes.length === 0) fuentes.push({ x: pos.x, y: pos.y });
+        fuentes.forEach(f => {
+            lista.forEach(en => {
+                if (getDistance(f.x, f.y, en.obj.x, en.obj.y) <= radio) {
+                    const dmg = fuentes.length > 1 ? Math.floor(basePsi * 1.15) : Math.floor(basePsi * 0.75);
+                    daniarEnemigoIlusionista(en, socket.id, dmg, 'requiem', true);
+                    if (pctFis > 0) daniarEnemigoIlusionista(en, socket.id, Math.max(1, Math.floor(dmg * pctFis)), 'fisico', false);
+                }
+            });
+            io.emit('ilusionistaRequiemBoom', { x: f.x, y: f.y, radio, mapa });
+        });
+    });
+
+    socket.on('ilusionistaSordina', () => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const lvl = nivelEspecialidadJugador(socket.id, 'embaucador');
+        const durMs = 6000 + lvl * 150;
+        j.sigiloHasta = Date.now() + durMs;
+        socket.broadcast.emit('jugadorSigilo', { id: socket.id, activo: true });
+        socket.emit('ilusionistaSordinaOk', { duracion: durMs });
+    });
+
+    socket.on('ilusionistaVozFalsa', () => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        let objetivo = null, dMin = Infinity;
+        for (const id in players) {
+            if (id === socket.id) continue;
+            const p = players[id];
+            if (p && p.isAlive && mapaDeJugador(id) === mapa) {
+                const d = getDistance(pos.x, pos.y, p.x, p.y);
+                if (d < 360 && d < dMin) { dMin = d; objetivo = { tipo: 'player', nombre: p.name, sprite: p.class }; }
+            }
+        }
+        if (!objetivo) {
+            const lista = enemigosEnMapa(mapa);
+            for (const en of lista) {
+                const d = getDistance(pos.x, pos.y, en.obj.x, en.obj.y);
+                if (d < 360 && d < dMin) { dMin = d; objetivo = { tipo: en.tipo, nombre: en.tipo === 'demonlord' ? 'Demonlord' : (en.tipo === 'invocador' ? 'Invocador' : 'Esqueleto'), sprite: en.tipo }; }
+            }
+        }
+        if (!objetivo) { socket.emit('mensaje', 'No hay nadie cercano para copiar con Voz Falsa'); return; }
+        const lvl = nivelEspecialidadJugador(socket.id, 'embaucador');
+        const durMs = 12000 + lvl * 300;
+        io.emit('ilusionistaDisfraz', { id: socket.id, objetivo, duracion: durMs, mapa, x: pos.x, y: pos.y });
+        io.emit('ilusionistaTexto', { x: pos.x, y: pos.y - 54, texto: `Voz: ${objetivo.nombre}`, color: '#cc99ff', mapa });
+    });
+
+    socket.on('ilusionistaCorteVelado', () => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        j.corteVeladoActivo = true;
+        j.corteVeladoFin = Date.now() + 6000;
+        socket.emit('ilusionistaCorteVeladoOk', { desdeInvis: jugadorEnSigilo(j), duracion: 6000 });
+    });
+
+    socket.on('ilusionistaMuroSonoro', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const dir = (data && data.dir) || j.dir || 'Abajo';
+        const offX = dir === 'Derecha' ? 70 : (dir === 'Izquierda' ? -70 : 0);
+        const offY = dir === 'Abajo' ? 70 : (dir === 'Arriba' ? -70 : 0);
+        const mx = Math.min(Math.max(Number(data && data.x) || (pos.x + offX), 60), 2940);
+        const my = Math.min(Math.max(Number(data && data.y) || (pos.y + offY), 60), 2940);
+        const radio = Math.floor(68 * salaDeEcosMult(socket.id));
+        const lvl = nivelEspecialidadJugador(socket.id, 'arquitectoEspejismos');
+        const durMs = 10000 + lvl * 250;
+        const id = 'muro_' + (nextIlusionId++);
+        murosSonoros.set(id, { id, ownerId: socket.id, x: mx, y: my, radio, mapa, fin: Date.now() + durMs });
+        io.emit('ilusionistaMuroSpawn', { id, x: mx, y: my, radio, dir, duracion: durMs, mapa });
+    });
+
+    socket.on('ilusionistaTrampaOculta', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const tx = Math.min(Math.max(Number(data && data.x) || pos.x, 60), 2940);
+        const ty = Math.min(Math.max(Number(data && data.y) || pos.y, 60), 2940);
+        const radio = Math.floor(58 * salaDeEcosMult(socket.id));
+        const lvl = nivelEspecialidadJugador(socket.id, 'arquitectoEspejismos');
+        const durMs = 25000 + lvl * 500;
+        const id = 'trampa_' + (nextIlusionId++);
+        const dmg = Math.floor(danoPsiquicoBaseIlusionista(j) * 1.15);
+        trampasOcultas.set(id, { id, ownerId: socket.id, x: tx, y: ty, radio, mapa, fin: Date.now() + durMs, dmg, activa: true });
+        io.emit('ilusionistaTrampaSpawn', { id, ownerId: socket.id, x: tx, y: ty, radio, duracion: durMs, mapa });
+    });
+
+    socket.on('ilusionistaPulsoVivo', () => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const radio = Math.floor(200 * salaDeEcosMult(socket.id));
+        const lvl = nivelEspecialidadJugador(socket.id, 'arquitectoEspejismos');
+        const durMs = 8000 + lvl * 200;
+        for (const id in players) {
+            const p = players[id];
+            if (!p || !p.isAlive || mapaDeJugador(id) !== mapa) continue;
+            if (id === socket.id || getDistance(pos.x, pos.y, p.x, p.y) <= radio) {
+                if (!p.buffs) p.buffs = {};
+                p.buffs.pulsoVivo = { fin: Date.now() + durMs, velMult: 1.35, atkMult: 1.35 };
+                io.to(id).emit('ilusionistaPulsoBuff', { duracion: durMs, velMult: 1.35, atkMult: 1.35 });
+            }
+        }
+        io.emit('ilusionistaPulsoAura', { x: pos.x, y: pos.y, radio, mapa });
+    });
+
     // ═══ DESCONEXIÓN ═══// ═══ DESCONEXIÓN ═══
 socket.on('disconnect', () => {
+    try { limpiarIlusionesDeJugador(socket.id); } catch(e) {}
     try { (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } escribirJsonAtomico(INVENTARIOS_FILE, persistirInventariosPorNombre); })(); } catch(e) {}
     guardarBaules();
     try { escribirJsonAtomico(PILARES_FILE, pilares); } catch(e) {}

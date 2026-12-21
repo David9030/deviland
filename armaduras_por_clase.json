@@ -1,5 +1,5 @@
 ﻿{
-  "_comment": "Fisicas = WARRIOR/CABALLERO/BARBARO | Magicas = MAGO/NECROMANCER/CLERIGO",
+  "_comment": "Fisicas = WARRIOR/CABALLERO/BARBARO | Magicas = MAGO/NECROMANCER/CLERIGO/ILUSIONISTA",
   "fisicas": {
     "clases": ["WARRIOR","CABALLERO","BARBARO"],
     "items": {
@@ -11,7 +11,7 @@
     }
   },
   "magicas": {
-    "clases": ["MAGO","NECROMANCER","CLERIGO"],
+    "clases": ["MAGO","NECROMANCER","CLERIGO","ILUSIONISTA"],
     "items": {
       "armadura_tela":    { "defFisica": -5,  "defMagica": 15,  "icono": "armadura_de_tela.png" }
     }
