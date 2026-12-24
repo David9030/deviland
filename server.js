@@ -295,29 +295,37 @@ function zonaDificultadPuntoValido(mapa, x, y, radio) {
     }
     return true;
 }
-function zonaDificultadNuevoDestino(mapa, radio) {
+function zonaDificultadNuevoDestino(mapa, radio, desde) {
     const tam = CONFIG_ZONAS_DIFICULTAD.tam;
+    // Elige el punto válido MÁS lejano del punto actual: así las zonas recorren todo el mapa
+    // en vez de vagar siempre por la misma región.
+    let mejor = null, mejorDist = -1;
     for (let i = 0; i < 80; i++) {
         const x = Math.random() * tam, y = Math.random() * tam;
-        if (zonaDificultadPuntoValido(mapa, x, y, radio)) return { x, y };
+        if (!zonaDificultadPuntoValido(mapa, x, y, radio)) continue;
+        const d = desde ? Math.hypot(x - desde.x, y - desde.y) : Math.random();
+        if (d > mejorDist) { mejorDist = d; mejor = { x, y }; }
     }
+    if (mejor) return mejor;
     const m = radio * 0.6;
     return { x: m + Math.random() * (tam - 2 * m), y: m + Math.random() * (tam - 2 * m) };
 }
 function crearZonasDificultadMapa(mapa) {
     const zonas = [];
     let n = 0;
+    let ultimo = null;
     for (const tipo of ['rojo', 'naranja', 'amarillo']) {
         const cfg = CONFIG_ZONAS_DIFICULTAD.tipos[tipo];
         const cantidad = CONFIG_ZONAS_DIFICULTAD.cantidad[tipo] || 0;
         for (let i = 0; i < cantidad; i++) {
-            const inicio = zonaDificultadNuevoDestino(mapa, cfg.radio);
-            const destino = zonaDificultadNuevoDestino(mapa, cfg.radio);
+            const inicio = zonaDificultadNuevoDestino(mapa, cfg.radio, ultimo);
+            const destino = zonaDificultadNuevoDestino(mapa, cfg.radio, inicio);
+            ultimo = inicio;
             zonas.push({
                 id: mapa + '_zona_' + (n++), mapa, tipo,
                 bonus: cfg.bonus, mult: 1 + cfg.bonus, radio: cfg.radio,
                 x: inicio.x, y: inicio.y, tx: destino.x, ty: destino.y,
-                velocidad: cfg.velocidad, cambiarEn: Date.now() + 9000 + Math.random() * 12000
+                velocidad: cfg.velocidad, cambiarEn: Date.now() + 120000 + Math.random() * 60000
             });
         }
     }
@@ -350,22 +358,18 @@ function moverZonasDificultad(deltaMs) {
     const ahora = Date.now();
     for (const mapa of ['principal', 'nevado']) {
         for (const z of zonasDificultad[mapa]) {
-            if (ahora >= z.cambiarEn) {
-                const destino = zonaDificultadNuevoDestino(mapa, z.radio);
-                z.tx = destino.x; z.ty = destino.y;
-                z.cambiarEn = ahora + 11000 + Math.random() * 14000;
-                continue;
-            }
             const dx = z.tx - z.x, dy = z.ty - z.y;
             const dist = Math.hypot(dx, dy);
             const paso = z.velocidad * (deltaMs / 1000);
-            if (dist <= paso + 4) {
-                const destino = zonaDificultadNuevoDestino(mapa, z.radio);
+            if (dist <= paso + 4 || ahora >= z.cambiarEn) {
+                // Nuevo destino solo al llegar (o como red de seguridad cada ~2-3 min):
+                // siempre lejos de la posición actual para recorrer todo el mapa.
+                const destino = zonaDificultadNuevoDestino(mapa, z.radio, { x: z.x, y: z.y });
                 z.tx = destino.x; z.ty = destino.y;
-                z.cambiarEn = ahora + 11000 + Math.random() * 14000;
-                continue;
+                z.cambiarEn = ahora + 120000 + Math.random() * 60000;
+            } else if (dist > 0.001) {
+                z.x += (dx / dist) * paso; z.y += (dy / dist) * paso;
             }
-            if (dist > 0.001) { z.x += (dx / dist) * paso; z.y += (dy / dist) * paso; }
         }
     }
 }
