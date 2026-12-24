@@ -270,6 +270,110 @@ function posicionSpawnEnemigo() {
     return { x: 1500 + Math.random() * 1400, y: 1950 + Math.random() * 950 };
 }
 
+// ═══ ZONAS DE DIFICULTAD NÓMADAS (círculos que se pasean por cada mapa) ═══
+// rojo: +50% stats enemigos (área grande) | naranja: +25% | amarillo: +10%
+const CONFIG_ZONAS_DIFICULTAD = {
+    tam: 3000,
+    tipos: {
+        rojo:     { bonus: 0.50, radio: 500, velocidad: 24 },
+        naranja:  { bonus: 0.25, radio: 360, velocidad: 32 },
+        amarillo: { bonus: 0.10, radio: 250, velocidad: 42 }
+    },
+    cantidad: { rojo: 1, naranja: 2, amarillo: 2 }
+};
+function zonaDificultadPuntoValido(mapa, x, y, radio) {
+    const tam = CONFIG_ZONAS_DIFICULTAD.tam;
+    const m = radio * 0.5;
+    if (x < m || y < m || x > tam - m || y > tam - m) return false;
+    if (mapa === 'principal') {
+        const b = CIUDAD_SPAWN_BOUNDS;
+        const holgura = radio * 0.55;
+        if (x > b.x1 - holgura && x < b.x2 + holgura && y > b.y1 - holgura && y < b.y2 + holgura) return false;
+        if (Math.hypot(x - SAFE_ZONE.x, y - SAFE_ZONE.y) < SAFE_ZONE.radio + 120 + radio * 0.3) return false;
+    } else {
+        if (Math.hypot(x - 1500, y - 2700) < 520 + radio * 0.8) return false;
+    }
+    return true;
+}
+function zonaDificultadNuevoDestino(mapa, radio) {
+    const tam = CONFIG_ZONAS_DIFICULTAD.tam;
+    for (let i = 0; i < 80; i++) {
+        const x = Math.random() * tam, y = Math.random() * tam;
+        if (zonaDificultadPuntoValido(mapa, x, y, radio)) return { x, y };
+    }
+    const m = radio * 0.6;
+    return { x: m + Math.random() * (tam - 2 * m), y: m + Math.random() * (tam - 2 * m) };
+}
+function crearZonasDificultadMapa(mapa) {
+    const zonas = [];
+    let n = 0;
+    for (const tipo of ['rojo', 'naranja', 'amarillo']) {
+        const cfg = CONFIG_ZONAS_DIFICULTAD.tipos[tipo];
+        const cantidad = CONFIG_ZONAS_DIFICULTAD.cantidad[tipo] || 0;
+        for (let i = 0; i < cantidad; i++) {
+            const inicio = zonaDificultadNuevoDestino(mapa, cfg.radio);
+            const destino = zonaDificultadNuevoDestino(mapa, cfg.radio);
+            zonas.push({
+                id: mapa + '_zona_' + (n++), mapa, tipo,
+                bonus: cfg.bonus, mult: 1 + cfg.bonus, radio: cfg.radio,
+                x: inicio.x, y: inicio.y, tx: destino.x, ty: destino.y,
+                velocidad: cfg.velocidad, cambiarEn: Date.now() + 9000 + Math.random() * 12000
+            });
+        }
+    }
+    return zonas;
+}
+const zonasDificultad = {
+    principal: crearZonasDificultadMapa('principal'),
+    nevado: crearZonasDificultadMapa('nevado')
+};
+function resumenZonasDificultad() {
+    const salida = { principal: [], nevado: [] };
+    for (const mapa of ['principal', 'nevado']) {
+        salida[mapa] = zonasDificultad[mapa].map(z => ({
+            id: z.id, tipo: z.tipo, x: Math.round(z.x), y: Math.round(z.y),
+            radio: z.radio, mult: z.mult, bonus: z.bonus
+        }));
+    }
+    return salida;
+}
+function multZonaDificultad(x, y, mapa = 'principal') {
+    if (!isFinite(x) || !isFinite(y)) return 1;
+    const zonas = zonasDificultad[mapa] || zonasDificultad.principal;
+    let mult = 1;
+    for (const z of zonas) {
+        if (Math.hypot(x - z.x, y - z.y) <= z.radio && z.mult > mult) mult = z.mult;
+    }
+    return mult;
+}
+function moverZonasDificultad(deltaMs) {
+    const ahora = Date.now();
+    for (const mapa of ['principal', 'nevado']) {
+        for (const z of zonasDificultad[mapa]) {
+            if (ahora >= z.cambiarEn) {
+                const destino = zonaDificultadNuevoDestino(mapa, z.radio);
+                z.tx = destino.x; z.ty = destino.y;
+                z.cambiarEn = ahora + 11000 + Math.random() * 14000;
+                continue;
+            }
+            const dx = z.tx - z.x, dy = z.ty - z.y;
+            const dist = Math.hypot(dx, dy);
+            const paso = z.velocidad * (deltaMs / 1000);
+            if (dist <= paso + 4) {
+                const destino = zonaDificultadNuevoDestino(mapa, z.radio);
+                z.tx = destino.x; z.ty = destino.y;
+                z.cambiarEn = ahora + 11000 + Math.random() * 14000;
+                continue;
+            }
+            if (dist > 0.001) { z.x += (dx / dist) * paso; z.y += (dy / dist) * paso; }
+        }
+    }
+}
+setInterval(() => moverZonasDificultad(200), 200);
+setInterval(() => {
+    if (Object.keys(players).length > 0) io.emit('zonasDificultad', { zonas: resumenZonasDificultad() });
+}, 1000);
+
 let players = {};
 let ultimoAtaque = new Map();
 let demonlord = { id: 'demonlord', x: 2000, y: 2600, hp: CONFIG.DEMONLORD.MAX_HP, maxHp: CONFIG.DEMONLORD.MAX_HP, isAlive: true, dir: 'Abajo', attackCooldown: 0, attackers: [], isAttacking: false, currentTarget: null, aturdido: false, mapa: 'principal' };
@@ -5242,7 +5346,7 @@ function desactivarFuriaInvocador(invocadorId) {
 
 function teletransportarInvocador(invocadorId) { const inv = invocadores.find(i => i.id === invocadorId); if (!inv || !inv.isAlive) return; const atacanteCercano = players[inv.ultimoAtacanteId]; let cx = inv.x, cy = inv.y; if (atacanteCercano && atacanteCercano.isAlive) { cx = atacanteCercano.x; cy = atacanteCercano.y; } let nuevoX, nuevoY, intentos = 0, valido = false; while (!valido && intentos < 20) { intentos++; const angulo = Math.random() * Math.PI * 2; const dist = CONFIG.INVOCADOR.TELEPORT_MIN_DIST + Math.random() * (CONFIG.INVOCADOR.TELEPORT_MAX_DIST - CONFIG.INVOCADOR.TELEPORT_MIN_DIST); nuevoX = Math.min(Math.max(cx + Math.cos(angulo) * dist, 100), 2900); nuevoY = Math.min(Math.max(cy + Math.sin(angulo) * dist, 100), 2900); if (!colisionaConObjeto(nuevoX, nuevoY, 50) && !estaEnCiudadSpawn(nuevoX, nuevoY)) valido = true; } if (!valido) { const posTele = posicionSpawnEnemigo(); nuevoX = posTele.x; nuevoY = posTele.y; } inv.x = nuevoX; inv.y = nuevoY; inv.golpesRecibidos = []; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; inv.estado = 'reaparecer'; io.emit('invocadorTeleportEnd', { id: inv.id, x: inv.x, y: inv.y }); }
 
-function daniarInvocador(invocadorId, danio, atacanteId, tipoDanio = null, esCritico = false, ignorarEspejo = false) { const inv = invocadores.find(i => i.id === invocadorId); if (inv) despertarSiDuerme(inv); if (!inv || !inv.isAlive) return; const espejo = ignorarEspejo ? { dano: danio, devolver: 0, escapar: false } : verificarGolpeEspejismo(inv, atacanteId, danio); if (espejo.dano <= 0 && !espejo.escapar) return; danio = Math.max(1, Math.floor(espejo.dano)); if (inv.debilidadHasta && inv.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); const ahora = Date.now(); inv.golpesRecibidos.push(ahora); inv.golpesRecibidos = inv.golpesRecibidos.filter(t => ahora - t < CONFIG.INVOCADOR.HIT_WINDOW); inv.ultimoAtacante = ahora; inv.ultimoAtacanteId = atacanteId; inv.hp = Math.max(0, inv.hp - danio); io.emit('enemyDamaged', { id: inv.id, x: inv.x, y: inv.y, dmg: danio, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (inv.hp <= 0) { inv.isAlive = false; if (inv.furiaActiva) desactivarFuriaInvocador(inv.id); else esqueletos.filter(e => e.ownerId === inv.id).forEach(e => { e.damageBonus = 0; e.speedBonus = 0; }); const oro = CONFIG.INVOCADOR.DROP_ORO.min + Math.floor(Math.random() * (CONFIG.INVOCADOR.DROP_ORO.max - CONFIG.INVOCADOR.DROP_ORO.min + 1)); io.emit('crearMonedaServidor', { x: inv.x, y: inv.y, cantidad: aplicarOroExtra(atacanteId, oro) }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x + 20, y: inv.y, tipo: 'hp', cantidad: CONFIG.INVOCADOR.DROP_POCION_HP }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x - 20, y: inv.y, tipo: 'mana', cantidad: CONFIG.INVOCADOR.DROP_POCION_MANA }); if (Math.random() < CONFIG.INVOCADOR.DROP_ITEM_RARO) { const items = ['espada_2', 'escudo_2', 'armadura_2']; dropearItem(inv.x, inv.y + 30, items[Math.floor(Math.random() * items.length)]); } dropLegendario(atacanteId, inv.x + 40, inv.y + 50, 'invocador'); if (Math.random() < 0.25) dropearItem(inv.x - 40, inv.y + 50, 'bastondehueso'); if (Math.random() < 0.15) dropearItem(inv.x - 20, inv.y + 60, 'bastondehueso_1'); if (Math.random() < 0.08) dropearItem(inv.x, inv.y + 70, 'bastondehueso_2'); if (Math.random() < 0.04) dropearItem(inv.x + 20, inv.y + 80, 'bastondehueso_3'); darExpAJugadorYEquipo(atacanteId, CONFIG.INVOCADOR.EXP); const ligaInv = getLigaDeJugador(atacanteId); if (ligaInv) aportarProgresoMision(ligaInv, 'matar_invocadores', 1); io.emit('invocadorDeath', { id: inv.id, x: inv.x, y: inv.y, atacanteId }); setTimeout(() => { inv.hp = CONFIG.INVOCADOR.MAX_HP; inv.isAlive = true; const posInv = posicionSpawnEnemigo(); inv.x = posInv.x; inv.y = posInv.y; inv.golpesRecibidos = []; inv.estado = 'idle'; inv.furiaActiva = false; inv.aturdido = false; inv.congelado = false; inv.atacandoMelee = false; inv.atacandoHechizo = false; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; io.emit('invocadorNew', { id: inv.id, x: inv.x, y: inv.y }); }, CONFIG.INVOCADOR.RESPAWN_TIME); return; } if (inv.golpesRecibidos.length >= CONFIG.INVOCADOR.HIT_THRESHOLD && inv.estado !== 'huir' && inv.estado !== 'escapar' && inv.estado !== 'reaparecer') { inv.estado = 'huir'; inv.escapeInicio = ahora; inv.golpesRecibidos = []; io.emit('invocadorEscape', { id: inv.id }); } }
+function daniarInvocador(invocadorId, danio, atacanteId, tipoDanio = null, esCritico = false, ignorarEspejo = false) { const inv = invocadores.find(i => i.id === invocadorId); if (inv) despertarSiDuerme(inv); if (!inv || !inv.isAlive) return; const espejo = ignorarEspejo ? { dano: danio, devolver: 0, escapar: false } : verificarGolpeEspejismo(inv, atacanteId, danio); if (espejo.dano <= 0 && !espejo.escapar) return; danio = Math.max(1, Math.floor(espejo.dano)); if (inv.debilidadHasta && inv.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); const mzDefInv = multZonaDificultad(inv.x, inv.y, 'principal'); if (mzDefInv > 1) danio = Math.max(1, Math.floor(danio / mzDefInv)); const ahora = Date.now(); inv.golpesRecibidos.push(ahora); inv.golpesRecibidos = inv.golpesRecibidos.filter(t => ahora - t < CONFIG.INVOCADOR.HIT_WINDOW); inv.ultimoAtacante = ahora; inv.ultimoAtacanteId = atacanteId; inv.hp = Math.max(0, inv.hp - danio); io.emit('enemyDamaged', { id: inv.id, x: inv.x, y: inv.y, dmg: danio, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (inv.hp <= 0) { inv.isAlive = false; if (inv.furiaActiva) desactivarFuriaInvocador(inv.id); else esqueletos.filter(e => e.ownerId === inv.id).forEach(e => { e.damageBonus = 0; e.speedBonus = 0; }); const oro = CONFIG.INVOCADOR.DROP_ORO.min + Math.floor(Math.random() * (CONFIG.INVOCADOR.DROP_ORO.max - CONFIG.INVOCADOR.DROP_ORO.min + 1)); io.emit('crearMonedaServidor', { x: inv.x, y: inv.y, cantidad: aplicarOroExtra(atacanteId, oro) }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x + 20, y: inv.y, tipo: 'hp', cantidad: CONFIG.INVOCADOR.DROP_POCION_HP }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x - 20, y: inv.y, tipo: 'mana', cantidad: CONFIG.INVOCADOR.DROP_POCION_MANA }); if (Math.random() < CONFIG.INVOCADOR.DROP_ITEM_RARO) { const items = ['espada_2', 'escudo_2', 'armadura_2']; dropearItem(inv.x, inv.y + 30, items[Math.floor(Math.random() * items.length)]); } dropLegendario(atacanteId, inv.x + 40, inv.y + 50, 'invocador'); if (Math.random() < 0.25) dropearItem(inv.x - 40, inv.y + 50, 'bastondehueso'); if (Math.random() < 0.15) dropearItem(inv.x - 20, inv.y + 60, 'bastondehueso_1'); if (Math.random() < 0.08) dropearItem(inv.x, inv.y + 70, 'bastondehueso_2'); if (Math.random() < 0.04) dropearItem(inv.x + 20, inv.y + 80, 'bastondehueso_3'); darExpAJugadorYEquipo(atacanteId, CONFIG.INVOCADOR.EXP); const ligaInv = getLigaDeJugador(atacanteId); if (ligaInv) aportarProgresoMision(ligaInv, 'matar_invocadores', 1); io.emit('invocadorDeath', { id: inv.id, x: inv.x, y: inv.y, atacanteId }); setTimeout(() => { inv.hp = CONFIG.INVOCADOR.MAX_HP; inv.isAlive = true; const posInv = posicionSpawnEnemigo(); inv.x = posInv.x; inv.y = posInv.y; inv.golpesRecibidos = []; inv.estado = 'idle'; inv.furiaActiva = false; inv.aturdido = false; inv.congelado = false; inv.atacandoMelee = false; inv.atacandoHechizo = false; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; io.emit('invocadorNew', { id: inv.id, x: inv.x, y: inv.y }); }, CONFIG.INVOCADOR.RESPAWN_TIME); return; } if (inv.golpesRecibidos.length >= CONFIG.INVOCADOR.HIT_THRESHOLD && inv.estado !== 'huir' && inv.estado !== 'escapar' && inv.estado !== 'reaparecer') { inv.estado = 'huir'; inv.escapeInicio = ahora; inv.golpesRecibidos = []; io.emit('invocadorEscape', { id: inv.id }); } }
 
 function dropearItem(x, y, itemId, mapa = 'principal') {
     const item = ITEMS_DATA[itemId];
@@ -5669,7 +5773,7 @@ function convertirEsqueletoEnAliado(esq, ownerId) {
     io.to(ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: '¡Eros! Enamoraste un esqueleto' });
     return true;
 }
-function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false, ignorarEspejo = false) { if (!esqueleto || !esqueleto.isAlive) return; despertarSiDuerme(esqueleto); const espejo = ignorarEspejo ? { dano: danio, devolver: 0, escapar: false } : verificarGolpeEspejismo(esqueleto, atacanteId, danio); if (espejo.dano <= 0 && !espejo.escapar) return; danio = Math.max(1, Math.floor(espejo.dano)); if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < data.dropChance && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, CONFIG.SKELETON.EXP)); else darExpAJugadorYEquipo(atacanteId, CONFIG.SKELETON.EXP); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : CONFIG.SKELETON.EXP, attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { registrarKillEsqueleto(a); const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
+function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false, ignorarEspejo = false) { if (!esqueleto || !esqueleto.isAlive) return; despertarSiDuerme(esqueleto); const espejo = ignorarEspejo ? { dano: danio, devolver: 0, escapar: false } : verificarGolpeEspejismo(esqueleto, atacanteId, danio); if (espejo.dano <= 0 && !espejo.escapar) return; danio = Math.max(1, Math.floor(espejo.dano)); if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); if (!esqueleto.isAlly) { const mzDefEsq = multZonaDificultad(esqueleto.x, esqueleto.y, esqueleto.mapa || 'principal'); if (mzDefEsq > 1) danio = Math.max(1, Math.floor(danio / mzDefEsq)); } esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < data.dropChance && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, CONFIG.SKELETON.EXP)); else darExpAJugadorYEquipo(atacanteId, CONFIG.SKELETON.EXP); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : CONFIG.SKELETON.EXP, attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { registrarKillEsqueleto(a); const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
 
 // ═══════════════════════════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════
@@ -6234,9 +6338,12 @@ setInterval(() => {
                     }
                     // Daño que el enemigo aplica al espejo: es lo que se le devuelve si el espejo es falso.
                     let danoEnemigo = CONFIG.SKELETON.ATTACK_DAMAGE + (en.damageBonus || 0);
-                    if (entry.tipo === 'elemental') danoEnemigo = CONFIG.ELEMENTAL.ATTACK_DAMAGE;
+                    let mapaEnemigo = en.mapa || 'principal';
+                    if (entry.tipo === 'elemental') { danoEnemigo = CONFIG.ELEMENTAL.ATTACK_DAMAGE; mapaEnemigo = 'nevado'; }
                     else if (entry.tipo === 'invocador') danoEnemigo = CONFIG.INVOCADOR.ATTACK_DAMAGE;
                     else if (entry.tipo === 'demonlord') danoEnemigo = CONFIG.DEMONLORD.ATTACK_DAMAGE;
+                    const mzEspejo = multZonaDificultad(en.x, en.y, mapaEnemigo);
+                    if (mzEspejo > 1) danoEnemigo = Math.floor(danoEnemigo * mzEspejo);
                     resolverGolpeEsperjismoPropio(id, Math.max(1, Math.floor(danoEnemigo)), cursor, esp.mapa, dirAtaque);
                 }
             }
@@ -6824,7 +6931,7 @@ setInterval(() => {
                 if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; return; }
 
                 const radio = 80;
-                const danoHechizo = CONFIG.DEMONLORD.SPELL_DAMAGE;
+                const danoHechizo = Math.floor(CONFIG.DEMONLORD.SPELL_DAMAGE * multZonaDificultad(demonlord.x, demonlord.y, 'principal'));
                 // El Demonlord hipnotizado no daña a los jugadores ni a sí mismo: solo a los enemigos del Ilusionista (y les acredita las muertes).
                 const atacanteDL = hipnotizadoDL ? atacanteDemonlordHipnotizado() : 'demonlord';
 
@@ -7105,21 +7212,23 @@ setInterval(() => {
                 if (players[closestRef.id]) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; } else { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 if (rectanguloColisiona(hitboxRef, objetivoBody)) {
                     if (demonlord.cegueraHasta && demonlord.cegueraHasta > Date.now()) { io.emit('demonlordAttackMiss', { targetId: closestRef.id }); demonlord._atacandoServer = false; return; }
+                    const mzDL = multZonaDificultad(demonlord.x, demonlord.y, 'principal');
+                    const danoMeleeDL = Math.floor(CONFIG.DEMONLORD.ATTACK_DAMAGE * mzDL);
                     if (closestRef.esClonIlusionista) {
-                        const df = daniarClonIlusionista(closestRef.id, reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE));
+                        const df = daniarClonIlusionista(closestRef.id, reducirDanioPorMaldicion(demonlord, danoMeleeDL));
                         io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: df, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                     } else if (closestRef.esLoboAliado) {
                         // El Demonlord también golpea a los lobos del Cazador
-                        const danoFinal = daniarLobo(closestRef.id, reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE), 'fisico', null, 'demonlord');
+                        const danoFinal = daniarLobo(closestRef.id, reducirDanioPorMaldicion(demonlord, danoMeleeDL), 'fisico', null, 'demonlord');
                         io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: danoFinal, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                     } else if (closestRef.esElementalInvocado) {
-                        const damage = daniarObjetivoElemental(closestRef, CONFIG.DEMONLORD.ATTACK_DAMAGE, null, 'demonlord');
+                        const damage = daniarObjetivoElemental(closestRef, danoMeleeDL, null, 'demonlord');
                         io.emit('demonlordAttackHit', { targetId: closestRef.id, damage, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                     } else if (players[closestRef.id]) {
                         const jugadorObj = players[closestRef.id];
                         const evasionEcoDL = ecoEvasivoBonus(closestRef.id);
                         if ((jugadorObj && jugadorObj.stats && jugadorObj.stats.destreza > 0) || evasionEcoDL > 0) { const esquivaChance = (jugadorObj && jugadorObj.stats && jugadorObj.stats.destreza > 0 ? 5 + (jugadorObj.stats.destreza||0) : 0) + evasionEcoDL; if (Math.random()*100 < esquivaChance) { io.to(closestRef.id).emit('chatMessage', { type:'system', name:'Sistema', msg:'¡Esquivaste el ataque del Demonlord!' }); io.emit('demonlordAttackMiss', { targetId: closestRef.id }); demonlord._atacandoServer = false; return; } }
-                        let damage = calcularDanoFinal(closestRef.id, reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE), 'fisico', null, 'demonlord'); damage = Math.max(0, damage);
+                        let damage = calcularDanoFinal(closestRef.id, reducirDanioPorMaldicion(demonlord, danoMeleeDL), 'fisico', null, 'demonlord'); damage = Math.max(0, damage);
                         const j = players[closestRef.id];
                         if (j && tieneHachaLegendaria(j)) { j.contraGolpeContador = (j.contraGolpeContador||0)+1; j.contraGolpeDanioAcumulado = (j.contraGolpeDanioAcumulado||0)+damage; if (j.contraGolpeContador >= 10) { j.contraGolpeBonus = Math.floor(j.contraGolpeDanioAcumulado*0.15); j.contraGolpeCargado = true; io.emit('contraGolpeCargado', { playerId: j.id }); j.contraGolpeContador = 0; j.contraGolpeDanioAcumulado = 0; /* [SPAM] io.to(j.id).emit('chatMessage', { type:'system', name:'Sistema', msg:`Contra-golpe listo! +${j.contraGolpeBonus} de dano.` }); */ } }
                         let danoReflejado = false;
@@ -7136,11 +7245,11 @@ setInterval(() => {
                         }
                     } else if (hipnotizadoDL && esqueletos.find(s => s.id === closestRef.id && s.isAlive && !s.isAlly)) {
                         // Demonlord hipnotizado: sus golpes ayudan al Ilusionista (acredita exp/muertes al hipnotizador).
-                        daniarEsqueleto(closestRef, atacanteDemonlordHipnotizado(), reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE), null, 'fisico');
-                        io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: Math.floor(CONFIG.DEMONLORD.ATTACK_DAMAGE), golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
+                        daniarEsqueleto(closestRef, atacanteDemonlordHipnotizado(), reducirDanioPorMaldicion(demonlord, danoMeleeDL), null, 'fisico');
+                        io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: danoMeleeDL, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                     } else if (hipnotizadoDL && invocadores.find(i => i.id === closestRef.id && i.isAlive)) {
-                        daniarInvocador(closestRef.id, reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE), atacanteDemonlordHipnotizado());
-                        io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: Math.floor(CONFIG.DEMONLORD.ATTACK_DAMAGE), golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
+                        daniarInvocador(closestRef.id, reducirDanioPorMaldicion(demonlord, danoMeleeDL), atacanteDemonlordHipnotizado());
+                        io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: danoMeleeDL, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                     } else {
                         io.emit('demonlordAttackMiss', { targetId: closestRef.id });
                     }
@@ -7192,7 +7301,7 @@ setInterval(() => {
             setTimeout(() => {
                 if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; return; }
                 const radio = 80;
-                const danoHechizo = CONFIG.DEMONLORD.SPELL_DAMAGE;
+                const danoHechizo = Math.floor(CONFIG.DEMONLORD.SPELL_DAMAGE * multZonaDificultad(demonlord.x, demonlord.y, 'principal'));
                 const atacanteDL = hipnotizadoDL ? atacanteDemonlordHipnotizado() : 'demonlord';
                 const targetX = demonlord.hechizoX;
                 const targetY = demonlord.hechizoY;
@@ -7279,7 +7388,7 @@ setInterval(() => {
             setTimeout(() => {
                 if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; return; }
                 const radio = 80;
-                const danoHechizo = CONFIG.DEMONLORD.SPELL_DAMAGE;
+                const danoHechizo = Math.floor(CONFIG.DEMONLORD.SPELL_DAMAGE * multZonaDificultad(demonlord.x, demonlord.y, 'principal'));
                 const atacanteDL = hipnotizadoDL ? atacanteDemonlordHipnotizado() : 'demonlord';
                 const targetX = demonlord.hechizoX;
                 const targetY = demonlord.hechizoY;
@@ -7501,6 +7610,7 @@ setInterval(() => {
                     if (esqueletoRef.cegueraHasta && esqueletoRef.cegueraHasta > Date.now()) { io.emit('esqueletoAttackMiss', { id: esqueletoRef.id, targetId: closestRef.id }); return; }
                     let danioBase = Math.max(0, (esqueletoRef.esBossEvento ? CONFIG_COFRE_MALDITO.BOSS_ATTACK_DAMAGE : CONFIG.SKELETON.ATTACK_DAMAGE) + (esqueletoRef.damageBonus || 0)), damage;
                     if (maldicionActiva(esqueletoRef)) danioBase = reducirDanioPorMaldicion(esqueletoRef, danioBase);
+                    if (!esqueletoRef.isAlly) { const mzOutEsq = multZonaDificultad(esqueletoRef.x, esqueletoRef.y, esqueletoRef.mapa || 'principal'); if (mzOutEsq > 1) danioBase = Math.floor(danioBase * mzOutEsq); }
                     if (players[closestRef.id]) {
                         const j = players[closestRef.id];
                         if (esqueletoRef.esBossEvento) intentarRupturaDefensaBoss(j);
@@ -7654,6 +7764,7 @@ function aplicarDanioElemental(el, atacanteId, dano, esCritico = false, ignorarE
     let danoFinal = Math.max(0, Math.floor(dano));
     // Flecha de Debilidad: mientras dure, el elemental recibe +25% de daño (menos defensa).
     if (el.debilidadHasta && el.debilidadHasta > Date.now()) danoFinal = Math.floor(danoFinal * 1.25);
+    if (!el.esElementalInvocado) { const mzDefEl = multZonaDificultad(el.x, el.y, mapaEstadoElemental(el)); if (mzDefEl > 1) danoFinal = Math.max(1, Math.floor(danoFinal / mzDefEl)); }
     if (danoFinal <= 0) return;
     el.hp = Math.max(0, el.hp - danoFinal);
     el.ultimoAtacanteId = atacanteId;
@@ -7836,7 +7947,7 @@ setInterval(() => {
                         io.emit('elementalStakeMiss', { targetId: objetivoId, x: Math.round(destinoX), y: Math.round(destinoY) });
                         return;
                     }
-                    const dmgReal = daniarJugadorElemental(objetivoId, CONFIG.ELEMENTAL.STAKE_DAMAGE, 'magico', destinoX, destinoY);
+                    const dmgReal = daniarJugadorElemental(objetivoId, Math.floor(CONFIG.ELEMENTAL.STAKE_DAMAGE * multZonaDificultad(el.x, el.y, 'nevado')), 'magico', destinoX, destinoY);
                     io.emit('elementalStakeHit', { targetId: objetivoId, x: Math.round(destinoX), y: Math.round(destinoY), damage: dmgReal });
                 }, CONFIG.ELEMENTAL.STAKE_TRAVEL_MS);
             }, 420);
@@ -7864,7 +7975,7 @@ setInterval(() => {
                     io.emit('elementalAttackMiss', { id: el.id, targetId: objetivoId, x: Math.round(el.x), y: Math.round(el.y) });
                     return;
                 }
-                const dmgReal = daniarJugadorElemental(objetivoId, CONFIG.ELEMENTAL.ATTACK_DAMAGE, 'fisico', el.x, el.y);
+                const dmgReal = daniarJugadorElemental(objetivoId, Math.floor(CONFIG.ELEMENTAL.ATTACK_DAMAGE * multZonaDificultad(el.x, el.y, 'nevado')), 'fisico', el.x, el.y);
                 io.emit('elementalAttackHit', { id: el.id, targetId: objetivoId, x: Math.round(el.x), y: Math.round(el.y), damage: dmgReal });
             }, 280);
         }
@@ -8038,11 +8149,11 @@ setInterval(() => {
                     if (!inv.isAlive || !jugadorRef || !jugadorRef.isAlive) { inv.atacandoMelee = false; return; }
                     if (jugadorEnAlcanceMeleeInvocador(inv, jugadorRef)) {
                         if (inv.cegueraHasta && inv.cegueraHasta > Date.now()) { inv.atacandoMelee = false; return; }
-                        if (jugadorRef.esClonIlusionista) { const df = daniarClonIlusionista(jugadorRef.id, reducirDanioPorMaldicion(inv, CONFIG.INVOCADOR.ATTACK_DAMAGE)); io.emit('invocadorAttackHit', { targetId: jugadorRef.id, damage: df, x: jugadorRef.x, y: jugadorRef.y }); inv.atacandoMelee = false; return; }
+                        if (jugadorRef.esClonIlusionista) { const df = daniarClonIlusionista(jugadorRef.id, Math.floor(reducirDanioPorMaldicion(inv, CONFIG.INVOCADOR.ATTACK_DAMAGE) * multZonaDificultad(inv.x, inv.y, 'principal'))); io.emit('invocadorAttackHit', { targetId: jugadorRef.id, damage: df, x: jugadorRef.x, y: jugadorRef.y }); inv.atacandoMelee = false; return; }
                         const jObj = players[jugadorRef.id];
                         const evEcoInv = ecoEvasivoBonus(jugadorRef.id);
                         if ((jObj && jObj.stats && jObj.stats.destreza > 0) || evEcoInv > 0) { const esquiva = (jObj && jObj.stats && jObj.stats.destreza > 0 ? 5 + (jObj.stats.destreza || 0) : 0) + evEcoInv; if (Math.random() * 100 < esquiva) { io.to(jugadorRef.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: '¡Esquivaste el ataque del invocador!' }); inv.atacandoMelee = false; return; } }
-                        const damage = reducirDanioPorMaldicion(inv, CONFIG.INVOCADOR.ATTACK_DAMAGE);
+                        const damage = Math.floor(reducirDanioPorMaldicion(inv, CONFIG.INVOCADOR.ATTACK_DAMAGE) * multZonaDificultad(inv.x, inv.y, 'principal'));
                         if (jugadorRef.esLoboAliado) {
                             const danoFinal = daniarLobo(jugadorRef.id, damage, 'fisico', null, inv.id);
                             io.emit('invocadorAttackHit', { targetId: jugadorRef.id, damage: danoFinal, x: jugadorRef.x, y: jugadorRef.y });
@@ -8122,6 +8233,8 @@ setInterval(() => {
 
 io.on('connection', (socket) => {
     console.log('Cliente conectado:', socket.id);
+    socket.emit('zonasDificultad', { zonas: resumenZonasDificultad() });
+    socket.on('solicitarZonasDificultad', () => socket.emit('zonasDificultad', { zonas: resumenZonasDificultad() }));
     socket.on('solicitarElementalesInvocados', () => {
         for (const el of elementalesInvocados.values()) socket.emit('elementalInvocadoNew', datosElementalInvocado(el));
     });
