@@ -418,7 +418,8 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         #skills-full-ui > div { position:relative; z-index:1; }
         .sf-node { position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:1px; cursor:pointer; z-index:2; user-select:none; }
         .sf-star { width:16px; height:16px; display:flex; align-items:center; justify-content:center; font-size:14px; line-height:1; transition:transform .12s ease; }
-        .sf-node:hover .sf-star, .sf-node.sf-hover .sf-star { transform:scale(1.5); }
+        .sf-node:hover .sf-star, .sf-node.sf-hover .sf-star { transform:scale(1.5); animation:sf-titilo .65s ease-in-out infinite; }
+        @keyframes sf-titilo { 0%, 100% { opacity:1; filter:brightness(1.35); } 50% { opacity:.4; filter:brightness(2); } }
         .sf-node:hover, .sf-node.sf-hover { z-index:6; }
         .sf-label { font-size:8.5px; letter-spacing:.3px; text-align:center; max-width:112px; line-height:1.15; padding:1px 4px; border-radius:3px; background:rgba(4,4,9,.6); white-space:normal; text-shadow:0 1px 2px #000; }
         .sf-node.sf-bloqueada .sf-label { color:#7a7488; }
