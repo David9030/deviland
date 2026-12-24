@@ -417,7 +417,18 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         #skills-full-ui::before { content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:radial-gradient(circle at 50% 45%, rgba(8,7,18,.18) 0%, rgba(4,4,9,.68) 78%); pointer-events:none; }
         #skills-full-ui > div { position:relative; z-index:1; }
         .sf-node { position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:1px; cursor:pointer; z-index:2; user-select:none; }
-        .sf-star { width:16px; height:16px; display:flex; align-items:center; justify-content:center; font-size:14px; line-height:1; transition:transform .12s ease; }
+        .sf-star { position:relative; z-index:1; width:18px; height:18px; display:flex; align-items:center; justify-content:center; font-size:14px; line-height:1; transition:transform .12s ease; }
+        .sf-star::before, .sf-star::after { content:''; position:absolute; left:50%; top:50%; width:2px; height:2px; pointer-events:none; transform:translate(-50%,-50%); }
+        .sf-star::before { box-shadow: 0 0 0 1px currentColor, 0 -4px 0 0 currentColor, 0 4px 0 0 currentColor, -4px 0 0 0 currentColor, 4px 0 0 0 currentColor, -2px -2px 0 -1px currentColor, 2px -2px 0 -1px currentColor, -2px 2px 0 -1px currentColor, 2px 2px 0 -1px currentColor; opacity:.55; filter:blur(.4px); }
+        .sf-star::after { box-shadow: 0 -8px 0 -1px currentColor, 0 8px 0 -1px currentColor, -8px 0 0 -1px currentColor, 8px 0 0 -1px currentColor, 0 -5px 0 0 currentColor, 0 5px 0 0 currentColor, -5px 0 0 0 currentColor, 5px 0 0 0 currentColor; opacity:.75; }
+        .sf-node.sf-tipo-pasiva .sf-star { font-size:13px; }
+        .sf-node.sf-tipo-pasiva .sf-star::before { color:#c9b0ff; box-shadow: -4px -4px 0 -1px currentColor, 4px -4px 0 -1px currentColor, -4px 4px 0 -1px currentColor, 4px 4px 0 -1px currentColor, 0 -6px 0 -1px currentColor, 0 6px 0 -1px currentColor, -6px 0 0 -1px currentColor, 6px 0 0 -1px currentColor; opacity:.55; filter:blur(.5px); }
+        .sf-node.sf-tipo-pasiva .sf-star::after { width:4px; height:4px; color:#7a5fd6; box-shadow: 0 0 0 2px currentColor; opacity:.5; animation:sf-respirar 2.4s ease-in-out infinite; }
+        .sf-node.sf-tipo-ulti .sf-star { font-size:17px; }
+        .sf-node.sf-tipo-ulti .sf-star::before { color:#ffffff; box-shadow: 0 0 0 1px currentColor, 0 -5px 0 0 currentColor, 0 5px 0 0 currentColor, -5px 0 0 0 currentColor, 5px 0 0 0 currentColor; opacity:.9; filter:blur(.3px); transform:translate(-50%,-50%) scale(1.35); }
+        .sf-node.sf-tipo-ulti .sf-star::after { box-shadow: 0 -12px 0 -1px currentColor, 0 12px 0 -1px currentColor, -12px 0 0 -1px currentColor, 12px 0 0 -1px currentColor, 0 -8px 0 0 currentColor, 0 8px 0 0 currentColor, -8px 0 0 0 currentColor, 8px 0 0 0 currentColor, -6px -6px 0 -1px currentColor, 6px -6px 0 -1px currentColor, -6px 6px 0 -1px currentColor, 6px 6px 0 -1px currentColor; opacity:1; transform:translate(-50%,-50%) scale(1.8); animation:sf-destello 1.3s ease-in-out infinite; }
+        @keyframes sf-destello { 0%, 100% { opacity:.6; transform:translate(-50%,-50%) scale(1.5); } 50% { opacity:1; transform:translate(-50%,-50%) scale(1.95); } }
+        @keyframes sf-respirar { 0%, 100% { opacity:.35; transform:translate(-50%,-50%) scale(.85); } 50% { opacity:.75; transform:translate(-50%,-50%) scale(1.25); } }
         .sf-node:hover .sf-star, .sf-node.sf-hover .sf-star { transform:scale(1.5); animation:sf-titilo .65s ease-in-out infinite; }
         @keyframes sf-titilo { 0%, 100% { opacity:1; filter:brightness(1.35); } 50% { opacity:.4; filter:brightness(2); } }
         .sf-node:hover, .sf-node.sf-hover { z-index:6; }
@@ -8819,7 +8830,7 @@ function renderizarPanelSkillsFull() {
         const esPasiva = !!skill.esPasiva;
         const esUlti = skill.id === 'espejismo_sonoro';
         const nodo = document.createElement('div');
-        nodo.className = 'sf-node' + (bloqueada ? ' sf-bloqueada' : '') + (equipada ? ' sf-equipada' : '');
+        nodo.className = 'sf-node sf-tipo-' + (esPasiva ? 'pasiva' : (esUlti ? 'ulti' : 'activa')) + (bloqueada ? ' sf-bloqueada' : '') + (equipada ? ' sf-equipada' : '');
         nodo.setAttribute('data-skill-id', skill.id);
         nodo.setAttribute('data-pos', pos[0] + ',' + pos[1]);
         nodo.style.left = pos[0] + '%';
@@ -8828,7 +8839,7 @@ function renderizarPanelSkillsFull() {
         star.className = 'sf-star';
         star.textContent = esPasiva ? '✦' : (esUlti ? '✸' : '★');
         star.style.color = bloqueada ? '#7c7890' : (equipada ? '#aaffaa' : color);
-        star.style.textShadow = bloqueada ? 'none' : (equipada ? '0 0 6px #88ff88, 0 0 14px #88ff88' : ('0 0 6px ' + (esPasiva ? '#b18cff' : color) + ', 0 0 12px ' + color));
+        star.style.textShadow = bloqueada ? 'none' : (equipada ? '0 0 6px #88ff88, 0 0 14px #88ff88' : ('0 0 6px ' + (esPasiva ? '#b18cff' : color) + ', 0 0 12px ' + color + (esUlti ? ', 0 0 22px ' + color + ', 0 0 34px ' + color : '')));
         const label = document.createElement('div');
         label.className = 'sf-label';
         const tipo = esPasiva ? 'Pasiva' : (esUlti ? 'Ulti' : 'Activa');
