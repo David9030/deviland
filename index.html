@@ -254,7 +254,7 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         #minimapa-cerrar { width: 22px; height: 22px; font-size: 14px; }
         #minimapa-canvas { display: block; width: 128px !important; height: 128px !important; border-radius: 6px; background: #0b0f18; border: 1px solid rgba(255,255,255,0.08); image-rendering: pixelated; }
         #minimapa-canvas-wrap { position: relative; width: 128px !important; height: 128px !important; }
-        #minimapa-resize { position: absolute; right: -1px; bottom: -1px; width: 16px; height: 16px; cursor: nwse-resize; border-right: 3px solid rgba(226,196,110,0.85); border-bottom: 3px solid rgba(226,196,110,0.85); border-radius: 0 0 6px 0; z-index: 6; touch-action: none; }
+        #minimapa-resize { position: absolute; left: -1px; bottom: -1px; width: 16px; height: 16px; cursor: nesw-resize; border-left: 3px solid rgba(226,196,110,0.85); border-bottom: 3px solid rgba(226,196,110,0.85); border-radius: 0 0 0 6px; z-index: 6; touch-action: none; }
         #minimapa-leyenda { display: flex; justify-content: space-between; gap: 3px; padding: 0 1px; color: #cfc6aa; font-size: 7px; letter-spacing: .2px; }
         #minimapa-leyenda span { display: flex; align-items: center; gap: 3px; }
         #minimapa-leyenda i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; opacity: .9; }
@@ -20015,8 +20015,6 @@ function bucleMinimapa() {
 }
 requestAnimationFrame(bucleMinimapa);
 
-// Redimensionar el minimapa: click sostenido en la esquina (tirador) y arrastrar
-// para darle el tamaño y la forma que quieras. Sin rueda del mouse, sin cambios solos.
 function iniciarRedimensionMinimapa() {
     const handle = document.getElementById('minimapa-resize');
     const wrap = document.getElementById('minimapa-canvas-wrap');
@@ -20033,13 +20031,21 @@ function iniciarRedimensionMinimapa() {
         wrap.style.setProperty('height', h + 'px', 'important');
         if (minimapa.abierto) dibujarMinimapa();
     };
+    document.getElementById('minimapa-hud').addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!ev.ctrlKey || !ev.deltaY || !minimapa.abierto) return;
+        const factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
+        const tam = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(c.clientWidth * factor)));
+        aplicar(tam, tam);
+    }, { capture: true, passive: false });
     const mover = (ev) => {
         if (!drag) return;
         ev.preventDefault();
         const px = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
         const py = (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : ev.clientY;
-        const w = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(px - drag.x0)));
-        const h = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(py - drag.y0)));
+        const w = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(drag.tam + drag.x0 - px)));
+        const h = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(drag.tam + py - drag.y0)));
         // SIEMPRE cuadrado perfecto: se usa el lado más grande del arrastre
         const tam = Math.max(w, h);
         aplicar(tam, tam);
@@ -20053,15 +20059,15 @@ function iniciarRedimensionMinimapa() {
     };
     handle.addEventListener('mousedown', (ev) => {
         ev.preventDefault();
-        const r = c.getBoundingClientRect();
-        drag = { x0: r.left, y0: r.top };
+        if (ev.button !== 0) return;
+        drag = { x0: ev.clientX, y0: ev.clientY, tam: c.clientWidth };
         document.addEventListener('mousemove', mover);
         document.addEventListener('mouseup', soltar);
     });
     handle.addEventListener('touchstart', (ev) => {
         ev.preventDefault();
-        const r = c.getBoundingClientRect();
-        drag = { x0: r.left, y0: r.top };
+        const touch = ev.touches[0];
+        drag = { x0: touch.clientX, y0: touch.clientY, tam: c.clientWidth };
         document.addEventListener('touchmove', mover, { passive: false });
         document.addEventListener('touchend', soltar);
     });
