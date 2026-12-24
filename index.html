@@ -324,9 +324,9 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         </div>
         <canvas id="minimapa-canvas" width="176" height="176"></canvas>
         <div id="minimapa-leyenda">
-            <span title="Zona roja: enemigos +50%"><i style="background:#ff4e42;"></i>+50%</span>
-            <span title="Zona naranja: enemigos +25%"><i style="background:#ff983e;"></i>+25%</span>
-            <span title="Zona amarilla: enemigos +10%"><i style="background:#ffdc5c;"></i>+10%</span>
+            <span title="Zona roja: enemigos +1000%"><i style="background:#ff4e42;"></i>+1000%</span>
+            <span title="Zona naranja: enemigos +500%"><i style="background:#ff983e;"></i>+500%</span>
+            <span title="Zona amarilla: enemigos +250%"><i style="background:#ffdc5c;"></i>+250%</span>
         </div>
     </div>
 </div>
@@ -19790,9 +19790,9 @@ const MINIMAPA_COLORES = {
     amarillo: { r: 255, g: 220, b: 92 }
 };
 const MINIMAPA_NOMBRES_ZONA = {
-    rojo:     { nombre: 'ZONA ROJA',     pct: 50 },
-    naranja:  { nombre: 'ZONA NARANJA',  pct: 25 },
-    amarillo: { nombre: 'ZONA AMARILLA', pct: 10 }
+    rojo:     { nombre: 'ZONA ROJA',     pct: 1000 },
+    naranja:  { nombre: 'ZONA NARANJA',  pct: 500 },
+    amarillo: { nombre: 'ZONA AMARILLA', pct: 250 }
 };
 const minimapa = { abierto: false, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null, zonaActual: null, zonaActualMapa: null, ultimoChequeoAlerta: 0, ultimaAlerta: -99999 };
 
