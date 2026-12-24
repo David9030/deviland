@@ -19783,6 +19783,8 @@ _registrarHandlers();
 // ═══ MINIMAPA (arriba) + ZONAS DE DIFICULTAD NÓMADAS ═══
 // ═══════════════════════════════════════════════════════════════
 const MINIMAPA_TAM = 128;
+const MINIMAPA_TAM_MIN = 96;
+const MINIMAPA_TAM_MAX = 400;
 const MINIMAPA_MUNDO = 3000;
 const MINIMAPA_COLORES = {
     rojo:     { r: 255, g: 78,  b: 66 },
@@ -19840,7 +19842,7 @@ function dibujarMinimapa() {
     if (!minimapa.canvas) return;
     if (!minimapa.ctx) minimapa.ctx = minimapa.canvas.getContext('2d');
     const ctx = minimapa.ctx;
-    const S = MINIMAPA_TAM;
+    const S = minimapa.canvas.width || MINIMAPA_TAM;
     const pos = obtenerPosicionMinimapa();
     const mapa = pos ? pos.mapa : ((typeof enMapaNevado !== 'undefined' && enMapaNevado) ? 'nevado' : 'principal');
     const titulo = document.getElementById('minimapa-titulo');
@@ -19977,16 +19979,35 @@ function bucleMinimapa() {
 }
 requestAnimationFrame(bucleMinimapa);
 
-// Zoom del minimapa con la rueda del mouse (acercar/alejar, centrado en el jugador)
+// La rueda del mouse sobre el minimapa lo AGRANDA/ACHICA al tamaño que quieras (96-400 px).
+// Con Ctrl + rueda: zoom de la vista (acercar/alejar el mundo, centrado en el jugador).
+function aplicarTamMinimapa(tam) {
+    const c = document.getElementById('minimapa-canvas');
+    if (!c) return;
+    minimapa.tamPanel = tam;
+    c.style.width = tam + 'px';
+    c.style.height = tam + 'px';
+    c.width = tam;
+    c.height = tam;
+    if (minimapa.abierto) dibujarMinimapa();
+}
+
 function iniciarZoomMinimapa() {
     const c = document.getElementById('minimapa-canvas');
     if (!c || c._zoomMinimapaListo) return;
     c._zoomMinimapaListo = true;
     c.addEventListener('wheel', (ev) => {
         ev.preventDefault();
-        const f = ev.deltaY > 0 ? 0.8 : 1.25;
-        minimapa.zoom = Math.max(1, Math.min(8, (minimapa.zoom || 1) * f));
-        if (minimapa.abierto) dibujarMinimapa();
+        if (ev.ctrlKey) {
+            const f = ev.deltaY > 0 ? 0.8 : 1.25;
+            minimapa.zoom = Math.max(1, Math.min(8, (minimapa.zoom || 1) * f));
+            if (minimapa.abierto) dibujarMinimapa();
+            return;
+        }
+        const actual = minimapa.tamPanel || (document.body.classList.contains('modo-movil') ? MINIMAPA_TAM_MIN : MINIMAPA_TAM);
+        const f = ev.deltaY > 0 ? 0.88 : 1.12;
+        const nuevo = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(actual * f)));
+        if (nuevo !== actual) aplicarTamMinimapa(nuevo);
     }, { passive: false });
 }
 iniciarZoomMinimapa();
