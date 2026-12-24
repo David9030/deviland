@@ -252,16 +252,16 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         #minimapa-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
         #minimapa-titulo { color: #e9d9a8; font-size: 7px; letter-spacing: .6px; padding-left: 2px; white-space: nowrap; }
         #minimapa-cerrar { width: 22px; height: 22px; font-size: 14px; }
-        #minimapa-canvas { display: block; width: 128px; height: 128px; border-radius: 6px; background: #0b0f18; border: 1px solid rgba(255,255,255,0.08); image-rendering: pixelated; }
-        #minimapa-canvas-wrap { position: relative; width: 128px; height: 128px; }
+        #minimapa-canvas { display: block; width: 128px !important; height: 128px !important; border-radius: 6px; background: #0b0f18; border: 1px solid rgba(255,255,255,0.08); image-rendering: pixelated; }
+        #minimapa-canvas-wrap { position: relative; width: 128px !important; height: 128px !important; }
         #minimapa-resize { position: absolute; right: -1px; bottom: -1px; width: 16px; height: 16px; cursor: nwse-resize; border-right: 3px solid rgba(226,196,110,0.85); border-bottom: 3px solid rgba(226,196,110,0.85); border-radius: 0 0 6px 0; z-index: 6; touch-action: none; }
         #minimapa-leyenda { display: flex; justify-content: space-between; gap: 3px; padding: 0 1px; color: #cfc6aa; font-size: 7px; letter-spacing: .2px; }
         #minimapa-leyenda span { display: flex; align-items: center; gap: 3px; }
         #minimapa-leyenda i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; opacity: .9; }
         body.modo-movil #minimapa-hud { top: 6px; right: 6px; }
         body.modo-movil #minimapa-abrir { width: 38px; height: 38px; font-size: 22px; border-radius: 6px; }
-        body.modo-movil #minimapa-canvas { width: 96px; height: 96px; }
-        body.modo-movil #minimapa-canvas-wrap { width: 96px; height: 96px; }
+        body.modo-movil #minimapa-canvas { width: 96px !important; height: 96px !important; }
+        body.modo-movil #minimapa-canvas-wrap { width: 96px !important; height: 96px !important; }
         body.modo-movil #minimapa-panel { padding: 4px 5px; gap: 3px; }
         body.modo-movil #minimapa-titulo { font-size: 8px; }
         body.modo-movil #minimapa-leyenda { font-size: 7px; }
@@ -19994,6 +19994,19 @@ function revisarAlertaZonaDificultad() {
 }
 
 function bucleMinimapa() {
+    // VIGILANTE: si algo estira el canvas del minimapa, se corrige a cuadrado perfecto al instante
+    const c = document.getElementById('minimapa-canvas');
+    if (c && c.clientWidth > 0 && c.clientHeight > 0 && Math.abs(c.clientWidth - c.clientHeight) > 1) {
+        const tam = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.min(c.clientWidth, c.clientHeight)));
+        c.style.setProperty('width', tam + 'px', 'important');
+        c.style.setProperty('height', tam + 'px', 'important');
+        if (c.width !== tam) { c.width = tam; c.height = tam; }
+        const wrap = document.getElementById('minimapa-canvas-wrap');
+        if (wrap) {
+            wrap.style.setProperty('width', tam + 'px', 'important');
+            wrap.style.setProperty('height', tam + 'px', 'important');
+        }
+    }
     if (document.body.classList.contains('juego-activo')) {
         if (minimapa.abierto) dibujarMinimapa();
         revisarAlertaZonaDificultad();
@@ -20027,7 +20040,9 @@ function iniciarRedimensionMinimapa() {
         const py = (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : ev.clientY;
         const w = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(px - drag.x0)));
         const h = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(py - drag.y0)));
-        aplicar(w, h);
+        // SIEMPRE cuadrado perfecto: se usa el lado más grande del arrastre
+        const tam = Math.max(w, h);
+        aplicar(tam, tam);
     };
     const soltar = () => {
         drag = null;
