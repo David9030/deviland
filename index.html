@@ -19817,7 +19817,7 @@ const MINIMAPA_NOMBRES_ZONA = {
     naranja:  { nombre: 'ZONA NARANJA',  pct: 500 },
     amarillo: { nombre: 'ZONA AMARILLA', pct: 250 }
 };
-const minimapa = { abierto: false, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null, zonaActual: null, zonaActualMapa: null, ultimoChequeoAlerta: 0, ultimaAlerta: -99999 };
+const minimapa = { abierto: false, zoom: 1, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null, zonaActual: null, zonaActualMapa: null, ultimoChequeoAlerta: 0, ultimaAlerta: -99999 };
 
 function toggleMinimapa(abrir) {
     minimapa.abierto = !!abrir;
@@ -19865,13 +19865,14 @@ function dibujarMinimapa() {
     const ctx = minimapa.ctx;
     const W = minimapa.canvas.width || MINIMAPA_TAM;
     const H = minimapa.canvas.height || MINIMAPA_TAM;
-    // El mundo (3000x3000) se dibuja SIEMPRE proporcional (igual en todos sus lados).
-    // Si la ventana del mapa es rectangular, el mundo se centra sin deformarse.
     const S = Math.min(W, H);
-    const escala = S / MINIMAPA_MUNDO;
+    const mundoVisible = MINIMAPA_MUNDO / minimapa.zoom;
+    const escala = S / mundoVisible;
     const offX = (W - S) / 2;
     const offY = (H - S) / 2;
     const pos = obtenerPosicionMinimapa();
+    const ox = pos ? Math.max(0, Math.min(MINIMAPA_MUNDO - mundoVisible, pos.x - mundoVisible / 2)) : (MINIMAPA_MUNDO - mundoVisible) / 2;
+    const oy = pos ? Math.max(0, Math.min(MINIMAPA_MUNDO - mundoVisible, pos.y - mundoVisible / 2)) : (MINIMAPA_MUNDO - mundoVisible) / 2;
     const mapa = pos ? pos.mapa : ((typeof enMapaNevado !== 'undefined' && enMapaNevado) ? 'nevado' : 'principal');
     const titulo = document.getElementById('minimapa-titulo');
     if (titulo) {
@@ -19888,13 +19889,13 @@ function dibujarMinimapa() {
     ctx.lineWidth = 1;
     ctx.beginPath();
     const pasoGrid = 750;
-    for (let gx = 0; gx <= MINIMAPA_MUNDO; gx += pasoGrid) {
-        const p = Math.round(offX + gx * escala) + 0.5;
-        ctx.moveTo(p, 0); ctx.lineTo(p, H);
+    for (let gx = Math.ceil(ox / pasoGrid) * pasoGrid; gx <= ox + mundoVisible; gx += pasoGrid) {
+        const p = Math.round(offX + (gx - ox) * escala) + 0.5;
+        ctx.moveTo(p, offY); ctx.lineTo(p, offY + S);
     }
-    for (let gy = 0; gy <= MINIMAPA_MUNDO; gy += pasoGrid) {
-        const p = Math.round(offY + gy * escala) + 0.5;
-        ctx.moveTo(0, p); ctx.lineTo(W, p);
+    for (let gy = Math.ceil(oy / pasoGrid) * pasoGrid; gy <= oy + mundoVisible; gy += pasoGrid) {
+        const p = Math.round(offY + (gy - oy) * escala) + 0.5;
+        ctx.moveTo(offX, p); ctx.lineTo(offX + S, p);
     }
     ctx.stroke();
     // Borde del mundo
@@ -19903,9 +19904,10 @@ function dibujarMinimapa() {
     // Zonas de dificultad: círculos translúcidos que se mueven por el mapa
     const zonas = minimapa.zonas[mapa] || [];
     for (const z of zonas) {
+        if (z.x + z.radio < ox || z.x - z.radio > ox + mundoVisible || z.y + z.radio < oy || z.y - z.radio > oy + mundoVisible) continue;
         const c = MINIMAPA_COLORES[z.tipo] || MINIMAPA_COLORES.rojo;
-        const px = limitarX(offX + z.x * escala);
-        const py = limitarY(offY + z.y * escala);
+        const px = offX + (z.x - ox) * escala;
+        const py = offY + (z.y - oy) * escala;
         const pr = Math.max(2, z.radio * escala);
         const rgba = (a) => 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
         const grad = ctx.createRadialGradient(px, py, pr * 0.1, px, py, pr);
@@ -19929,8 +19931,8 @@ function dibujarMinimapa() {
     }
     // Ubicación del jugador (única marca personal del mapa)
     if (pos) {
-        const px = limitarX(offX + pos.x * escala);
-        const py = limitarY(offY + pos.y * escala);
+        const px = limitarX(offX + (pos.x - ox) * escala);
+        const py = limitarY(offY + (pos.y - oy) * escala);
         const t = performance.now() / 1000;
         const pulso = 6 + Math.sin(t * 3) * 1.3;
         ctx.beginPath();
@@ -20034,7 +20036,13 @@ function iniciarRedimensionMinimapa() {
     document.getElementById('minimapa-hud').addEventListener('wheel', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        if (!ev.ctrlKey || !ev.deltaY || !minimapa.abierto) return;
+        if (!ev.deltaY || !minimapa.abierto) return;
+        if (!ev.ctrlKey) {
+            if (ev.target !== c) return;
+            minimapa.zoom = Math.max(1, Math.min(8, minimapa.zoom * (ev.deltaY < 0 ? 1.25 : 0.8)));
+            dibujarMinimapa();
+            return;
+        }
         const factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
         const tam = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(c.clientWidth * factor)));
         aplicar(tam, tam);
