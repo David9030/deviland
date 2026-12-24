@@ -275,9 +275,9 @@ function posicionSpawnEnemigo() {
 const CONFIG_ZONAS_DIFICULTAD = {
     tam: 3000,
     tipos: {
-        rojo:     { bonus: 10.00, radio: 500, velocidad: 24 },
-        naranja:  { bonus: 5.00, radio: 360, velocidad: 32 },
-        amarillo: { bonus: 2.50, radio: 250, velocidad: 42 }
+        rojo:     { bonus: 10.00, radio: 500, velocidad: 10 },
+        naranja:  { bonus: 5.00, radio: 360, velocidad: 14 },
+        amarillo: { bonus: 2.50, radio: 250, velocidad: 18 }
     },
     cantidad: { rojo: 1, naranja: 2, amarillo: 2 }
 };

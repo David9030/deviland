@@ -250,15 +250,15 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         #minimapa-hud.abierto #minimapa-abrir { display: none; }
         #minimapa-hud.abierto #minimapa-panel { display: flex; }
         #minimapa-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-        #minimapa-titulo { color: #e9d9a8; font-size: 9px; letter-spacing: 1.4px; padding-left: 2px; white-space: nowrap; }
+        #minimapa-titulo { color: #e9d9a8; font-size: 7px; letter-spacing: .6px; padding-left: 2px; white-space: nowrap; }
         #minimapa-cerrar { width: 22px; height: 22px; font-size: 14px; }
-        #minimapa-canvas { display: block; width: 176px; height: 176px; border-radius: 6px; background: #0b0f18; border: 1px solid rgba(255,255,255,0.08); image-rendering: pixelated; }
-        #minimapa-leyenda { display: flex; justify-content: space-between; gap: 6px; padding: 0 2px; color: #cfc6aa; font-size: 8px; letter-spacing: .3px; }
+        #minimapa-canvas { display: block; width: 128px; height: 128px; border-radius: 6px; background: #0b0f18; border: 1px solid rgba(255,255,255,0.08); image-rendering: pixelated; }
+        #minimapa-leyenda { display: flex; justify-content: space-between; gap: 3px; padding: 0 1px; color: #cfc6aa; font-size: 7px; letter-spacing: .2px; }
         #minimapa-leyenda span { display: flex; align-items: center; gap: 3px; }
         #minimapa-leyenda i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; opacity: .9; }
         body.modo-movil #minimapa-hud { top: 6px; right: 6px; }
         body.modo-movil #minimapa-abrir { width: 38px; height: 38px; font-size: 22px; border-radius: 6px; }
-        body.modo-movil #minimapa-canvas { width: 128px; height: 128px; }
+        body.modo-movil #minimapa-canvas { width: 96px; height: 96px; }
         body.modo-movil #minimapa-panel { padding: 4px 5px; gap: 3px; }
         body.modo-movil #minimapa-titulo { font-size: 8px; }
         body.modo-movil #minimapa-leyenda { font-size: 7px; }
@@ -322,7 +322,7 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
             <span id="minimapa-titulo">MAPA</span>
             <button id="minimapa-cerrar" title="Ocultar mapa" onclick="toggleMinimapa(false)">&lt;</button>
         </div>
-        <canvas id="minimapa-canvas" width="176" height="176"></canvas>
+        <canvas id="minimapa-canvas" width="128" height="128"></canvas>
         <div id="minimapa-leyenda">
             <span title="Zona roja: enemigos +1000%"><i style="background:#ff4e42;"></i>+1000%</span>
             <span title="Zona naranja: enemigos +500%"><i style="background:#ff983e;"></i>+500%</span>
@@ -19782,7 +19782,7 @@ _registrarHandlers();
 // ═══════════════════════════════════════════════════════════════
 // ═══ MINIMAPA (arriba) + ZONAS DE DIFICULTAD NÓMADAS ═══
 // ═══════════════════════════════════════════════════════════════
-const MINIMAPA_TAM = 176;
+const MINIMAPA_TAM = 128;
 const MINIMAPA_MUNDO = 3000;
 const MINIMAPA_COLORES = {
     rojo:     { r: 255, g: 78,  b: 66 },
@@ -19794,7 +19794,7 @@ const MINIMAPA_NOMBRES_ZONA = {
     naranja:  { nombre: 'ZONA NARANJA',  pct: 500 },
     amarillo: { nombre: 'ZONA AMARILLA', pct: 250 }
 };
-const minimapa = { abierto: false, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null, zonaActual: null, zonaActualMapa: null, ultimoChequeoAlerta: 0, ultimaAlerta: -99999 };
+const minimapa = { abierto: false, zoom: 1, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null, zonaActual: null, zonaActualMapa: null, ultimoChequeoAlerta: 0, ultimaAlerta: -99999 };
 
 function toggleMinimapa(abrir) {
     minimapa.abierto = !!abrir;
@@ -19845,30 +19845,42 @@ function dibujarMinimapa() {
     const mapa = pos ? pos.mapa : ((typeof enMapaNevado !== 'undefined' && enMapaNevado) ? 'nevado' : 'principal');
     const titulo = document.getElementById('minimapa-titulo');
     if (titulo) {
-        const nombre = mapa === 'nevado' ? 'MAPA · CIUDAD NEVADA' : 'MAPA · CIUDAD PRINCIPAL';
+        const nombre = mapa === 'nevado' ? 'MAPA · NEVADO' : 'MAPA · PRINCIPAL';
         if (titulo.textContent !== nombre) titulo.textContent = nombre;
     }
     ctx.clearRect(0, 0, S, S);
     ctx.fillStyle = '#0b0f18';
     ctx.fillRect(0, 0, S, S);
-    // Retícula sutil (cada 750 unidades del mundo)
+    // Zoom con la rueda del mouse: 1 = mapa completo, mayor = acercado centrado en el jugador
+    const zoom = Math.max(1, minimapa.zoom || 1);
+    const mundoVisible = MINIMAPA_MUNDO / zoom;
+    const medio = MINIMAPA_MUNDO / 2;
+    const cx = pos ? Math.min(Math.max(pos.x, mundoVisible / 2), MINIMAPA_MUNDO - mundoVisible / 2) : medio;
+    const cy = pos ? Math.min(Math.max(pos.y, mundoVisible / 2), MINIMAPA_MUNDO - mundoVisible / 2) : medio;
+    const ox = cx - mundoVisible / 2, oy = cy - mundoVisible / 2;
+    const escala = S / mundoVisible;
+    const limitar = (v) => Math.max(0, Math.min(S, v));
+    // Retícula sutil (cada 750 unidades del mundo, en coordenadas de mundo)
     ctx.strokeStyle = 'rgba(255,255,255,0.045)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let i = 1; i < 4; i++) {
-        const p = Math.round((S * i) / 4) + 0.5;
+    const pasoGrid = 750;
+    for (let gx = Math.floor(ox / pasoGrid) * pasoGrid; gx <= ox + mundoVisible; gx += pasoGrid) {
+        const p = Math.round((gx - ox) * escala) + 0.5;
         ctx.moveTo(p, 0); ctx.lineTo(p, S);
+    }
+    for (let gy = Math.floor(oy / pasoGrid) * pasoGrid; gy <= oy + mundoVisible; gy += pasoGrid) {
+        const p = Math.round((gy - oy) * escala) + 0.5;
         ctx.moveTo(0, p); ctx.lineTo(S, p);
     }
     ctx.stroke();
-    const escala = S / MINIMAPA_MUNDO;
-    const limitar = (v) => Math.max(0, Math.min(S, v));
     // Zonas de dificultad: círculos translúcidos que se mueven por el mapa
     const zonas = minimapa.zonas[mapa] || [];
     for (const z of zonas) {
+        if (z.x + z.radio < ox || z.x - z.radio > ox + mundoVisible || z.y + z.radio < oy || z.y - z.radio > oy + mundoVisible) continue;
         const c = MINIMAPA_COLORES[z.tipo] || MINIMAPA_COLORES.rojo;
-        const px = limitar(z.x * escala);
-        const py = limitar(z.y * escala);
+        const px = limitar((z.x - ox) * escala);
+        const py = limitar((z.y - oy) * escala);
         const pr = Math.max(2, z.radio * escala);
         const rgba = (a) => 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
         const grad = ctx.createRadialGradient(px, py, pr * 0.1, px, py, pr);
@@ -19892,8 +19904,8 @@ function dibujarMinimapa() {
     }
     // Ubicación del jugador (única marca personal del mapa)
     if (pos) {
-        const px = limitar(pos.x * escala);
-        const py = limitar(pos.y * escala);
+        const px = limitar((pos.x - ox) * escala);
+        const py = limitar((pos.y - oy) * escala);
         const t = performance.now() / 1000;
         const pulso = 6 + Math.sin(t * 3) * 1.3;
         ctx.beginPath();
@@ -19964,6 +19976,20 @@ function bucleMinimapa() {
     requestAnimationFrame(bucleMinimapa);
 }
 requestAnimationFrame(bucleMinimapa);
+
+// Zoom del minimapa con la rueda del mouse (acercar/alejar, centrado en el jugador)
+function iniciarZoomMinimapa() {
+    const c = document.getElementById('minimapa-canvas');
+    if (!c || c._zoomMinimapaListo) return;
+    c._zoomMinimapaListo = true;
+    c.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const f = ev.deltaY > 0 ? 0.8 : 1.25;
+        minimapa.zoom = Math.max(1, Math.min(8, (minimapa.zoom || 1) * f));
+        if (minimapa.abierto) dibujarMinimapa();
+    }, { passive: false });
+}
+iniciarZoomMinimapa();
 window.actualizarZonasMinimapa = actualizarZonasMinimapa;
 window.toggleMinimapa = toggleMinimapa;
 </script>
