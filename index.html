@@ -432,14 +432,12 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         #skills-full-tip .sf-tip-sig { font-size:8px; color:#8a9a84; line-height:1.3; margin-top:2px; }
         #skills-full-tip .sf-tip-lock { font-size:8.5px; color:#ff8a6a; margin-top:4px; line-height:1.35; }
         #skills-full-tip .sf-tip-ok { font-size:8.5px; color:#b7adff; margin-top:4px; }
+        #skills-full-tip .sf-tip-hint { font-size:8px; color:#8fb7d9; margin-top:4px; line-height:1.35; }
         #skills-full-btn-equipar { display:block; width:100%; margin-top:7px; padding:6px; font-family:monospace; font-size:10px; font-weight:bold; border-radius:5px; }
-        #skills-full-ui .sf-esp-card { background:rgba(9,8,15,.78); border:1px solid #5a4a24; border-radius:8px; padding:8px; display:flex; gap:8px; align-items:center; cursor:pointer; }
-        #skills-full-ui .sf-esp-card:hover { border-color:#ffd96a; }
+        #skills-full-fi { position:absolute; top:6px; left:10px; right:10px; display:flex; flex-wrap:wrap; gap:2px 12px; justify-content:center; z-index:5; pointer-events:none; font-size:8.5px; text-shadow:0 1px 2px #000; }
         @media (max-width: 640px) {
             #skills-full-ui > div { padding: 10px !important; }
-            #skills-full-body { flex-direction: column !important; overflow-y: auto !important; }
-            #skills-full-col-esp { flex: 0 0 auto !important; overflow-y: visible !important; }
-            #skills-full-col-ramas { flex: 0 0 auto !important; height: 62vh !important; min-height: 380px !important; }
+            #skills-full-col-ramas { flex: 1 !important; min-height: 62vh !important; }
         }
     </style>
     <div style="display:flex; flex-direction:column; height:100%; max-width:1400px; margin:0 auto; padding:14px 18px; box-sizing:border-box;">
@@ -450,13 +448,8 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
             </div>
             <button onclick="cerrarPanelSkillsFull()" style="background:rgba(20,15,7,.9); color:#ffd96a; border:1px solid #8a6d2f; border-radius:6px; cursor:pointer; font-family:monospace; font-size:12px; font-weight:bold; padding:8px 14px; letter-spacing:1px;">✕ CERRAR</button>
         </div>
-        <div id="skills-full-body" style="flex:1; display:flex; gap:14px; min-height:0; flex-wrap:wrap;">
-            <div id="skills-full-col-esp" style="flex:0 0 265px; max-width:100%; display:flex; flex-direction:column; gap:8px; overflow-y:auto; min-height:0; padding-right:2px;">
-                <div style="font-size:11px; color:#ffd96a; letter-spacing:1px; border-left:3px solid #ffd96a; padding-left:6px; text-shadow:0 1px 2px #000;">ESPECIALIDADES</div>
-                <div id="skills-full-especialidades" style="display:flex; flex-direction:column; gap:8px;"></div>
-                <div style="font-size:8px; color:#a99d80; line-height:1.4; text-shadow:0 1px 2px #000;">Tocá <b style="color:#ffd96a;">+</b> o doble click en una especialidad para subirla (1 punto por nivel).</div>
-            </div>
-            <div id="skills-full-col-ramas" style="flex:1; min-width:260px; min-height:360px; position:relative; overflow:hidden; border:1px solid rgba(138,109,47,.5); border-radius:10px; background:rgba(4,5,12,.12);">
+        <div id="skills-full-body" style="flex:1; display:flex; min-height:0;">
+            <div id="skills-full-col-ramas" style="flex:1; min-width:0; min-height:360px; position:relative; overflow:hidden; border:1px solid rgba(138,109,47,.5); border-radius:10px; background:rgba(4,5,12,.12);">
                 <div id="skills-full-ramas" style="position:absolute; top:0; left:0; right:0; bottom:0;"></div>
                 <div id="skills-full-tip"></div>
             </div>
@@ -8254,7 +8247,8 @@ function motivoSkillBloqueadaEspecialidad(skill) {
     const lvl = nivelEspecialidadCliente(req.stat);
     if (lvl >= req.nivel) return null;
     const esp = (ESPECIALIDADES_DATA.ILUSIONISTA || []).find(e => e.stat === req.stat);
-    return (esp ? esp.nombre : req.stat) + ' Nv.' + req.nivel + ' (tenés Nv.' + lvl + ')';
+    const faltan = req.nivel - lvl;
+    return (esp ? esp.nombre : req.stat) + ' Nv.' + req.nivel + ' (tenés Nv.' + lvl + ', faltan ' + faltan + ' punto' + (faltan === 1 ? '' : 's') + ')';
 }
 
 // Saca pasivas y skills bloqueadas por especialidad de la lista equipada.
@@ -8527,50 +8521,56 @@ const CONSTELACION_ILUSIONISTA = {
     'Maestro de Señuelos': {
         color: '#ffd96a',
         nodos: {
-            acorde_espejo:      [14, 16],
-            salto_de_cuerda:    [26, 9],
-            estallido_de_notas: [31, 25],
-            eco_evasivo:        [14, 34]
+            acorde_espejo:      [31, 18],
+            salto_de_cuerda:    [40, 11],
+            estallido_de_notas: [46, 27],
+            eco_evasivo:        [31, 36]
         }
     },
     'Hipnotizador': {
         color: '#c792ff',
         nodos: {
-            nana_profunda:   [49, 13],
-            nota_falsa:      [61, 8],
-            acorde_de_miedo: [73, 15],
-            eco_mental:      [62, 28]
+            nana_profunda:   [58, 15],
+            nota_falsa:      [67, 11],
+            acorde_de_miedo: [77, 17],
+            eco_mental:      [68, 30]
         }
     },
     'Tejedor de Sombras': {
         color: '#6fd3ff',
         nodos: {
-            cuerda_psiquica: [21, 47],
-            bestia_nocturna: [34, 44],
-            requiem_oscuro:  [41, 59],
-            herida_sonora:   [23, 63]
+            cuerda_psiquica: [36, 51],
+            bestia_nocturna: [46, 48],
+            requiem_oscuro:  [51, 62],
+            herida_sonora:   [37, 66]
         }
     },
     'Embaucador': {
         color: '#ff8ac2',
         nodos: {
-            sordina:      [75, 48],
-            voz_falsa:    [86, 45],
-            corte_velado: [85, 62],
-            paso_mudo:    [79, 70]
+            sordina:      [79, 49],
+            voz_falsa:    [88, 46],
+            corte_velado: [87, 63],
+            paso_mudo:    [82, 72]
         }
     },
     'Arquitecto de Espejismos': {
         color: '#8ff0b0',
         nodos: {
-            muro_sonoro:      [28, 82],
-            trampa_oculta:    [37, 91],
-            pulso_vivo:       [51, 87],
-            espejismo_sonoro: [63, 79],
-            sala_de_ecos:     [70, 91]
+            muro_sonoro:      [44, 83],
+            trampa_oculta:    [50, 92],
+            pulso_vivo:       [60, 88],
+            espejismo_sonoro: [69, 80],
+            sala_de_ecos:     [76, 92]
         }
     }
 };
+
+// Espacio reservado a la izquierda del mapa para futuros caminos de habilidades.
+const CAMINOS_FUTUROS_ILUSIONISTA = [
+    { nombre: 'Camino futuro I',  color: '#9b93c7', nodos: [[6, 16], [12, 10], [17, 22], [8, 29]] },
+    { nombre: 'Camino futuro II', color: '#8da3c7', nodos: [[6, 55], [12, 49], [17, 60], [8, 69], [14, 81]] }
+];
 
 function htmlSeguroPanel(txt) {
     return String(txt == null ? '' : txt).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8694,6 +8694,11 @@ function htmlDetalleSkillFull(skill) {
         html += '<div class="sf-tip-ef">Con ' + htmlSeguroPanel(esp ? esp.nombre : '') + ' Nv.' + nivelEsp + ': ' + htmlSeguroPanel(ef) + '</div>';
         if (efSig && efSig !== ef) html += '<div class="sf-tip-sig">Nv.' + (nivelEsp + 1) + ': ' + htmlSeguroPanel(efSig) + '</div>';
     }
+    if (req && !bloqueada) {
+        const espRama = (ESPECIALIDADES_DATA.ILUSIONISTA || []).find(e => e.stat === req.stat);
+        const pts = playerStats.puntosEspecialidad || 0;
+        html += '<div class="sf-tip-hint">Doble click en la estrella: +1 ' + htmlSeguroPanel(espRama ? espRama.nombre : 'especialidad') + ' (te quedan ' + pts + ' punto' + (pts === 1 ? '' : 's') + ')</div>';
+    }
     if (bloqueada) {
         html += '<div class="sf-tip-lock">🔒 ' + htmlSeguroPanel(motivo || 'Bloqueada') + '</div>';
     } else if (esPasiva) {
@@ -8706,20 +8711,16 @@ function htmlDetalleSkillFull(skill) {
     return html;
 }
 
-function mostrarTooltipSkillFull(skillId, pos, fijo, cx, cy) {
-    const skill = SKILLS_DATA[skillId]; if (!skill) return;
+function mostrarTipHtmlFull(html, pos, fijo, cx, cy) {
     const tip = document.getElementById('skills-full-tip');
     const col = document.getElementById('skills-full-col-ramas');
     if (!tip || !col) return;
     if (tooltipSkillFullTimer) { clearTimeout(tooltipSkillFullTimer); tooltipSkillFullTimer = null; }
     tooltipSkillFullModo = fijo ? 'fijo' : 'hover';
-    document.querySelectorAll('#skills-full-ramas .sf-node.sf-hover').forEach(n => { if (n.getAttribute('data-skill-id') !== skillId) n.classList.remove('sf-hover'); });
-    tip.innerHTML = htmlDetalleSkillFull(skill);
+    tip.innerHTML = html;
     tip.style.display = 'block';
     tip.onmouseenter = () => { if (tooltipSkillFullTimer) { clearTimeout(tooltipSkillFullTimer); tooltipSkillFullTimer = null; } };
     tip.onmouseleave = () => { if (tooltipSkillFullModo === 'hover') programarOcultarTooltipSkillFull(); };
-    const btn = document.getElementById('skills-full-btn-equipar');
-    if (btn && !btn.disabled) btn.onclick = (e) => { e.stopPropagation(); equiparSkillPorId(skillId); };
     const r = col.getBoundingClientRect();
     const tw = tip.offsetWidth, th = tip.offsetHeight;
     if (fijo) {
@@ -8735,48 +8736,56 @@ function mostrarTooltipSkillFull(skillId, pos, fijo, cx, cy) {
     }
 }
 
+function mostrarTooltipSkillFull(skillId, pos, fijo, cx, cy) {
+    const skill = SKILLS_DATA[skillId]; if (!skill) return;
+    document.querySelectorAll('#skills-full-ramas .sf-node.sf-hover').forEach(n => { if (n.getAttribute('data-skill-id') !== skillId) n.classList.remove('sf-hover'); });
+    mostrarTipHtmlFull(htmlDetalleSkillFull(skill), pos, fijo, cx, cy);
+    const btn = document.getElementById('skills-full-btn-equipar');
+    if (btn && !btn.disabled) btn.onclick = (e) => { e.stopPropagation(); equiparSkillPorId(skillId); };
+}
+
+function mostrarTooltipEspecialidadFull(esp, pos, fijo, cx, cy) {
+    let bonusArma = 0;
+    if (esp.stat === 'atqFuego') bonusArma = bonusArmaFuego;
+    if (esp.stat === 'atqLuz') bonusArma = bonusArmaLuz;
+    if (esp.stat === 'atqOscuridad') bonusArma = bonusArmaOscuridad;
+    const nivel = nivelEspecialidadCliente(esp.stat);
+    const pts = playerStats.puntosEspecialidad || 0;
+    const html = '<div class="sf-tip-titulo">' + htmlSeguroPanel(esp.nombre) + ' · Nv.' + nivel + '</div>' +
+        '<div class="sf-tip-sub">ESPECIALIDAD</div>' +
+        '<div class="sf-tip-desc">' + htmlSeguroPanel(esp.desc) + '</div>' +
+        (bonusArma > 0 ? '<div class="sf-tip-ef">+' + bonusArma + ' de arma</div>' : '') +
+        '<div class="sf-tip-hint">Doble click en la estrella: +1 especialidad (te quedan ' + pts + ' punto' + (pts === 1 ? '' : 's') + ')</div>';
+    mostrarTipHtmlFull(html, pos, fijo, cx, cy);
+}
+
+function mostrarTooltipFuturoFull(nombre, pos, fijo, cx, cy) {
+    const html = '<div class="sf-tip-titulo">' + htmlSeguroPanel(nombre) + '</div>' +
+        '<div class="sf-tip-sub">PRÓXIMAMENTE</div>' +
+        '<div class="sf-tip-desc">Camino reservado para nuevas habilidades del Ilusionista.</div>';
+    mostrarTipHtmlFull(html, pos, fijo, cx, cy);
+}
+
+function intentarSubirDesdeEstrella(skill) {
+    if (pClassName !== 'ILUSIONISTA' || !skill) return;
+    const req = REQ_ESP_ILUSIONISTA[skill.id]; if (!req) return;
+    const motivo = motivoSkillBloqueadaEspecialidad(skill);
+    if (motivo) { mostrarMensaje('🔒 ' + motivo, 'error'); return; }
+    subirEspecialidadPanel(req.stat);
+}
+
 function renderizarPanelSkillsFull() {
     const ui = document.getElementById('skills-full-ui'); if (!ui || !playerStats) return;
     const sub = document.getElementById('skills-full-sub');
-    const contEsp = document.getElementById('skills-full-especialidades');
     const contRam = document.getElementById('skills-full-ramas');
-    if (!sub || !contEsp || !contRam) return;
+    if (!sub || !contRam) return;
     ocultarTooltipSkillFull();
-    sub.textContent = (pClassName || '') + ' · Nivel ' + (playerStats.level || 1) + ' · Puntos de especialidad: ' + (playerStats.puntosEspecialidad || 0);
     const especialidades = ESPECIALIDADES_DATA[pClassName] || [];
-    contEsp.innerHTML = '';
-    especialidades.forEach(esp => {
-        const nivel = nivelEspecialidadCliente(esp.stat);
-        let bonusArma = 0;
-        if (esp.stat === 'atqFuego') bonusArma = bonusArmaFuego;
-        if (esp.stat === 'atqLuz') bonusArma = bonusArmaLuz;
-        if (esp.stat === 'atqOscuridad') bonusArma = bonusArmaOscuridad;
-        const cfgRama = pClassName === 'ILUSIONISTA' ? (CONSTELACION_ILUSIONISTA[esp.nombre] || null) : null;
-        const colorRama = cfgRama ? cfgRama.color : '#9fc6ff';
-        let proximo = null;
-        if (pClassName === 'ILUSIONISTA') {
-            const reqs = Object.keys(REQ_ESP_ILUSIONISTA).filter(k => REQ_ESP_ILUSIONISTA[k].stat === esp.stat).map(k => REQ_ESP_ILUSIONISTA[k].nivel).filter(n => n > nivel).sort((a, b) => a - b);
-            proximo = reqs.length ? reqs[0] : null;
-        }
-        const card = document.createElement('div');
-        card.className = 'sf-esp-card';
-        card.style.borderLeft = '3px solid ' + colorRama;
-        const info = document.createElement('div'); info.style.cssText = 'flex:1;min-width:0;';
-        info.innerHTML = '<div style="font-size:11px;color:' + colorRama + ';font-weight:bold;">' + htmlSeguroPanel(esp.nombre) + '</div>' +
-            '<div style="font-size:8px;color:#a99d80;line-height:1.3;margin:2px 0;">' + htmlSeguroPanel(esp.desc) + '</div>' +
-            '<div style="font-size:9px;color:#ffaa44;">Nv.' + nivel + (bonusArma > 0 ? ' (+' + bonusArma + ' arma)' : '') + (proximo ? ' · próximo desbloqueo Nv.' + proximo : '') + '</div>';
-        const btn = document.createElement('button');
-        btn.textContent = '+';
-        btn.title = 'Subir ' + esp.nombre + ' (1 punto)';
-        const hayPuntos = (playerStats.puntosEspecialidad || 0) > 0;
-        btn.style.cssText = 'flex:0 0 auto;width:30px;height:30px;border-radius:6px;border:1px solid ' + (hayPuntos ? '#ffd96a' : '#555') + ';background:#1a1408;color:' + (hayPuntos ? '#ffd96a' : '#666') + ';font-family:monospace;font-size:16px;font-weight:bold;cursor:' + (hayPuntos ? 'pointer' : 'not-allowed') + ';';
-        btn.onclick = (e) => { e.stopPropagation(); subirEspecialidadPanel(esp.stat); };
-        btn.ondblclick = (e) => e.stopPropagation();
-        card.ondblclick = () => subirEspecialidadPanel(esp.stat);
-        card.appendChild(info); card.appendChild(btn);
-        contEsp.appendChild(card);
-    });
-
+    const pts = playerStats.puntosEspecialidad || 0;
+    sub.textContent = (pClassName || '') + ' · Nivel ' + (playerStats.level || 1) + ' · Puntos de especialidad: ' + pts +
+        (pClassName === 'ILUSIONISTA'
+            ? ' · Doble click en una estrella iluminada para subir su especialidad'
+            : ' · Doble click en una estrella de especialidad para subirla');
     contRam.innerHTML = '';
     const mapa = document.createElement('div');
     mapa.style.cssText = 'position:absolute; top:0; left:0; right:0; bottom:0;';
@@ -8824,14 +8833,67 @@ function renderizarPanelSkillsFull() {
         label.textContent = skill.nombre;
         label.style.color = bloqueada ? '#7a7488' : (esPasiva ? '#cbb8ff' : '#ffe9a8');
         nodo.appendChild(star); nodo.appendChild(label);
+        let ultimoClick = 0;
         nodo.addEventListener('mouseenter', (e) => { nodo.classList.add('sf-hover'); mostrarTooltipSkillFull(skill.id, pos, false, e.clientX, e.clientY); });
         nodo.addEventListener('mousemove', (e) => { if (tooltipSkillFullModo === 'hover') posicionarTooltipSkillFull(e.clientX, e.clientY); });
         nodo.addEventListener('mouseleave', () => { nodo.classList.remove('sf-hover'); programarOcultarTooltipSkillFull(); });
-        nodo.addEventListener('click', (e) => { e.stopPropagation(); nodo.classList.add('sf-hover'); mostrarTooltipSkillFull(skill.id, pos, true); });
+        nodo.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const ahora = Date.now();
+            if (pClassName === 'ILUSIONISTA' && ultimoClick && ahora - ultimoClick < 350) {
+                ultimoClick = 0;
+                intentarSubirDesdeEstrella(skill);
+                return;
+            }
+            ultimoClick = ahora;
+            nodo.classList.add('sf-hover');
+            mostrarTooltipSkillFull(skill.id, pos, true);
+        });
         mapa.appendChild(nodo);
     };
 
+    const agregarCaminoFuturo = (camino) => {
+        const nodos = camino.nodos;
+        const titulo = document.createElement('div');
+        titulo.textContent = camino.nombre.toUpperCase();
+        titulo.style.cssText = 'position:absolute; left:' + nodos[1][0] + '%; top:' + (nodos[1][1] - 7) + '%; transform:translate(-50%,-50%); font-size:8px; letter-spacing:1px; color:' + camino.color + '; opacity:.85; pointer-events:none; white-space:nowrap; text-shadow:0 1px 2px #000; z-index:1;';
+        mapa.appendChild(titulo);
+        for (let i = 0; i < nodos.length; i++) {
+            const pos = nodos[i];
+            if (i > 0) agregarLinea(nodos[i - 1], pos, camino.color, false);
+            const nodo = document.createElement('div');
+            nodo.className = 'sf-node sf-bloqueada';
+            nodo.setAttribute('data-futuro', camino.nombre);
+            nodo.style.left = pos[0] + '%';
+            nodo.style.top = pos[1] + '%';
+            const star = document.createElement('div');
+            star.className = 'sf-star';
+            star.textContent = '✦';
+            star.style.color = camino.color;
+            const label = document.createElement('div');
+            label.className = 'sf-label';
+            label.textContent = '???';
+            nodo.appendChild(star); nodo.appendChild(label);
+            nodo.addEventListener('mouseenter', (e) => { nodo.classList.add('sf-hover'); mostrarTooltipFuturoFull(camino.nombre, pos, false, e.clientX, e.clientY); });
+            nodo.addEventListener('mousemove', (e) => { if (tooltipSkillFullModo === 'hover') posicionarTooltipSkillFull(e.clientX, e.clientY); });
+            nodo.addEventListener('mouseleave', () => { nodo.classList.remove('sf-hover'); programarOcultarTooltipSkillFull(); });
+            nodo.addEventListener('click', (e) => { e.stopPropagation(); nodo.classList.add('sf-hover'); mostrarTooltipFuturoFull(camino.nombre, pos, true); });
+            mapa.appendChild(nodo);
+        }
+    };
+
     if (pClassName === 'ILUSIONISTA') {
+        const leyenda = document.createElement('div');
+        leyenda.id = 'skills-full-fi';
+        especialidades.forEach(esp => {
+            const cfg = CONSTELACION_ILUSIONISTA[esp.nombre]; if (!cfg) return;
+            const item = document.createElement('span');
+            item.style.color = cfg.color;
+            item.textContent = '★ ' + esp.nombre + ' Nv.' + nivelEspecialidadCliente(esp.stat);
+            leyenda.appendChild(item);
+        });
+        contRam.appendChild(leyenda);
+
         especialidades.forEach(esp => {
             const cfg = CONSTELACION_ILUSIONISTA[esp.nombre]; if (!cfg) return;
             const lista = Object.keys(SKILLS_DATA).map(k => SKILLS_DATA[k]).filter(s => s.soloIlusionista && s.especialidad === esp.nombre);
@@ -8845,15 +8907,54 @@ function renderizarPanelSkillsFull() {
                 agregarNodo(lista[i], pos, cfg.color);
             }
         });
+        CAMINOS_FUTUROS_ILUSIONISTA.forEach(agregarCaminoFuturo);
     } else {
+        especialidades.forEach((esp, i) => {
+            const nEsp = especialidades.length;
+            const x = 14;
+            const y = nEsp > 1 ? 16 + i * (68 / (nEsp - 1)) : 50;
+            const pos = [x, y];
+            if (i > 0) agregarLinea([x, nEsp > 1 ? 16 + (i - 1) * (68 / (nEsp - 1)) : 50], pos, '#9fc6ff', true);
+            const nivel = nivelEspecialidadCliente(esp.stat);
+            const nodo = document.createElement('div');
+            nodo.className = 'sf-node sf-esp-nodo';
+            nodo.setAttribute('data-esp-stat', esp.stat);
+            nodo.setAttribute('data-pos', x + ',' + y);
+            nodo.style.left = x + '%';
+            nodo.style.top = y + '%';
+            const star = document.createElement('div');
+            star.className = 'sf-star';
+            star.textContent = '✦';
+            star.style.color = '#9fc6ff';
+            star.style.textShadow = '0 0 6px #9fc6ff, 0 0 12px #6fa8ff';
+            const label = document.createElement('div');
+            label.className = 'sf-label';
+            label.textContent = esp.nombre + ' Nv.' + nivel;
+            label.style.color = '#cfe4ff';
+            nodo.appendChild(star); nodo.appendChild(label);
+            let ultimoClick = 0;
+            nodo.addEventListener('mouseenter', (e) => { nodo.classList.add('sf-hover'); mostrarTooltipEspecialidadFull(esp, pos, false, e.clientX, e.clientY); });
+            nodo.addEventListener('mousemove', (e) => { if (tooltipSkillFullModo === 'hover') posicionarTooltipSkillFull(e.clientX, e.clientY); });
+            nodo.addEventListener('mouseleave', () => { nodo.classList.remove('sf-hover'); programarOcultarTooltipSkillFull(); });
+            nodo.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const ahora = Date.now();
+                if (ultimoClick && ahora - ultimoClick < 350) { ultimoClick = 0; subirEspecialidadPanel(esp.stat); return; }
+                ultimoClick = ahora;
+                nodo.classList.add('sf-hover');
+                mostrarTooltipEspecialidadFull(esp, pos, true);
+            });
+            mapa.appendChild(nodo);
+        });
+
         const lista = skillsDisponibles || [];
         const color = '#9fc6ff';
         const cols = Math.min(4, Math.max(1, lista.length));
         const rows = Math.ceil(lista.length / cols);
         const posiciones = lista.map((skill, i) => {
             const col = i % cols, fila = Math.floor(i / cols);
-            const x = cols > 1 ? 14 + col * (72 / (cols - 1)) : 50;
-            const y = rows > 1 ? 13 + fila * (74 / (rows - 1)) : 50;
+            const x = cols > 1 ? 34 + col * (56 / (cols - 1)) : 62;
+            const y = rows > 1 ? 20 + fila * (64 / (rows - 1)) : 52;
             return [x, y];
         });
         lista.forEach((skill, i) => {
