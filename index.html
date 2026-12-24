@@ -141,7 +141,7 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none
         .mercado-slot:hover { border-color: #fff; }
         .mercado-precio { font-size: 15px; color: #ffdd00; background: rgba(0,0,0,0.9); padding: 4px 8px; position: absolute; bottom: 0; right: 0; border-radius: 3px; line-height: 1; white-space: nowrap; z-index: 5; border: 1px solid #444; font-weight: bold; }
         html, body { height: 100vh !important; margin: 0 !important; padding: 0 !important; }
-        canvas { height: 100vh !important; display: block !important; }
+        canvas:not(#minimapa-canvas) { height: 100vh !important; display: block !important; }
         #joystick-virtual { display: none; position: fixed; bottom: 25px; left: 20px; width: 130px; height: 130px; border-radius: 50%; background: rgba(0,0,0,0.35); border: 2px solid rgba(255,255,255,0.4); z-index: 99998; touch-action: none; }
         #joystick-base { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 55px; height: 55px; border-radius: 50%; background: rgba(255,255,255,0.3); border: 2px solid rgba(255,255,255,0.6); pointer-events: none; }
         body.modo-movil.juego-activo #joystick-virtual { display: block; }
@@ -19985,8 +19985,8 @@ function aplicarTamMinimapa(tam) {
     const c = document.getElementById('minimapa-canvas');
     if (!c) return;
     minimapa.tamPanel = tam;
-    c.style.width = tam + 'px';
-    c.style.height = tam + 'px';
+    c.style.setProperty('width', tam + 'px', 'important');
+    c.style.setProperty('height', tam + 'px', 'important');
     c.width = tam;
     c.height = tam;
     if (minimapa.abierto) dibujarMinimapa();
