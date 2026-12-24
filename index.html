@@ -3225,6 +3225,7 @@ window.jugarSlotPersonaje = function(i) {
     else if (pClassName === 'BARBARO') skillsEquipadas = g.skillsEquipadas || ['golpe_brutal', 'grito_guerra'];
     else if (pClassName === 'CAZADOR') skillsEquipadas = g.skillsEquipadas || ['flechadoble', 'tiroalacabeza', 'lovo'];
     else skillsEquipadas = g.skillsEquipadas || [];
+    skillsEquipadas = filtrarPasivasSkills(skillsEquipadas);
     if (skillsEquipadas.length > 5) skillsEquipadas = skillsEquipadas.slice(0, 5);
     document.getElementById('menu-ui').style.display = 'none';
     mostrarPantallaCarga();
@@ -8165,10 +8166,15 @@ function navegarSkills(direccion) {
     renderizarSkillsInline();
 }
 
+// Las pasivas nunca se equipan: se aplican solas segun la especialidad.
+function esSkillPasiva(skillId) { return !!(skillId && SKILLS_DATA[skillId] && SKILLS_DATA[skillId].esPasiva); }
+function filtrarPasivasSkills(lista) { return Array.isArray(lista) ? lista.filter(id => !esSkillPasiva(id)) : lista; }
+
 function cargarSkillsPorClase() {
     skillsDisponibles = [];
     Object.keys(SKILLS_DATA).forEach(key => {
         const skill = SKILLS_DATA[key];
+        if (skill.esPasiva) return;
         // Skills genéricas (sin restricción de clase)
         if (!skill.soloNecromancer && !skill.soloBarbaro && !skill.soloMago && !skill.soloCaballero && !skill.soloWarrior && !skill.soloClerigo && !skill.soloCazador && !skill.soloIlusionista) {
             skillsDisponibles.push({ ...skill });
@@ -8185,9 +8191,10 @@ function cargarSkillsPorClase() {
     });
     const savedSkills = localStorage.getItem(SAVE_KEY + '_skills');
     if (savedSkills) {
-        skillsEquipadas = JSON.parse(savedSkills);
+        skillsEquipadas = filtrarPasivasSkills(JSON.parse(savedSkills));
         if (skillsEquipadas.length > MAX_SKILLS) skillsEquipadas = skillsEquipadas.slice(0, MAX_SKILLS);
     }
+    if (skillsPaginaActual * SKILLS_POR_PAGINA >= skillsDisponibles.length) skillsPaginaActual = 0;
     renderizarSkillsInline();
     renderizarBarraSkills();
 }
@@ -8271,6 +8278,7 @@ function renderizarSkillsInline() {
 div.onclick = (e) => { e.stopPropagation(); if (bloqueada) { mostrarMensaje('' + (motivo || 'Skill bloqueada'), 'error'); } else { mostrarDetalleSkill(skill); } };
         const equiparSkillInline = (e) => {
             e.stopPropagation();
+            if (skill.esPasiva) { mostrarMensaje(`${skill.nombre} es una pasiva y se activa automáticamente`, 'error'); return; }
             if (bloqueada) { mostrarMensaje('' + (motivo || 'Skill bloqueada'), 'error'); return; }
             if (skillsEquipadas.includes(skill.id)) { mostrarMensaje(`${skill.nombre} ya está equipado`, 'error'); return; }
             while (skillsEquipadas.length < MAX_SKILLS) skillsEquipadas.push(null);
@@ -8289,6 +8297,11 @@ div.onclick = (e) => { e.stopPropagation(); if (bloqueada) { mostrarMensaje('' +
 
 function renderizarBarraSkills() {
     const bar = document.getElementById('skills-bar'); if (!bar) return; bar.innerHTML = '';
+    const _skillsLimpias = filtrarPasivasSkills(skillsEquipadas);
+    if (_skillsLimpias.length !== skillsEquipadas.length) {
+        skillsEquipadas = _skillsLimpias;
+        try { localStorage.setItem(SAVE_KEY + '_skills', JSON.stringify(skillsEquipadas)); } catch (e) {}
+    }
     for (let i = 0; i < MAX_SKILLS; i++) {
         const skillId = skillsEquipadas[i]; const skill = skillId ? SKILLS_DATA[skillId] : null;
         const div = document.createElement('div'); div.className = 'skill-slot-small' + (skill ? ' equipped' : ''); div.setAttribute('data-slot-index', i); div.setAttribute('data-skill-id', skillId || '');
@@ -8378,7 +8391,7 @@ function renderizarBarraSkills() {
         div.addEventListener('dragend', (e) => { div.style.opacity = '1'; });
         div.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; div.classList.add('drag-over'); });
         div.addEventListener('dragleave', (e) => { div.classList.remove('drag-over'); });
-        div.addEventListener('drop', (e) => { e.preventDefault(); div.classList.remove('drag-over'); try { const data = JSON.parse(e.dataTransfer.getData('text/plain')); if (data.type === 'skill') { if (data.fromBar === true && data.slotIndex !== undefined && data.slotIndex !== i) { const temp = skillsEquipadas[i]; skillsEquipadas[i] = skillsEquipadas[data.slotIndex]; skillsEquipadas[data.slotIndex] = temp; localStorage.setItem(SAVE_KEY + '_skills', JSON.stringify(skillsEquipadas)); renderizarBarraSkills(); mostrarMensaje(`Skills intercambiadas`, 'info'); } else if (data.fromBar === false) { if (skillsEquipadas.includes(data.skillId)) mostrarMensaje(`Skill ya equipada`, 'error'); else if (skillsEquipadas.length >= MAX_SKILLS) { const skillToRemove = skillsEquipadas[i]; if (skillToRemove) { skillsEquipadas[i] = data.skillId; localStorage.setItem(SAVE_KEY + '_skills', JSON.stringify(skillsEquipadas)); renderizarBarraSkills(); mostrarMensaje(`${SKILLS_DATA[data.skillId].nombre} equipado`, 'exito'); } } else { skillsEquipadas.push(data.skillId); localStorage.setItem(SAVE_KEY + '_skills', JSON.stringify(skillsEquipadas)); renderizarBarraSkills(); mostrarMensaje(`${SKILLS_DATA[data.skillId].nombre} equipado!`, 'exito'); } } } } catch(err) { console.error('Drop error:', err); } });
+        div.addEventListener('drop', (e) => { e.preventDefault(); div.classList.remove('drag-over'); try { const data = JSON.parse(e.dataTransfer.getData('text/plain')); if (data.type === 'skill') { if (esSkillPasiva(data.skillId)) { mostrarMensaje(`Las pasivas se activan solas, no se equipan`, 'error'); return; } if (data.fromBar === true && data.slotIndex !== undefined && data.slotIndex !== i) { const temp = skillsEquipadas[i]; skillsEquipadas[i] = skillsEquipadas[data.slotIndex]; skillsEquipadas[data.slotIndex] = temp; localStorage.setItem(SAVE_KEY + '_skills', JSON.stringify(skillsEquipadas)); renderizarBarraSkills(); mostrarMensaje(`Skills intercambiadas`, 'info'); } else if (data.fromBar === false) { if (skillsEquipadas.includes(data.skillId)) mostrarMensaje(`Skill ya equipada`, 'error'); else if (skillsEquipadas.length >= MAX_SKILLS) { const skillToRemove = skillsEquipadas[i]; if (skillToRemove) { skillsEquipadas[i] = data.skillId; localStorage.setItem(SAVE_KEY + '_skills', JSON.stringify(skillsEquipadas)); renderizarBarraSkills(); mostrarMensaje(`${SKILLS_DATA[data.skillId].nombre} equipado`, 'exito'); } } else { skillsEquipadas.push(data.skillId); localStorage.setItem(SAVE_KEY + '_skills', JSON.stringify(skillsEquipadas)); renderizarBarraSkills(); mostrarMensaje(`${SKILLS_DATA[data.skillId].nombre} equipado!`, 'exito'); } } } } catch(err) { console.error('Drop error:', err); } });
         bar.appendChild(div);
     }
 }
@@ -12835,6 +12848,7 @@ estatuaRanking.on('pointerdown', () => {
         if (guardado.ultimaPosicion) player.setPosition(guardado.ultimaPosicion.x, guardado.ultimaPosicion.y);
         attackSpeedModifier = classStats[pClassName]?.attackSpeed || 1.0;
         if (guardado.skillsEquipadas) skillsEquipadas = guardado.skillsEquipadas;
+        skillsEquipadas = filtrarPasivasSkills(skillsEquipadas);
         if (skillsEquipadas.length > 5) skillsEquipadas = skillsEquipadas.slice(0, 5);
         // Restaurar skills aprendidas con libros y sus contadores de requisito
         skillsAprendidas = (guardado.skillsAprendidas && Array.isArray(guardado.skillsAprendidas)) ? guardado.skillsAprendidas : [];
@@ -17733,6 +17747,7 @@ function usarSkillCazadorNevado(skillId) {
 
 function usarSkill(skillId, saltarCasteo = false) {
     if (!player || !player.isAlive) return;
+    if (esSkillPasiva(skillId)) return;
     // ZONA SEGURA
     if (!esCombateNevado() && estaEnZonaSeguraCliente(player.x, player.y)) {
         mostrarMensaje('No podés usar skills en la zona segura', 'error');
