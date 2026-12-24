@@ -5326,6 +5326,8 @@ class NevadoScene extends Phaser.Scene {
         if (this.avatar.body) { this.avatar.body.setVelocity(0, 0); this.avatar.body.moves = false; }
         const dir = this.avatar.lastDir || 'Abajo';
         this.avatar.anims.stop();
+        // FIX: limpiar listeners viejos (ataque/cast) para que no vuelvan a idle sobre el cadáver
+        this.avatar.removeAllListeners('animationcomplete');
         if (this.anims.exists(this.prefijoAnim + '_die_' + dir)) this.avatar.play(this.prefijoAnim + '_die_' + dir, true);
         else if (this.anims.exists(this.prefijoAnim + '_die_Abajo')) this.avatar.play(this.prefijoAnim + '_die_Abajo', true);
         this.avatar.setTint(0x9aa7b8);
@@ -15974,6 +15976,7 @@ socket.on('demonlordDeath', (data) => {
             demonlord_sprite._estaRiendo = false;
             demonlord_sprite._demonlordCasteando = false;
             demonlord_sprite._hellFrameCongelado = false;
+            demonlord_sprite.estaMuerto = true;   // FIX: marca de muerto para que nada vuelva a idle
         }
         window._demonlordCasteando = false;
         // Sonido de muerte del Demonlord (solo si está cerca)
@@ -15984,6 +15987,8 @@ socket.on('demonlordDeath', (data) => {
         if (demonlord_sprite && demonlord_sprite.active) {
             demonlord_sprite.atacando = true;
             if (demonlord_sprite.body) { demonlord_sprite.body.setVelocity(0, 0); demonlord_sprite.body.enable = false; }
+            // FIX: limpiar listeners viejos (risa/ataques) para que no vuelvan a idle sobre el cadáver
+            demonlord_sprite.removeAllListeners('animationcomplete');
             const deathKey = `dl_death_${demonlord_sprite.cDir || 'Abajo'}`;
             if (currentScene.anims.exists(deathKey)) {
                 demonlord_sprite.play(deathKey, true);
@@ -16386,7 +16391,7 @@ function configurarInteraccionRoca(img) {
     });
 }
 
-function crearInvocadorCliente(info) { if (!currentScene) return; const letra = dirALetraMagoCliente(info.dir || 'down'); const img = currentScene.physics.add.sprite(info.x, info.y, `mago_enemigo_idle_${letra}_0`).setScale(0.5); img.invocadorId = info.id; img.currentDir = info.dir || 'down'; img.estado = info.estado || 'idle'; img.setCollideWorldBounds(true); img.setSize(30, 30); img.setOffset(49, 49); img.body.setImmovable(true); img.estaAtacando = false; img.estaMuerto = false; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) img.play(animIdle, true); img.setInteractive(); window.invocadoresGrupo.add(img); return img; } function dirALetraMagoCliente(dir) { return { 'Derecha': 'right', 'Arriba': 'up', 'Abajo': 'down', 'Izquierda': 'left', 'right': 'right', 'up': 'up', 'down': 'down', 'left': 'left' }[dir] || 'down'; } window.dirALetraMagoCliente = dirALetraMagoCliente; socket.on('invocadoresIniciales', (data) => { if (!data || !Array.isArray(data)) return; data.forEach(inv => { if (inv.isAlive) crearInvocadorCliente(inv); }); }); socket.on('invocadorNew', (data) => { if (!currentScene) return; let existe = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (existe) { existe.setPosition(data.x, data.y); existe.setVisible(true); existe.estaMuerto = false; existe.setAlpha(1); return; } crearInvocadorCliente({ id: data.id, x: data.x, y: data.y, dir: 'down', estado: 'idle' }); }); socket.on('invocadorMoved', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; const letra = window.dirALetraMagoCliente(data.dir); inv.currentDir = data.dir; inv.estado = data.estado || 'idle'; inv.setPosition(data.x, data.y); inv.setDepth(data.y); if (inv.estaAtacando) return; if (inv.estaMuerto) return; const animKey = data.isMoving ? `mago_enemigo_walk_${letra}` : `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animKey)) inv.play(animKey, true); aplicarTimeScaleCaminar(inv, factorAnimCaminar(data.vel)); }); socket.on('invocadorAttack', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; currentScene.tweens.add({ targets: inv, scale: 0.65, duration: 200, ease: 'Power2' }); const letra = window.dirALetraMagoCliente(data.dir); const animAtk = `mago_enemigo_attack_with_staff_${letra}`; if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; currentScene.tweens.add({ targets: inv, scale: 0.5, duration: 200, ease: 'Power2' }); const animIdle = `mago_enemigo_idle_${letra}`; if (!inv.estaMuerto && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorFuria', (data) => { if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (data.esqueletosIds.includes(esq.esqueletoId)) { esq.setTint(0xff3333); } }); } }); socket.on('invocadorFuriaEnd', (data) => { if (window.esqueletosGrupo) { const ids = Array.isArray(data.esqueletosIds) ? data.esqueletosIds : []; window.esqueletosGrupo.getChildren().forEach(esq => { if (ids.includes(esq.esqueletoId)) { if (esq.isAlly) esq.setTint(0x88ff88); else esq.clearTint(); } }); } }); socket.on('invocadorEscape', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estado = 'huir'; }); socket.on('invocadorTeleportStart', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir); const animTp = `mago_enemigo_levantarse_inv_${letra}`; if (currentScene.anims.exists(animTp)) inv.play(animTp, true); }); socket.on('invocadorTeleportEnd', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.setPosition(data.x, data.y); const letra = inv.currentDir ? window.dirALetraMagoCliente(inv.currentDir) : 'down'; const animLev = `mago_enemigo_levantarse_${letra}`; if (currentScene.anims.exists(animLev)) inv.play(animLev, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorDeath', (data) => { if (data && data.atacanteId === socket.id) progresoNpcMision(tipoProgresoMision('invocadores'), 1); if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaMuerto = true; const letra = window.dirALetraMagoCliente(inv.currentDir || 'down'); const animDie = `mago_enemigo_die_${letra}`; if (currentScene.anims.exists(animDie)) inv.play(animDie, true); inv.once('animationcomplete', () => { inv.setVisible(false); }); });
+function crearInvocadorCliente(info) { if (!currentScene) return; const letra = dirALetraMagoCliente(info.dir || 'down'); const img = currentScene.physics.add.sprite(info.x, info.y, `mago_enemigo_idle_${letra}_0`).setScale(0.5); img.invocadorId = info.id; img.currentDir = info.dir || 'down'; img.estado = info.estado || 'idle'; img.setCollideWorldBounds(true); img.setSize(30, 30); img.setOffset(49, 49); img.body.setImmovable(true); img.estaAtacando = false; img.estaMuerto = false; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) img.play(animIdle, true); img.setInteractive(); window.invocadoresGrupo.add(img); return img; } function dirALetraMagoCliente(dir) { return { 'Derecha': 'right', 'Arriba': 'up', 'Abajo': 'down', 'Izquierda': 'left', 'right': 'right', 'up': 'up', 'down': 'down', 'left': 'left' }[dir] || 'down'; } window.dirALetraMagoCliente = dirALetraMagoCliente; socket.on('invocadoresIniciales', (data) => { if (!data || !Array.isArray(data)) return; data.forEach(inv => { if (inv.isAlive) crearInvocadorCliente(inv); }); }); socket.on('invocadorNew', (data) => { if (!currentScene) return; let existe = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (existe) { existe.setPosition(data.x, data.y); existe.setVisible(true); existe.estaMuerto = false; existe.setAlpha(1); return; } crearInvocadorCliente({ id: data.id, x: data.x, y: data.y, dir: 'down', estado: 'idle' }); }); socket.on('invocadorMoved', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; const letra = window.dirALetraMagoCliente(data.dir); inv.currentDir = data.dir; inv.estado = data.estado || 'idle'; inv.setPosition(data.x, data.y); inv.setDepth(data.y); if (inv.estaAtacando) return; if (inv.estaMuerto) return; const animKey = data.isMoving ? `mago_enemigo_walk_${letra}` : `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animKey)) inv.play(animKey, true); aplicarTimeScaleCaminar(inv, factorAnimCaminar(data.vel)); }); socket.on('invocadorAttack', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; currentScene.tweens.add({ targets: inv, scale: 0.65, duration: 200, ease: 'Power2' }); const letra = window.dirALetraMagoCliente(data.dir); const animAtk = `mago_enemigo_attack_with_staff_${letra}`; if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; currentScene.tweens.add({ targets: inv, scale: 0.5, duration: 200, ease: 'Power2' }); const animIdle = `mago_enemigo_idle_${letra}`; if (!inv.estaMuerto && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorFuria', (data) => { if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (data.esqueletosIds.includes(esq.esqueletoId)) { esq.setTint(0xff3333); } }); } }); socket.on('invocadorFuriaEnd', (data) => { if (window.esqueletosGrupo) { const ids = Array.isArray(data.esqueletosIds) ? data.esqueletosIds : []; window.esqueletosGrupo.getChildren().forEach(esq => { if (ids.includes(esq.esqueletoId)) { if (esq.isAlly) esq.setTint(0x88ff88); else esq.clearTint(); } }); } }); socket.on('invocadorEscape', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estado = 'huir'; }); socket.on('invocadorTeleportStart', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir); const animTp = `mago_enemigo_levantarse_inv_${letra}`; if (currentScene.anims.exists(animTp)) inv.play(animTp, true); }); socket.on('invocadorTeleportEnd', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.setPosition(data.x, data.y); const letra = inv.currentDir ? window.dirALetraMagoCliente(inv.currentDir) : 'down'; const animLev = `mago_enemigo_levantarse_${letra}`; if (currentScene.anims.exists(animLev)) inv.play(animLev, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; if (inv.estaMuerto) return; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorDeath', (data) => { if (data && data.atacanteId === socket.id) progresoNpcMision(tipoProgresoMision('invocadores'), 1); if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaMuerto = true; const letra = window.dirALetraMagoCliente(inv.currentDir || 'down'); const animDie = `mago_enemigo_die_${letra}`; inv.removeAllListeners('animationcomplete'); if (inv.anims && inv.anims.isPlaying) inv.anims.stop(); if (currentScene.anims.exists(animDie)) { inv.play(animDie, true); inv.once('animationcomplete', () => { inv.setVisible(false); }); } else { inv.setVisible(false); } });
     socket.on('invocadorAttackMelee', (data) => { if (!currentScene || !data) return; const inv = window.invocadoresGrupo && window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv || !inv.active || inv.estaMuerto) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir || inv.currentDir); inv.currentDir = data.dir || inv.currentDir; const animAtk = `mago_enemigo_attack_${letra}`; if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (inv.active && !inv.estaMuerto && currentScene && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); });
     socket.on('invocadorAttackHit', (data) => { if (!currentScene || !data || !player) return; if (data.targetId === socket.id && player.isAlive) { if ((data.damage || 0) > 0 && casteandoActivo && pClassName === 'ILUSIONISTA' && typeof window.interrumpirCasteoIlusionista === 'function') window.interrumpirCasteoIlusionista('te golpearon'); if ((data.damage || 0) > 0) registrarDanoMisionNpc(); crearTextoDmg(currentScene, player.x, player.y - 40, `${Math.floor(data.damage)}`, '#ff4444', '18px', data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); if (currentScene.cameras && currentScene.cameras.main) currentScene.cameras.main.shake(100, 0.004); } else { const dist = Phaser.Math.Distance.Between(player.x, player.y, data.x, data.y); if (dist < 600) crearTextoDmg(currentScene, data.x, data.y - 40, `${Math.floor(data.damage)}`, '#ff8888', '16px', data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); } });
     socket.on('criticoDemonlord', (data) => { if (!currentScene || !data || !player) return; const dist = Phaser.Math.Distance.Between(player.x, player.y, data.x, data.y); if (dist < 900) crearTextoDmg(currentScene, data.x, data.y - 50, '' + Math.floor(data.damage), '#ff0000', '20px', 2); });
@@ -19456,7 +19461,7 @@ candidatos.forEach(a => {
   function _handlerAttack(data){
     if (!window.guardiasGrupo) return;
     var g = window.guardiasGrupo.getChildren().find(function(x){ return x.guardiaId === data.id; });
-    if (!g) return;
+    if (!g || g._muerto) return;
     var dir = data.dir || g.dirGuardia || "down";
     var animKey = _animJugador(g.tipoGuardia, "atk", dir);
     if (currentScene.anims.exists(animKey)) {
@@ -19483,7 +19488,7 @@ candidatos.forEach(a => {
   function _handlerCast(data){
     if (!window.guardiasGrupo) return;
     var g = window.guardiasGrupo.getChildren().find(function(x){ return x.guardiaId === data.id; });
-    if (!g) return;
+    if (!g || g._muerto) return;
     var dir = data.dir || g.dirGuardia || "down";
     var esPhoton = (data.skill === 'clerigo_photon');
     var animKey = _animJugador(g.tipoGuardia, "cast", dir);
@@ -19523,6 +19528,12 @@ candidatos.forEach(a => {
     if (!window.guardiasGrupo) return;
     var g = window.guardiasGrupo.getChildren().find(function(x){ return x.guardiaId === data.id; });
     if (g) {
+      g._muerto = true;
+      g._atacando = false;
+      g._casteando = false;
+      // FIX: limpiar listeners viejos (ataque/cast/juicio) para que NUNCA vuelvan a idle sobre el cadáver
+      g.removeAllListeners('animationcomplete');
+      if (g.anims && g.anims.isPlaying) g.anims.stop();
       // Copiado del player: usar la MISMA nomenclatura (Abajo/Arriba/Izquierda/Derecha)
       var prefijoDie = (g.tipoGuardia === 'clerigo') ? 'clerigo' : 'caballero';
       var dirMap = { down: 'Abajo', up: 'Arriba', left: 'Izquierda', right: 'Derecha' };
@@ -19539,8 +19550,9 @@ candidatos.forEach(a => {
         if (currentScene.anims.exists(posiblesKeys[k])) { animDie = posiblesKeys[k]; break; }
       }
       if (animDie) {
-        g._muerto = true;
         g.play(animDie, true);
+        // Quedarse SIEMPRE en el último frame de la muerte (nada de volver a idle)
+        g.once('animationcomplete', function(){ if (g.anims) g.anims.pause(); });
       } else {
         console.warn('[GUARDIA DEATH] No existe animacion die para', prefijoDie, 'dir:', dirLetra, '| probadas:', posiblesKeys.join(', '));
       }
@@ -19557,7 +19569,7 @@ candidatos.forEach(a => {
 function _handlerJuicioCast(data){
     if (!window.guardiasGrupo) return;
     var g = window.guardiasGrupo.getChildren().find(function(x){ return x.guardiaId === data.id; });
-    if (!g) return;
+    if (!g || g._muerto) return;
     g._casteando = true;
     g._juicioActivo = true;
     g._juicioCentroX = data.centroX;
@@ -19676,6 +19688,7 @@ function _handlerJuicioExplosion(data){
             if (g._cadenasJuicio) { g._cadenasJuicio.forEach(function(c){ c.destroy(); }); g._cadenasJuicio = null; }
             if (g._photonesGirando) { g._photonesGirando.forEach(function(p){ p.sprite.destroy(); }); g._photonesGirando = null; }
             if (g._juicioOrbitalTween) { g._juicioOrbitalTween.stop(); g._juicioOrbitalTween = null; }
+            if (g._muerto) return;   // FIX: si murió durante el juicio, queda en su animación de muerte
             g.anims.resume();
             var idleKey = _animJugador(g.tipoGuardia, 'idle', g.dirGuardia || 'down');
             if (currentScene.anims.exists(idleKey)) g.play(idleKey, true);
