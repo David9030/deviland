@@ -19842,7 +19842,12 @@ const MINIMAPA_COLORES = {
     naranja:  { r: 255, g: 152, b: 62 },
     amarillo: { r: 255, g: 220, b: 92 }
 };
-const minimapa = { abierto: false, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null };
+const MINIMAPA_NOMBRES_ZONA = {
+    rojo:     { nombre: 'ZONA ROJA',     pct: 50 },
+    naranja:  { nombre: 'ZONA NARANJA',  pct: 25 },
+    amarillo: { nombre: 'ZONA AMARILLA', pct: 10 }
+};
+const minimapa = { abierto: false, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null, zonaActual: null, zonaActualMapa: null, ultimoChequeoAlerta: 0, ultimaAlerta: -99999 };
 
 function toggleMinimapa(abrir) {
     minimapa.abierto = !!abrir;
@@ -19969,8 +19974,46 @@ function dibujarMinimapa() {
     }
 }
 
+// Alerta de entrada/salida de zonas de dificultad (chequeada cada ~300 ms dentro del bucle del minimapa)
+function revisarAlertaZonaDificultad() {
+    if (typeof mostrarMensaje !== 'function') return;
+    if (!document.body.classList.contains('juego-activo')) return;
+    const ahora = performance.now();
+    if (ahora - (minimapa.ultimoChequeoAlerta || 0) < 300) return;
+    minimapa.ultimoChequeoAlerta = ahora;
+    const pos = obtenerPosicionMinimapa();
+    if (!pos) { minimapa.zonaActual = null; minimapa.zonaActualMapa = null; return; }
+    if (pos.mapa !== minimapa.zonaActualMapa) {
+        minimapa.zonaActualMapa = pos.mapa;
+        minimapa.zonaActual = null;
+        minimapa.ultimaAlerta = -99999;
+    }
+    const zonas = minimapa.zonas[pos.mapa] || [];
+    let mejor = null;
+    for (const z of zonas) {
+        const d = Math.hypot(pos.x - z.x, pos.y - z.y);
+        if (d <= z.radio && (!mejor || z.mult > mejor.mult)) mejor = z;
+    }
+    const nueva = mejor ? mejor.tipo : null;
+    if (nueva !== minimapa.zonaActual) {
+        minimapa.zonaActual = nueva;
+        if (ahora - (minimapa.ultimaAlerta || 0) > 5000) {
+            minimapa.ultimaAlerta = ahora;
+            if (nueva) {
+                const info = MINIMAPA_NOMBRES_ZONA[nueva] || MINIMAPA_NOMBRES_ZONA.rojo;
+                mostrarMensaje('⚠ ' + info.nombre + ': enemigos +' + info.pct + '% más fuertes. Si los derrotás: más oro, más EXP y más objetos raros. ¡Ojo, lugar peligroso!', 'error');
+            } else {
+                mostrarMensaje('Saliste de la zona de dificultad. Zona segura.', 'info');
+            }
+        }
+    }
+}
+
 function bucleMinimapa() {
-    if (minimapa.abierto && document.body.classList.contains('juego-activo')) dibujarMinimapa();
+    if (document.body.classList.contains('juego-activo')) {
+        if (minimapa.abierto) dibujarMinimapa();
+        revisarAlertaZonaDificultad();
+    }
     requestAnimationFrame(bucleMinimapa);
 }
 requestAnimationFrame(bucleMinimapa);
