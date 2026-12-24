@@ -253,12 +253,15 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         #minimapa-titulo { color: #e9d9a8; font-size: 7px; letter-spacing: .6px; padding-left: 2px; white-space: nowrap; }
         #minimapa-cerrar { width: 22px; height: 22px; font-size: 14px; }
         #minimapa-canvas { display: block; width: 128px; height: 128px; border-radius: 6px; background: #0b0f18; border: 1px solid rgba(255,255,255,0.08); image-rendering: pixelated; }
+        #minimapa-canvas-wrap { position: relative; width: 128px; height: 128px; }
+        #minimapa-resize { position: absolute; right: -1px; bottom: -1px; width: 16px; height: 16px; cursor: nwse-resize; border-right: 3px solid rgba(226,196,110,0.85); border-bottom: 3px solid rgba(226,196,110,0.85); border-radius: 0 0 6px 0; z-index: 6; touch-action: none; }
         #minimapa-leyenda { display: flex; justify-content: space-between; gap: 3px; padding: 0 1px; color: #cfc6aa; font-size: 7px; letter-spacing: .2px; }
         #minimapa-leyenda span { display: flex; align-items: center; gap: 3px; }
         #minimapa-leyenda i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; opacity: .9; }
         body.modo-movil #minimapa-hud { top: 6px; right: 6px; }
         body.modo-movil #minimapa-abrir { width: 38px; height: 38px; font-size: 22px; border-radius: 6px; }
         body.modo-movil #minimapa-canvas { width: 96px; height: 96px; }
+        body.modo-movil #minimapa-canvas-wrap { width: 96px; height: 96px; }
         body.modo-movil #minimapa-panel { padding: 4px 5px; gap: 3px; }
         body.modo-movil #minimapa-titulo { font-size: 8px; }
         body.modo-movil #minimapa-leyenda { font-size: 7px; }
@@ -322,7 +325,10 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
             <span id="minimapa-titulo">MAPA</span>
             <button id="minimapa-cerrar" title="Ocultar mapa" onclick="toggleMinimapa(false)">&lt;</button>
         </div>
-        <canvas id="minimapa-canvas" width="128" height="128"></canvas>
+        <div id="minimapa-canvas-wrap">
+            <canvas id="minimapa-canvas" width="128" height="128"></canvas>
+            <div id="minimapa-resize" title="Arrastrá para agrandar/achicar el mapa"></div>
+        </div>
         <div id="minimapa-leyenda">
             <span title="Zona roja: enemigos +1000%"><i style="background:#ff4e42;"></i>+1000%</span>
             <span title="Zona naranja: enemigos +500%"><i style="background:#ff983e;"></i>+500%</span>
@@ -19784,7 +19790,7 @@ _registrarHandlers();
 // ═══════════════════════════════════════════════════════════════
 const MINIMAPA_TAM = 128;
 const MINIMAPA_TAM_MIN = 96;
-const MINIMAPA_TAM_MAX = 400;
+const MINIMAPA_TAM_MAX = 600;
 const MINIMAPA_MUNDO = 3000;
 const MINIMAPA_COLORES = {
     rojo:     { r: 255, g: 78,  b: 66 },
@@ -19796,7 +19802,7 @@ const MINIMAPA_NOMBRES_ZONA = {
     naranja:  { nombre: 'ZONA NARANJA',  pct: 500 },
     amarillo: { nombre: 'ZONA AMARILLA', pct: 250 }
 };
-const minimapa = { abierto: false, zoom: 1, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null, zonaActual: null, zonaActualMapa: null, ultimoChequeoAlerta: 0, ultimaAlerta: -99999 };
+const minimapa = { abierto: false, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null, zonaActual: null, zonaActualMapa: null, ultimoChequeoAlerta: 0, ultimaAlerta: -99999 };
 
 function toggleMinimapa(abrir) {
     minimapa.abierto = !!abrir;
@@ -19842,7 +19848,14 @@ function dibujarMinimapa() {
     if (!minimapa.canvas) return;
     if (!minimapa.ctx) minimapa.ctx = minimapa.canvas.getContext('2d');
     const ctx = minimapa.ctx;
-    const S = minimapa.canvas.width || MINIMAPA_TAM;
+    const W = minimapa.canvas.width || MINIMAPA_TAM;
+    const H = minimapa.canvas.height || MINIMAPA_TAM;
+    // El mundo (3000x3000) se dibuja SIEMPRE proporcional (igual en todos sus lados).
+    // Si la ventana del mapa es rectangular, el mundo se centra sin deformarse.
+    const S = Math.min(W, H);
+    const escala = S / MINIMAPA_MUNDO;
+    const offX = (W - S) / 2;
+    const offY = (H - S) / 2;
     const pos = obtenerPosicionMinimapa();
     const mapa = pos ? pos.mapa : ((typeof enMapaNevado !== 'undefined' && enMapaNevado) ? 'nevado' : 'principal');
     const titulo = document.getElementById('minimapa-titulo');
@@ -19850,39 +19863,34 @@ function dibujarMinimapa() {
         const nombre = mapa === 'nevado' ? 'MAPA · NEVADO' : 'MAPA · PRINCIPAL';
         if (titulo.textContent !== nombre) titulo.textContent = nombre;
     }
-    ctx.clearRect(0, 0, S, S);
+    ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#0b0f18';
-    ctx.fillRect(0, 0, S, S);
-    // Zoom con la rueda del mouse: 1 = mapa completo, mayor = acercado centrado en el jugador
-    const zoom = Math.max(1, minimapa.zoom || 1);
-    const mundoVisible = MINIMAPA_MUNDO / zoom;
-    const medio = MINIMAPA_MUNDO / 2;
-    const cx = pos ? Math.min(Math.max(pos.x, mundoVisible / 2), MINIMAPA_MUNDO - mundoVisible / 2) : medio;
-    const cy = pos ? Math.min(Math.max(pos.y, mundoVisible / 2), MINIMAPA_MUNDO - mundoVisible / 2) : medio;
-    const ox = cx - mundoVisible / 2, oy = cy - mundoVisible / 2;
-    const escala = S / mundoVisible;
-    const limitar = (v) => Math.max(0, Math.min(S, v));
+    ctx.fillRect(0, 0, W, H);
+    const limitarX = (v) => Math.max(0, Math.min(W, v));
+    const limitarY = (v) => Math.max(0, Math.min(H, v));
     // Retícula sutil (cada 750 unidades del mundo, en coordenadas de mundo)
     ctx.strokeStyle = 'rgba(255,255,255,0.045)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     const pasoGrid = 750;
-    for (let gx = Math.floor(ox / pasoGrid) * pasoGrid; gx <= ox + mundoVisible; gx += pasoGrid) {
-        const p = Math.round((gx - ox) * escala) + 0.5;
-        ctx.moveTo(p, 0); ctx.lineTo(p, S);
+    for (let gx = 0; gx <= MINIMAPA_MUNDO; gx += pasoGrid) {
+        const p = Math.round(offX + gx * escala) + 0.5;
+        ctx.moveTo(p, 0); ctx.lineTo(p, H);
     }
-    for (let gy = Math.floor(oy / pasoGrid) * pasoGrid; gy <= oy + mundoVisible; gy += pasoGrid) {
-        const p = Math.round((gy - oy) * escala) + 0.5;
-        ctx.moveTo(0, p); ctx.lineTo(S, p);
+    for (let gy = 0; gy <= MINIMAPA_MUNDO; gy += pasoGrid) {
+        const p = Math.round(offY + gy * escala) + 0.5;
+        ctx.moveTo(0, p); ctx.lineTo(W, p);
     }
     ctx.stroke();
+    // Borde del mundo
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.strokeRect(offX + 0.5, offY + 0.5, S - 1, S - 1);
     // Zonas de dificultad: círculos translúcidos que se mueven por el mapa
     const zonas = minimapa.zonas[mapa] || [];
     for (const z of zonas) {
-        if (z.x + z.radio < ox || z.x - z.radio > ox + mundoVisible || z.y + z.radio < oy || z.y - z.radio > oy + mundoVisible) continue;
         const c = MINIMAPA_COLORES[z.tipo] || MINIMAPA_COLORES.rojo;
-        const px = limitar((z.x - ox) * escala);
-        const py = limitar((z.y - oy) * escala);
+        const px = limitarX(offX + z.x * escala);
+        const py = limitarY(offY + z.y * escala);
         const pr = Math.max(2, z.radio * escala);
         const rgba = (a) => 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
         const grad = ctx.createRadialGradient(px, py, pr * 0.1, px, py, pr);
@@ -19906,8 +19914,8 @@ function dibujarMinimapa() {
     }
     // Ubicación del jugador (única marca personal del mapa)
     if (pos) {
-        const px = limitar((pos.x - ox) * escala);
-        const py = limitar((pos.y - oy) * escala);
+        const px = limitarX(offX + pos.x * escala);
+        const py = limitarY(offY + pos.y * escala);
         const t = performance.now() / 1000;
         const pulso = 6 + Math.sin(t * 3) * 1.3;
         ctx.beginPath();
@@ -19979,38 +19987,56 @@ function bucleMinimapa() {
 }
 requestAnimationFrame(bucleMinimapa);
 
-// La rueda del mouse sobre el minimapa lo AGRANDA/ACHICA al tamaño que quieras (96-400 px).
-// Con Ctrl + rueda: zoom de la vista (acercar/alejar el mundo, centrado en el jugador).
-function aplicarTamMinimapa(tam) {
+// Redimensionar el minimapa: click sostenido en la esquina (tirador) y arrastrar
+// para darle el tamaño y la forma que quieras. Sin rueda del mouse, sin cambios solos.
+function iniciarRedimensionMinimapa() {
+    const handle = document.getElementById('minimapa-resize');
+    const wrap = document.getElementById('minimapa-canvas-wrap');
     const c = document.getElementById('minimapa-canvas');
-    if (!c) return;
-    minimapa.tamPanel = tam;
-    c.style.setProperty('width', tam + 'px', 'important');
-    c.style.setProperty('height', tam + 'px', 'important');
-    c.width = tam;
-    c.height = tam;
-    if (minimapa.abierto) dibujarMinimapa();
-}
-
-function iniciarZoomMinimapa() {
-    const c = document.getElementById('minimapa-canvas');
-    if (!c || c._zoomMinimapaListo) return;
-    c._zoomMinimapaListo = true;
-    c.addEventListener('wheel', (ev) => {
+    if (!handle || !wrap || !c || handle._resizeMinimapaListo) return;
+    handle._resizeMinimapaListo = true;
+    let drag = null;
+    const aplicar = (w, h) => {
+        c.width = w;
+        c.height = h;
+        c.style.setProperty('width', w + 'px', 'important');
+        c.style.setProperty('height', h + 'px', 'important');
+        wrap.style.setProperty('width', w + 'px', 'important');
+        wrap.style.setProperty('height', h + 'px', 'important');
+        if (minimapa.abierto) dibujarMinimapa();
+    };
+    const mover = (ev) => {
+        if (!drag) return;
         ev.preventDefault();
-        if (ev.ctrlKey) {
-            const f = ev.deltaY > 0 ? 0.8 : 1.25;
-            minimapa.zoom = Math.max(1, Math.min(8, (minimapa.zoom || 1) * f));
-            if (minimapa.abierto) dibujarMinimapa();
-            return;
-        }
-        const actual = minimapa.tamPanel || (document.body.classList.contains('modo-movil') ? MINIMAPA_TAM_MIN : MINIMAPA_TAM);
-        const f = ev.deltaY > 0 ? 0.88 : 1.12;
-        const nuevo = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(actual * f)));
-        if (nuevo !== actual) aplicarTamMinimapa(nuevo);
-    }, { passive: false });
+        const px = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
+        const py = (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : ev.clientY;
+        const w = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(px - drag.x0)));
+        const h = Math.max(MINIMAPA_TAM_MIN, Math.min(MINIMAPA_TAM_MAX, Math.round(py - drag.y0)));
+        aplicar(w, h);
+    };
+    const soltar = () => {
+        drag = null;
+        document.removeEventListener('mousemove', mover);
+        document.removeEventListener('mouseup', soltar);
+        document.removeEventListener('touchmove', mover);
+        document.removeEventListener('touchend', soltar);
+    };
+    handle.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        const r = c.getBoundingClientRect();
+        drag = { x0: r.left, y0: r.top };
+        document.addEventListener('mousemove', mover);
+        document.addEventListener('mouseup', soltar);
+    });
+    handle.addEventListener('touchstart', (ev) => {
+        ev.preventDefault();
+        const r = c.getBoundingClientRect();
+        drag = { x0: r.left, y0: r.top };
+        document.addEventListener('touchmove', mover, { passive: false });
+        document.addEventListener('touchend', soltar);
+    });
 }
-iniciarZoomMinimapa();
+iniciarRedimensionMinimapa();
 window.actualizarZonasMinimapa = actualizarZonasMinimapa;
 window.toggleMinimapa = toggleMinimapa;
 </script>
