@@ -8831,7 +8831,8 @@ function renderizarPanelSkillsFull() {
         star.style.textShadow = bloqueada ? 'none' : (equipada ? '0 0 6px #88ff88, 0 0 14px #88ff88' : ('0 0 6px ' + (esPasiva ? '#b18cff' : color) + ', 0 0 12px ' + color));
         const label = document.createElement('div');
         label.className = 'sf-label';
-        label.textContent = skill.nombre;
+        const tipo = esPasiva ? 'Pasiva' : (esUlti ? 'Ulti' : 'Activa');
+        label.innerHTML = htmlSeguroPanel(skill.nombre) + ' <span style="font-size:7px;opacity:.75;">· ' + tipo + '</span>';
         label.style.color = bloqueada ? '#7a7488' : (esPasiva ? '#cbb8ff' : '#ffe9a8');
         nodo.appendChild(star); nodo.appendChild(label);
         let ultimoClick = 0;
@@ -8883,18 +8884,27 @@ function renderizarPanelSkillsFull() {
         }
     };
 
+    const leyenda = document.createElement('div');
+    leyenda.id = 'skills-full-fi';
     if (pClassName === 'ILUSIONISTA') {
-        const leyenda = document.createElement('div');
-        leyenda.id = 'skills-full-fi';
         especialidades.forEach(esp => {
             const cfg = CONSTELACION_ILUSIONISTA[esp.nombre]; if (!cfg) return;
             const item = document.createElement('span');
             item.style.color = cfg.color;
-            item.textContent = '★ ' + esp.nombre + ' Nv.' + nivelEspecialidadCliente(esp.stat);
+            item.textContent = '• ' + esp.nombre + ' Nv.' + nivelEspecialidadCliente(esp.stat);
             leyenda.appendChild(item);
         });
-        contRam.appendChild(leyenda);
+    }
+    const clavesLeyenda = [[pClassName === 'ILUSIONISTA' ? 'Leyenda:' : '✧ Especialidad', '#9fc6ff'], ['★ Activa', '#ffe9a8'], ['✦ Pasiva', '#cbb8ff'], ['✸ Ulti', '#8ff0b0']];
+    if (pClassName === 'ILUSIONISTA') clavesLeyenda.push(['??? Camino futuro', '#9b93c7']);
+    clavesLeyenda.forEach(([txt, col]) => {
+        const s = document.createElement('span');
+        s.style.color = col; s.style.opacity = '.9'; s.textContent = txt;
+        leyenda.appendChild(s);
+    });
+    contRam.appendChild(leyenda);
 
+    if (pClassName === 'ILUSIONISTA') {
         especialidades.forEach(esp => {
             const cfg = CONSTELACION_ILUSIONISTA[esp.nombre]; if (!cfg) return;
             const lista = Object.keys(SKILLS_DATA).map(k => SKILLS_DATA[k]).filter(s => s.soloIlusionista && s.especialidad === esp.nombre);
@@ -8925,7 +8935,7 @@ function renderizarPanelSkillsFull() {
             nodo.style.top = y + '%';
             const star = document.createElement('div');
             star.className = 'sf-star';
-            star.textContent = '✦';
+            star.textContent = '✧';
             star.style.color = '#9fc6ff';
             star.style.textShadow = '0 0 6px #9fc6ff, 0 0 12px #6fa8ff';
             const label = document.createElement('div');
