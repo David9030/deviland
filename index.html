@@ -45,12 +45,6 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none
         body.juego-activo .floating-tabs { display: flex !important; }
         body.juego-activo .floating-tabs { display: flex !important; position: fixed; top: 10px; left: 5px; gap: 5px; background: rgba(0,0,0,0.5); padding: 4px 8px; border-radius: 15px; }
         .floating-tab { background: rgba(0,0,0,0.7); border: 1px solid #fff; border-radius: 4px; padding: 3px 8px; font-size: 11px; cursor: pointer; color: #fff; }
-#buff-pilares-indicador { display: none; position: fixed; top: 10px; right: 10px; background: rgba(0,0,0,0.85); border: 2px solid #ffffff; border-radius: 8px; padding: 6px 10px; z-index: 10000; font-size: 10px; color: #ffffff; font-family: monospace; max-width: 200px; }
-        body.juego-activo #buff-pilares-indicador.visible { display: block; }
-        .buff-pilar-item { display: flex; align-items: center; gap: 5px; margin: 2px 0; }
-        .buff-pilar-color { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #fff; }
-        #buff-pilares-indicador.colapsado #buff-pilares-lista { display: none; }
-        #buff-pilares-toggle { background:#000; color:#fff; border:1px solid #fff; border-radius:4px; cursor:pointer; font-family:monospace; font-size:10px; line-height:1; padding:1px 6px; }
         body.juego-activo #btn-recompensas-hud { display: flex !important; }
         body.modo-movil #btn-recompensas-hud { top: 54px !important; left: 98px !important; }
         #recompensa-orbita { display:none; position:absolute; inset:-9px; pointer-events:none; }
@@ -247,7 +241,7 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         #alerta-pilar-overlay.visible { display: block; }
         @keyframes parpadeoAlerta { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
         /* ═══ MINIMAPA + ZONAS DE DIFICULTAD ═══ */
-        #minimapa-hud { display: none; position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 100001; font-family: monospace; align-items: flex-start; justify-content: center; user-select: none; -webkit-user-select: none; }
+        #minimapa-hud { display: none; position: fixed; top: 10px; right: 10px; z-index: 100001; font-family: monospace; align-items: flex-start; justify-content: flex-end; user-select: none; -webkit-user-select: none; }
         body.juego-activo #minimapa-hud { display: flex; }
         #minimapa-abrir, #minimapa-cerrar { padding: 0; background: rgba(6,8,14,0.82); color: #f2e3b3; border: 1px solid rgba(226,196,110,0.65); border-radius: 6px; font-family: monospace; font-weight: bold; line-height: 1; cursor: pointer; text-shadow: 0 0 6px rgba(255,224,138,0.55); box-shadow: 0 0 10px rgba(0,0,0,0.55); }
         #minimapa-abrir { width: 30px; height: 30px; font-size: 19px; }
@@ -262,7 +256,7 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         #minimapa-leyenda { display: flex; justify-content: space-between; gap: 6px; padding: 0 2px; color: #cfc6aa; font-size: 8px; letter-spacing: .3px; }
         #minimapa-leyenda span { display: flex; align-items: center; gap: 3px; }
         #minimapa-leyenda i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; opacity: .9; }
-        body.modo-movil #minimapa-hud { top: 6px; }
+        body.modo-movil #minimapa-hud { top: 6px; right: 6px; }
         body.modo-movil #minimapa-abrir { width: 38px; height: 38px; font-size: 22px; border-radius: 6px; }
         body.modo-movil #minimapa-canvas { width: 128px; height: 128px; }
         body.modo-movil #minimapa-panel { padding: 4px 5px; gap: 3px; }
@@ -729,15 +723,6 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
     </div>
 
     <button onclick="cerrarLigaUI()" style="display:block;width:100%;padding:8px;margin-top:10px;background:#000;color:#fff;border:1px solid #fff;cursor:pointer;font-family:monospace;font-size:12px;">CERRAR</button>
-</div>
-
-<!-- ═══ INDICADOR DE BUFF DE PILARES (esquina superior derecha) ═══ -->
-<div id="buff-pilares-indicador">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <span style="color:#ffffff;font-weight:bold;">BUFFS ACTIVOS</span>
-        <button id="buff-pilares-toggle" onclick="togglePanelBuffs()" title="Mostrar/Ocultar buffs">–</button>
-    </div>
-    <div id="buff-pilares-lista" style="margin-top:4px;"></div>
 </div>
 
 <!-- ═══ PREVIEW DE STATS / DETALLE DE SKILL ═══ -->
@@ -10548,42 +10533,6 @@ function enviarMensajeTeamUI() {
     input.value = '';
 }
 
-function togglePanelBuffs() {
-    const ind = document.getElementById('buff-pilares-indicador');
-    if (!ind) return;
-    const colapsado = ind.classList.toggle('colapsado');
-    const btn = document.getElementById('buff-pilares-toggle');
-    if (btn) btn.textContent = colapsado ? '+' : '–';
-    try { localStorage.setItem('deviland_buffs_colapsado', colapsado ? '1' : '0'); } catch (e) {}
-}
-function actualizarIndicadorBuffs() {
-    const cont = document.getElementById('buff-pilares-lista');
-    const ind = document.getElementById('buff-pilares-indicador');
-    if (!cont || !ind) return;
-    // Restaurar estado colapsado guardado (solo la primera vez)
-    if (!ind.dataset.buffInit) {
-        ind.dataset.buffInit = '1';
-        try {
-            if (localStorage.getItem('deviland_buffs_colapsado') === '1') {
-                ind.classList.add('colapsado');
-                const btn = document.getElementById('buff-pilares-toggle');
-                if (btn) btn.textContent = '+';
-            }
-        } catch (e) {}
-    }
-    const colores = { rojo: '#ff0000', azul: '#0066ff', verde: '#00cc00', amarillo: '#ffcc00' };
-    const nombres = { rojo: 'Daño', azul: 'Def', verde: 'Vida', amarillo: 'Maná' };
-    let html = '';
-    let hayBuff = false;
-    const conteo = { rojo: 0, azul: 0, verde: 0, amarillo: 0 };
-    pilaresCliente.forEach(p => { if (!esAliadoPilar(p)) return; conteo[p.color] = (conteo[p.color] || 0) + 1; });
-    Object.keys(conteo).forEach(color => {
-        if (conteo[color] > 0) { hayBuff = true; const valorBase = 0.05 * conteo[color]; const pct = Math.round(valorBase * 100); html += `<div class="buff-pilar-item"><div class="buff-pilar-color" style="background:${colores[color]};"></div><span>${nombres[color]} +${pct}%</span></div>`; }
-    });
-    cont.innerHTML = html || '<div style="color:#666;">Sin buffs activos</div>';
-    if (hayBuff) ind.classList.add('visible'); else ind.classList.remove('visible');
-}
-
 function activarAlertaPilar(mensaje) {
     const overlay = document.getElementById('alerta-pilar-overlay');
     if (overlay) {
@@ -10717,7 +10666,6 @@ function registrarEventosPilaresYLigas() {
 socket.on('pilaresIniciales', (data) => { 
     pilaresCliente = (data || []).map(normalizarPilarCliente); 
     if (currentScene) crearPilaresEnEscena(); 
-    actualizarIndicadorBuffs(); 
     if (document.getElementById('pilares-ui').style.display === 'block') renderizarPilaresUI();
     // FIX: Recalcular stats con los buffs de pilares recién cargados
     actualizarStatsUI();
@@ -10727,13 +10675,12 @@ socket.on('pilarConquistado', (data) => {
     const p = pilaresCliente.find(x => x.id === data.pilarId); 
     if (p) { p.dueñoId = (data.nuevoDueñoId !== undefined ? data.nuevoDueñoId : data.nuevoDuenoId); p.dueño = p.dueñoId; p.dueñoNombre = (data.nuevoDueño !== undefined ? data.nuevoDueño : data.nuevoDueno); p.dueñoLigaId = data.ligaId; p.hp = data.hp; p.maxHp = data.maxHp; } 
     if (currentScene) crearPilaresEnEscena(); 
-    actualizarIndicadorBuffs(); 
     // FIX: Recalcular stats (ganaste/perdiste un pilar)
     actualizarStatsUI();
     mostrarMensaje(`¡${data.nuevoDueño} conquistó el pilar ${data.color.toUpperCase()}!`, 'exito'); 
     if (document.getElementById('pilares-ui').style.display === 'block') renderizarPilaresUI(); 
 });
-    socket.on('pilarMejorado', (data) => { const p = pilaresCliente.find(x => x.id === data.pilarId); if (p) { p['nivel' + data.stat.charAt(0).toUpperCase() + data.stat.slice(1)] = data.nuevoNivel; p.maxHp = data.maxHp; p.hp = data.hp; } actualizarBarrasPilares(); actualizarIndicadorBuffs(); actualizarStatsUI(); if (document.getElementById('pilares-ui').style.display === 'block') renderizarPilaresUI(); });
+    socket.on('pilarMejorado', (data) => { const p = pilaresCliente.find(x => x.id === data.pilarId); if (p) { p['nivel' + data.stat.charAt(0).toUpperCase() + data.stat.slice(1)] = data.nuevoNivel; p.maxHp = data.maxHp; p.hp = data.hp; } actualizarBarrasPilares(); actualizarStatsUI(); if (document.getElementById('pilares-ui').style.display === 'block') renderizarPilaresUI(); });
     socket.on('pilarAtacado', (data) => { const canal = data.chatCanal || 'general'; const msg = `¡Tu Pilar ${data.pilarColor.toUpperCase()} está siendo atacado por ${data.atacante || '???'}! HP: ${Math.floor(data.hp)}/${data.maxHp}`; agregarMensajeChat(canal, msg, 'alarma'); activarAlertaPilar(msg); });
 socket.on('infoPilar', (data) => { 
     const p = pilaresCliente.find(x => x.id === data.id); 
@@ -10805,7 +10752,7 @@ socket.on('infoPilar', (data) => {
             if (sublideresSec) sublideresSec.style.display = 'none';
         }
     });
-    socket.on('ligaActualizada', (data) => { if (socket && socket.connected) socket.emit('solicitarInfoLiga'); actualizarIndicadorBuffs(); });
+    socket.on('ligaActualizada', (data) => { if (socket && socket.connected) socket.emit('solicitarInfoLiga'); });
     socket.on('rankingLigas', (data) => { renderizarRankingLigasUI(data.ranking); });
     socket.on('invitacionLigaRecibida', (data) => { ligaInvitacionPendiente = data; document.getElementById('liga-invitacion-texto').textContent = `${data.nombreLider} te invita a la liga "${data.nombreLiga}"`; document.getElementById('liga-invitacion-recibida').style.display = 'block'; mostrarMensaje(`${data.nombreLider} te invita a la liga "${data.nombreLiga}"`, 'info'); });
     socket.on('chatLigaMensaje', (data) => { const logs = document.getElementById('liga-chat-logs'); if (logs) { logs.innerHTML += `<div style="color:#aaa;"><span style="color:#ffaa00;">[${data.nombre}]</span> ${data.msg}</div>`; logs.scrollTop = logs.scrollHeight; while (logs.children.length > 100) logs.removeChild(logs.firstChild); } agregarMensajeChat('liga', `[${data.nombre}] ${data.msg}`, 'info'); });
