@@ -3246,6 +3246,26 @@ const n = document.getElementById('nombre-input').value.trim();
     setTimeout(() => { iniciarJuego(); }, 500);
 }
 
+// [AUDIO SEGURO] Si un audio no llegó a cargarse (error de red al pedirlo), omitir su reproducción en vez de romper el juego.
+(function instalarAudioSeguro() {
+    if (typeof Phaser === 'undefined' || !Phaser.Sound || window.__audioSeguroInstalado) return;
+    window.__audioSeguroInstalado = true;
+    const audioEnCache = (mgr, key) => {
+        try { const cache = mgr && mgr.game && mgr.game.cache; return !!(cache && cache.audio && cache.audio.exists(key)); } catch (e) { return true; }
+    };
+    const envolver = (proto, nombre) => {
+        if (!proto || typeof proto[nombre] !== 'function') return;
+        const original = proto[nombre];
+        proto[nombre] = function (key) {
+            if (typeof key === 'string' && !audioEnCache(this, key)) return null;
+            return original.apply(this, arguments);
+        };
+    };
+    envolver(Phaser.Sound.BaseSoundManager && Phaser.Sound.BaseSoundManager.prototype, 'play');
+    envolver(Phaser.Sound.WebAudioSoundManager && Phaser.Sound.WebAudioSoundManager.prototype, 'add');
+    envolver(Phaser.Sound.HTML5AudioSoundManager && Phaser.Sound.HTML5AudioSoundManager.prototype, 'add');
+})();
+
 function iniciarJuego() {
     juegoIniciado = true;
     setInterval(() => regenerarMana(), 5000);
@@ -10990,6 +11010,7 @@ function reproducirEfectoMeteoro(targetX, targetY, opts) {
 function preload() {
     this.load.on('progress', (value) => { actualizarBarraCarga(Math.floor(value * 100)); });
     this.load.on('complete', () => { actualizarBarraCarga(100); });
+    this.load.on('loaderror', (file) => { console.warn('[CARGA] No se pudo cargar:', (file && (file.key || file.src)) || file); });
     this.load.image('suelo', 'ground_stone1.png');
     this.load.image('suelo_nieve', 'ground_stone2.png');
     this.load.image('aro', 'aro.png');
@@ -11428,7 +11449,10 @@ function create() {
     this.teclaA = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.teclaS = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.teclaD = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
-    const musica = this.sound.add('musicaFondo', { loop: true, volume: window.volumenMusica }); musica.play();
+    if (this.cache.audio.exists('musicaFondo')) {
+        const musica = this.sound.add('musicaFondo', { loop: true, volume: window.volumenMusica });
+        if (musica) musica.play();
+    } else { console.warn('[AUDIO] musicaFondo no se pudo cargar; el juego continúa sin música.'); }
     if (this.cache.audio.exists('musicaArbolNavidad')) {
         this.sound.add('musicaArbolNavidad', { loop: true, volume: 0 });
     }
