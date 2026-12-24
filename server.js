@@ -5511,8 +5511,6 @@ function getVelocidadEsqueleto(e) {
         const a = aurasFrioNecro[i];
         if (getDistance(a.x, a.y, e.x, e.y) <= 220) { velocidad *= 0.85; break; }
     }
-    const mzVel = multZonaDificultad(e.x, e.y, e.mapa || 'principal');
-    if (mzVel > 1) velocidad *= mzVel;
     return velocidad * (1 + (e.speedBonus || 0));
 }
 
@@ -5576,7 +5574,7 @@ function patrullarEsqueleto(e) {
         return;
     }
     const mult = 0.35;
-    const vel = CONFIG.SKELETON.SPEED * mult * multZonaDificultad(e.x, e.y, e.mapa || 'principal');
+    const vel = CONFIG.SKELETON.SPEED * mult;
     const nx = Math.min(Math.max(e.x + (dx / dist) * vel, 50), 2950);
     const ny = Math.min(Math.max(e.y + (dy / dist) * vel, 50), 2950);
     if (estaEnZonaSegura(nx, ny) || estaEnCiudadSpawn(nx, ny) || colisionaConObjeto(nx, ny, 20)) {
@@ -5586,7 +5584,7 @@ function patrullarEsqueleto(e) {
         return;
     }
     e.x = nx; e.y = ny;
-    emitirMovEsqueleto(e, true, false, vel / CONFIG.SKELETON.SPEED);
+    emitirMovEsqueleto(e, true, false, mult);
 }
 
 function moverEsqueletoHaciaObjetivo(e, objetivo, distanciaDetener = 35, multiplicadorVelocidad = 1, ignorarEspejoMuro = false) {
@@ -7159,7 +7157,7 @@ setInterval(() => {
             if (ownerVivo) {
                 const dxO = ownerHip.x - demonlord.x, dyO = ownerHip.y - demonlord.y, dO = Math.hypot(dxO, dyO) || 1;
                 if (dO > 95) {
-                    const velEsc = (dO > 320 ? CONFIG.DEMONLORD.SPEED_RUN : CONFIG.DEMONLORD.SPEED) * multZonaDificultad(demonlord.x, demonlord.y, 'principal');
+                    const velEsc = dO > 320 ? CONFIG.DEMONLORD.SPEED_RUN : CONFIG.DEMONLORD.SPEED;
                     const nxO = Math.min(Math.max(demonlord.x + (dxO / dO) * velEsc, 50), 2950);
                     const nyO = Math.min(Math.max(demonlord.y + (dyO / dO) * velEsc, 50), 2950);
                     let movio = false;
@@ -7217,7 +7215,7 @@ setInterval(() => {
                 demonlord._runCooldown = ahoraDL + 8000;
             }
             const corriendoDL = ahoraDL < (demonlord._corriendoHasta || 0);
-            const velDL = (corriendoDL ? CONFIG.DEMONLORD.SPEED_RUN : CONFIG.DEMONLORD.SPEED) * multZonaDificultad(demonlord.x, demonlord.y, 'principal');
+            const velDL = corriendoDL ? CONFIG.DEMONLORD.SPEED_RUN : CONFIG.DEMONLORD.SPEED;
             const moveX = (dx/dist)*velDL, moveY = (dy/dist)*velDL;
             const newX = Math.min(Math.max(demonlord.x+moveX,50),2950), newY = Math.min(Math.max(demonlord.y+moveY,50),2950);
             if (!estaEnZonaSegura(newX, newY) && !colisionaConObjeto(newX,newY,50) && !colisionaConMuro(newX,newY,50)) { demonlord.x = newX; demonlord.y = newY; }
@@ -7489,7 +7487,7 @@ setInterval(() => {
             const dxHuida = e.x - SAFE_ZONE.x;
             const dyHuida = e.y - SAFE_ZONE.y;
             const distHuida = Math.sqrt(dxHuida*dxHuida + dyHuida*dyHuida) || 1;
-            const velHuida = CONFIG.SKELETON.SPEED * 1.5 * multZonaDificultad(e.x, e.y, e.mapa || 'principal');
+            const velHuida = CONFIG.SKELETON.SPEED * 1.5;
             const moveXHuida = (dxHuida / distHuida) * velHuida;
             const moveYHuida = (dyHuida / distHuida) * velHuida;
             const _nxHuida = Math.min(Math.max(e.x + moveXHuida, 50), 2950);
@@ -7513,13 +7511,13 @@ setInterval(() => {
             const oy = (e.miedoOrigenY != null) ? e.miedoOrigenY : e.y;
             const dxM = e.x - ox, dyM = e.y - oy;
             const dM = Math.hypot(dxM, dyM) || 1;
-            const velM = CONFIG.SKELETON.SPEED * 1.4 * multZonaDificultad(e.x, e.y, e.mapa || 'principal');
+            const velM = CONFIG.SKELETON.SPEED * 1.4;
             const nxM = Math.min(Math.max(e.x + (dxM / dM) * velM, 50), 2950);
             const nyM = Math.min(Math.max(e.y + (dyM / dM) * velM, 50), 2950);
             if (!colisionaConMuro(nxM, e.y, 20)) e.x = nxM;
             if (!colisionaConMuro(e.x, nyM, 20)) e.y = nyM;
             e.dir = Math.abs(dxM) > Math.abs(dyM) ? (dxM > 0 ? 'Derecha' : 'Izquierda') : (dyM > 0 ? 'Abajo' : 'Arriba');
-            emitirMovEsqueleto(e, true, false, velM / CONFIG.SKELETON.SPEED);
+            emitirMovEsqueleto(e, true, false, 1.4);
             return;
         }
         if (e.isAlly) {
@@ -7990,7 +7988,7 @@ setInterval(() => {
             continue;
         }
         if (dist > 46) {
-            const vel = CONFIG.ELEMENTAL.SPEED * multZonaDificultad(el.x, el.y, 'nevado');
+            const vel = CONFIG.ELEMENTAL.SPEED;
             el.x = Math.min(Math.max(el.x + (dx / dist) * vel, 60), 2940);
             el.y = Math.min(Math.max(el.y + (dy / dist) * vel, 60), 2940);
             emitirMovElemental(el, true);
@@ -8109,7 +8107,7 @@ setInterval(() => {
             const dxHuida = inv.x - SAFE_ZONE.x;
             const dyHuida = inv.y - SAFE_ZONE.y;
             const distHuida = Math.sqrt(dxHuida*dxHuida + dyHuida*dyHuida) || 1;
-            const velHuida = (CONFIG.INVOCADOR.SPEED_RUN || 9) * multZonaDificultad(inv.x, inv.y, 'principal');
+            const velHuida = CONFIG.INVOCADOR.SPEED_RUN || 9;
             const moveXHuida = (dxHuida / distHuida) * velHuida;
             const moveYHuida = (dyHuida / distHuida) * velHuida;
             const _nxH = Math.min(Math.max(inv.x + moveXHuida, 50), 2950);
@@ -8132,8 +8130,7 @@ setInterval(() => {
             const atacante = players[inv.ultimoAtacanteId];
             if (atacante && atacante.isAlive) {
                 const dx = inv.x - atacante.x, dy = inv.y - atacante.y, dist = Math.hypot(dx, dy) || 1;
-                const velHu = CONFIG.INVOCADOR.SPEED_RUN * multZonaDificultad(inv.x, inv.y, 'principal');
-                const moveX = (dx / dist) * velHu, moveY = (dy / dist) * velHu;
+                const moveX = (dx / dist) * CONFIG.INVOCADOR.SPEED_RUN, moveY = (dy / dist) * CONFIG.INVOCADOR.SPEED_RUN;
                 const newX = Math.min(Math.max(inv.x + moveX, 50), 2950), newY = Math.min(Math.max(inv.y + moveY, 50), 2950);
                 if (!colisionaConObjeto(newX, newY, 30)) { inv.x = newX; inv.y = newY; }
                 if (Math.abs(dx) > Math.abs(dy)) inv.dir = dx > 0 ? 'right' : 'left'; else inv.dir = dy > 0 ? 'down' : 'up';
@@ -8215,15 +8212,13 @@ intentarMaldicionDesdeEnemigo(jugadorRef.id, 'invocador');
                 }, 400);
                 return;
             }
-            const velAl = CONFIG.INVOCADOR.SPEED * multZonaDificultad(inv.x, inv.y, 'principal');
-            const moveX = -(dx / dist) * velAl, moveY = -(dy / dist) * velAl;
+            const moveX = -(dx / dist) * CONFIG.INVOCADOR.SPEED, moveY = -(dy / dist) * CONFIG.INVOCADOR.SPEED;
             const newX = Math.min(Math.max(inv.x + moveX, 50), 2950), newY = Math.min(Math.max(inv.y + moveY, 50), 2950);
             if (!colisionaConObjeto(newX, newY, 30)) { inv.x = newX; inv.y = newY; }
             if (Math.abs(dx) > Math.abs(dy)) inv.dir = dx > 0 ? 'left' : 'right'; else inv.dir = dy > 0 ? 'up' : 'down';
             if (!inv.atacandoMelee) io.emit('invocadorMoved', { id: inv.id, x: inv.x, y: inv.y, dir: inv.dir, isMoving: true, estado: 'alejarse' });
         } else if (dist > CONFIG.INVOCADOR.MAX_DISTANCE) {
-            const velAc = CONFIG.INVOCADOR.SPEED * multZonaDificultad(inv.x, inv.y, 'principal');
-            const moveX = (dx / dist) * velAc, moveY = (dy / dist) * velAc;
+            const moveX = (dx / dist) * CONFIG.INVOCADOR.SPEED, moveY = (dy / dist) * CONFIG.INVOCADOR.SPEED;
             const newX = Math.min(Math.max(inv.x + moveX, 50), 2950), newY = Math.min(Math.max(inv.y + moveY, 50), 2950);
             if (!colisionaConObjeto(newX, newY, 30)) { inv.x = newX; inv.y = newY; }
             if (Math.abs(dx) > Math.abs(dy)) inv.dir = dx > 0 ? 'right' : 'left'; else inv.dir = dy > 0 ? 'down' : 'up';
