@@ -2262,7 +2262,7 @@ const SKILLS_DATA = {
     eco_evasivo:        { id: 'eco_evasivo',        nombre: 'Eco Evasivo',        descripcion: 'Pasiva: Sube tu evasión por cada clon activo (escala con Maestro de Señuelos).',           costo: 'Pasiva',  icono: 'skills/eco_evasivo.png',        soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, esPasiva: true, especialidad: 'Maestro de Señuelos' },
     // 2. Hipnotizador (Mentalista)
     nana_profunda:      { id: 'nana_profunda',      nombre: 'Nana Profunda',      descripcion: 'Duerme a un enemigo hasta que reciba daño.',                                               costo: '32 maná', icono: 'skills/nana_profunda.png',      soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Hipnotizador' },
-    nota_falsa:         { id: 'nota_falsa',         nombre: 'Nota Falsa',         descripcion: 'Confunde a un enemigo para que ataque a sus propios aliados.',                             costo: '36 maná', icono: 'skills/nota_falsa.png',         soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Hipnotizador' },
+    nota_falsa:         { id: 'nota_falsa',         nombre: 'Nota Falsa',         descripcion: 'Confunde a un enemigo para que ataque a sus propios aliados. Escala con Hipnotizador: más duración y fuerza. Con Hipnotizador Nv.50 hipnotiza jefes 25s: el Demonlord hipnotizado pelea y te protege con todos sus ataques.',                             costo: '36 maná', icono: 'skills/nota_falsa.png',         soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Hipnotizador' },
     acorde_de_miedo:    { id: 'acorde_de_miedo',    nombre: 'Acorde de Miedo',    descripcion: 'Asusta a los enemigos en un cono frontal y los hace huir.',                                costo: '34 maná', icono: 'skills/acorde_de_miedo.png',    soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Hipnotizador' },
     eco_mental:         { id: 'eco_mental',         nombre: 'Eco Mental',         descripcion: 'Pasiva: Alarga la duración de tus estados mentales (escala con Hipnotizador).',            costo: 'Pasiva',  icono: 'skills/eco_mental.png',         soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, esPasiva: true, especialidad: 'Hipnotizador' },
     // 3. Tejedor de Sombras
@@ -2348,7 +2348,7 @@ CAZADOR: [
 ],
 ILUSIONISTA: [
     { id: 'maestroSenuelos',      nombre: 'Maestro de Señuelos',      desc: 'Mejora clones señuelo, Salto de Cuerda, Estallido de Notas y la pasiva Eco Evasivo.',         icono: 'skills/especialidades/maestro_senuelos.png',      stat: 'maestroSenuelos' },
-    { id: 'hipnotizador',         nombre: 'Hipnotizador',             desc: 'Mejora Nana Profunda, Nota Falsa, Acorde de Miedo y la pasiva Eco Mental.',                   icono: 'skills/especialidades/hipnotizador.png',          stat: 'hipnotizador' },
+    { id: 'hipnotizador',         nombre: 'Hipnotizador',             desc: 'Mejora Nana Profunda, Nota Falsa (duración y fuerza), Acorde de Miedo y la pasiva Eco Mental. Nv.50: Nota Falsa hipnotiza jefes 25s.',                   icono: 'skills/especialidades/hipnotizador.png',          stat: 'hipnotizador' },
     { id: 'tejedorSombras',       nombre: 'Tejedor de Sombras',       desc: 'Mejora Cuerda Psíquica, Bestia Nocturna, Réquiem Oscuro y la pasiva Herida Sonora.',          icono: 'skills/especialidades/tejedor_sombras.png',       stat: 'tejedorSombras' },
     { id: 'embaucador',           nombre: 'Embaucador',               desc: 'Mejora Sordina, Voz Falsa, Corte Velado y la pasiva Paso Mudo.',                              icono: 'skills/especialidades/embaucador.png',            stat: 'embaucador' },
     { id: 'arquitectoEspejismos', nombre: 'Arquitecto de Espejismos', desc: 'Mejora Muro Sonoro, Trampa Oculta, Pulso Vivo y la pasiva Sala de Ecos.',                     icono: 'skills/especialidades/arquitecto_espejismos.png', stat: 'arquitectoEspejismos' }
@@ -15012,7 +15012,7 @@ socket.on('demonlordAtkVisual', (d) => {
         });
         window._marcasHechizoActivas.push({ sprite: marcaCirculo, expira: Date.now() + 5000 });
         window._marcaHechizoDemonlord = marcaCirculo;
-        mostrarMensaje(esHell ? '¡HELL IN THE EARTH! ¡ALEJATE DEL CÍRCULO VIOLETA!' : '¡El Demonlord está casteando un hechizo de fuego! ¡Alejate del círculo!', 'error');
+        mostrarMensaje(data.hipnotizado ? (esHell ? '¡El Demonlord hipnotizado lanza Hell in the Earth por ti!' : '¡El Demonlord hipnotizado lanza un hechizo por ti!') : (esHell ? '¡HELL IN THE EARTH! ¡ALEJATE DEL CÍRCULO VIOLETA!' : '¡El Demonlord está casteando un hechizo de fuego! ¡Alejate del círculo!'), data.hipnotizado ? 'info' : 'error');
     });
 
     // HECHIZO DEL DEMONLORD: explosión (fuego + daño)
@@ -15079,7 +15079,7 @@ socket.on('demonlordAtkVisual', (d) => {
             }
         });
 
-        mostrarMensaje('¡El hechizo de fuego del Demonlord explotó!', 'error');
+        mostrarMensaje(data.hipnotizado ? '¡El hechizo del Demonlord hipnotizado explotó contra tus enemigos!' : '¡El hechizo de fuego del Demonlord explotó!', data.hipnotizado ? 'info' : 'error');
     });
 // RISADEMONLORD: cuando mata a un jugador
     // RISADEMONLORD: el Demonlord se ríe, queda quieto y vuelve a idle
@@ -15254,7 +15254,7 @@ socket.on('demonlordAtkVisual', (d) => {
         window._hellMarcas.push(marca);
     });
 
-    mostrarMensaje('¡HELL IN THE EARTH! ¡15 flamas van a explotar!', 'error');
+    mostrarMensaje(data.hipnotizado ? '¡El Demonlord hipnotizado desata Hell in the Earth contra tus enemigos!' : '¡HELL IN THE EARTH! ¡15 flamas van a explotar!', data.hipnotizado ? 'info' : 'error');
 });
 
     // HELL IN THE EARTH: explosión (15 flamas)
@@ -15322,7 +15322,7 @@ socket.on('demonlordAtkVisual', (d) => {
         // Flash + shake UNA SOLA VEZ
         currentScene.cameras.main.shake(500, 0.02);
         currentScene.cameras.main.flash(300, 255, 100, 0, false);
-        mostrarMensaje('¡LAS 15 flamas EXPLOTARON!', 'error');
+        mostrarMensaje(data.hipnotizado ? '¡Las 15 flamas del Demonlord hipnotizado arrasaron a tus enemigos!' : '¡LAS 15 flamas EXPLOTARON!', data.hipnotizado ? 'info' : 'error');
     });
 socket.on('demonlordDeath', (data) => {
         if (data && Array.isArray(data.attackers) && data.attackers.includes(socket.id)) progresoNpcMision(tipoProgresoMision('demonlord'), 1);
@@ -20560,6 +20560,8 @@ _registrarHandlers();
                 ? { col: ILUS.rosa, col2: 0xd86bff, css: '#ff99ff', glyph: '?', marca: '¿?', anilloY: 0.55 }
                 : estado === 'miedo'
                 ? { col: ILUS.violeta, col2: 0x7a3dff, css: '#c9a0ff', glyph: '!', marca: '♪', anilloY: 0.5 }
+                : estado === 'hipnosis'
+                ? { col: ILUS.rosa, col2: 0xffe077, css: '#ffd7ff', glyph: '✧', marca: '✦ HIPNOTIZADO ✦', anilloY: 0.5 }
                 : { col: ILUS.dorado, col2: 0xfff2aa, css: '#fff2aa', glyph: '✦', marca: '✦', anilloY: 0.5 };
             // Aura suave + anillos en el suelo
             _ilusAnillo(esc, x, y + 4, 10, 40, cfg.col, { alpha: 0.55, dur: Math.min(900, dur), scaleY: cfg.anilloY, depth: y - 1 });
@@ -20602,6 +20604,13 @@ _registrarHandlers();
             } else if (estado === 'miedo') {
                 _ilusPuff(esc, x, y - 12, 4, 30, ILUS.violeta, { dur: 600, alpha: 0.24, r0: 5 });
                 _ilusNotas(esc, x, y - 20, 3, 32, { colores: ['#c9a0ff', '#8f6bff', '#ffffff'], glyphs: ['♫', '♬', '♪'], dur: 800, rise: 16 });
+            } else if (estado === 'hipnosis') {
+                // Espiral hipnótica rosa/dorada con notas flotantes
+                _ilusAnillo(esc, x, y - 24, 12, 54, 0xffe077, { alpha: 0.4, dur: 900, grosor: 2, depth: y + 14 });
+                _ilusAnillo(esc, x, y - 24, 8, 38, ILUS.rosa, { alpha: 0.45, dur: 760, delay: 120, grosor: 2, depth: y + 14 });
+                _ilusNotas(esc, x, y - 30, 5, 44, { colores: ['#ffd7ff', '#ffe077', '#ff99ff', '#ffffff'], glyphs: ['♪', '✧', '♫', '✦'], dur: 1100, stagger: 40 });
+                _ilusChispas(esc, x, y - 22, 8, 42, 0xffe077, { dur: 760, alpha: 0.85 });
+                _ilusFlash(esc, x, y - 18, 12, 0xffd7ff, 0.3, 460, 2.2);
             } else {
                 // Ceguera: destello dorado tenue y chispas
                 _ilusChispas(esc, x, y - 12, 6, 30, ILUS.dorado, { dur: 560, alpha: 0.8 });

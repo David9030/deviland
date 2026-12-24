@@ -5705,6 +5705,30 @@ function ecoMentalMult(jugadorId) {
     const lvl = nivelEspecialidadJugador(jugadorId, 'hipnotizador');
     return Math.min(2.2, 1 + 0.10 + lvl * 0.02);
 }
+// ═══ ILUSIONISTA — Hipnotizador: Nota Falsa escala en fuerza y puede hipnotizar jefes ═══
+const HIPNOTIZADOR_LVL_JEFE = 50;
+const HIPNOSIS_JEFE_MS = 25000;
+// Fuerza de la Nota Falsa: los enemigos confundidos pegan más fuerte a sus aliados (+3% por nivel de Hipnotizador, hasta x4).
+function notaFalsaFuerzaMult(jugadorId) {
+    const lvl = nivelEspecialidadJugador(jugadorId, 'hipnotizador');
+    return Math.min(4, 1 + lvl * 0.03);
+}
+function fuerzaConfusionEsqueleto(e) {
+    if (!e || !e.confusionHasta || e.confusionHasta <= Date.now()) return 1;
+    return e.confusionFuerzaMult || notaFalsaFuerzaMult(e.confusionOwnerId);
+}
+function esJefeNotaFalsa(entry) {
+    return !!entry && (entry.tipo === 'demonlord' || !!(entry.obj && entry.obj.esBossEvento));
+}
+function demonlordHipnotizado() {
+    if (!demonlord || !demonlord.isAlive) return false;
+    if (!demonlord.hipnotizadoHasta || demonlord.hipnotizadoHasta <= Date.now()) return false;
+    return !!(demonlord.hipnotizadoOwnerId && players[demonlord.hipnotizadoOwnerId]);
+}
+function atacanteDemonlordHipnotizado() {
+    const oid = demonlord.hipnotizadoOwnerId;
+    return (oid && players[oid]) ? oid : 'demonlord';
+}
 function heridaSonoraPct(jugadorId) {
     const j = players[jugadorId];
     if (!j || j.className !== 'ILUSIONISTA') return 0;
@@ -5842,10 +5866,19 @@ function aplicarEstadoIlusionista(entry, estado, durMs, ownerId, extra = {}) {
     if (!entry || !entry.obj || !entry.obj.isAlive) return;
     const e = entry.obj;
     const ahora = Date.now();
-    const durFinal = Math.floor(durMs * ecoMentalMult(ownerId));
+    // La hipnosis de jefes dura 25s fijos (se safan de la ilusión); el resto escala con Hipnotizador.
+    const durFinal = (estado === 'hipnosis' || extra.forzarDuracion) ? Math.floor(durMs) : Math.floor(durMs * ecoMentalMult(ownerId));
     if (estado === 'ceguera') e.cegueraHasta = Math.max(e.cegueraHasta || 0, ahora + durFinal);
     if (estado === 'sueno') e.suenoHasta = Math.max(e.suenoHasta || 0, ahora + durFinal);
-    if (estado === 'confusion') { e.confusionHasta = Math.max(e.confusionHasta || 0, ahora + durFinal); e.confusionOwnerId = ownerId; }
+    if (estado === 'confusion' || estado === 'hipnosis') {
+        e.confusionHasta = Math.max(e.confusionHasta || 0, ahora + durFinal);
+        e.confusionOwnerId = ownerId;
+        e.confusionFuerzaMult = notaFalsaFuerzaMult(ownerId);
+    }
+    if (estado === 'hipnosis') {
+        e.hipnotizadoHasta = Math.max(e.hipnotizadoHasta || 0, ahora + durFinal);
+        e.hipnotizadoOwnerId = ownerId;
+    }
     if (estado === 'miedo') {
         e.miedoHasta = Math.max(e.miedoHasta || 0, ahora + durFinal);
         e.miedoOrigenX = extra.origenX;
@@ -6624,9 +6657,15 @@ setInterval(() => {
 // ═══ IA DEL DEMONLORD (sin cambios) ═══
 // ═══════════════════════════════════════════════════════════════
 setInterval(() => {
-    if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; return; }
+    if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord.hipnotizadoHasta = 0; demonlord.hipnotizadoOwnerId = null; return; }
     if (demonlord.aturdido) { io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false }); return; }
     if (estaCongelado('demonlord')) { io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false, congelado: true }); return; }
+    if (demonlord.hipnotizadoHasta && demonlord.hipnotizadoHasta <= Date.now()) {
+        demonlord.hipnotizadoHasta = 0;
+        demonlord.hipnotizadoOwnerId = null;
+        io.emit('ilusionistaTexto', { x: demonlord.x, y: demonlord.y - 62, texto: '¡SE LIBERÓ DE LA ILUSIÓN!', color: '#ff99ff', mapa: 'principal' });
+    }
+    const hipnotizadoDL = demonlordHipnotizado();
 
     // HECHIZO DE FUEGO
     if (!demonlord.hechizoCooldown) demonlord.hechizoCooldown = 0;
@@ -6636,14 +6675,17 @@ setInterval(() => {
         // ═══ FIX: primero contar acorraladores (esqueletos + jugadores en 250px) ═══
         let acorraladores = [];
         for (let e of esqueletos) {
-            if (e.isAlive && !estaEnZonaSegura(e.x, e.y) && getDistance(demonlord.x, demonlord.y, e.x, e.y) < 250) {
+            if (e.isAlive && (!hipnotizadoDL || !e.isAlly) && !estaEnZonaSegura(e.x, e.y) && getDistance(demonlord.x, demonlord.y, e.x, e.y) < 250) {
                 acorraladores.push({ obj: e, dist: getDistance(demonlord.x, demonlord.y, e.x, e.y), tipo: 'esqueleto' });
             }
         }
-        for (let id in players) {
-            const p = players[id];
-            if (p && p.isAlive && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal' && getDistance(demonlord.x, demonlord.y, p.x, p.y) < 250) {
-                acorraladores.push({ obj: p, dist: getDistance(demonlord.x, demonlord.y, p.x, p.y), tipo: 'jugador' });
+        // El Demonlord hipnotizado no considera a los jugadores como amenaza.
+        if (!hipnotizadoDL) {
+            for (let id in players) {
+                const p = players[id];
+                if (p && p.isAlive && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal' && getDistance(demonlord.x, demonlord.y, p.x, p.y) < 250) {
+                    acorraladores.push({ obj: p, dist: getDistance(demonlord.x, demonlord.y, p.x, p.y), tipo: 'jugador' });
+                }
             }
         }
 
@@ -6658,6 +6700,18 @@ setInterval(() => {
             objetivoHechizo = acorraladores[0].obj;
             objetivoEsAcorralador = true;
             console.log(`[Demonlord] Acorralado por ${acorraladores.length} enemigos. Apuntando a ${acorraladores[0].tipo} cercano.`);
+        } else if (hipnotizadoDL) {
+            // Hipnotizado: apunta el hechizo al esqueleto/invocador enemigo mas cercano.
+            for (let e of esqueletos) {
+                if (!e.isAlive || e.isAlly || (e.mapa || 'principal') !== 'principal' || estaEnZonaSegura(e.x, e.y)) continue;
+                const d = getDistance(demonlord.x, demonlord.y, e.x, e.y);
+                if (d < menorDistHechizo) { menorDistHechizo = d; objetivoHechizo = e; }
+            }
+            for (const inv of invocadores) {
+                if (!inv.isAlive || (inv.mapa || 'principal') !== 'principal' || estaEnZonaSegura(inv.x, inv.y)) continue;
+                const d = getDistance(demonlord.x, demonlord.y, inv.x, inv.y);
+                if (d < menorDistHechizo) { menorDistHechizo = d; objetivoHechizo = inv; }
+            }
         } else {
             // Comportamiento normal: buscar jugador mas cercano en 400px
             for (let id in players) {
@@ -6673,11 +6727,17 @@ setInterval(() => {
             // ═══ FIX: contar enemigos que acorralan al Demonlord (esqueletos + jugadores) ═══
             let cantidadCerca = 0;
             for (let e of esqueletos) {
-                if (e.isAlive && getDistance(demonlord.x, demonlord.y, e.x, e.y) < 250) cantidadCerca++;
+                if (e.isAlive && (!hipnotizadoDL || !e.isAlly) && getDistance(demonlord.x, demonlord.y, e.x, e.y) < 250) cantidadCerca++;
             }
-            for (let idJ in players) {
-                const pJ = players[idJ];
-                if (pJ && pJ.isAlive && getDistance(demonlord.x, demonlord.y, pJ.x, pJ.y) < 250) cantidadCerca++;
+            if (!hipnotizadoDL) {
+                for (let idJ in players) {
+                    const pJ = players[idJ];
+                    if (pJ && pJ.isAlive && getDistance(demonlord.x, demonlord.y, pJ.x, pJ.y) < 250) cantidadCerca++;
+                }
+            } else {
+                for (const inv of invocadores) {
+                    if (inv.isAlive && getDistance(demonlord.x, demonlord.y, inv.x, inv.y) < 250) cantidadCerca++;
+                }
             }
 
             // ═══ FIX: escalar probabilidad y cooldown segun cantidad de acorraladores ═══
@@ -6694,6 +6754,8 @@ setInterval(() => {
                 probHell = 1.0;         // 100%: se desquita siempre
                 cooldownHechizo = 2000; // 2s entre hechizos
             }
+            // Hipnotizado: usa Hell in the Earth para arrasar a los enemigos que lo rodean (ayuda al Ilusionista).
+            if (hipnotizadoDL && cantidadCerca >= 1) probHell = Math.max(probHell, cantidadCerca >= 2 ? 1.0 : 0.5);
 
             const esHellInTheEarth = Math.random() < probHell;
 
@@ -6712,7 +6774,8 @@ setInterval(() => {
                 targetY: objetivoHechizo.y,
                 targetId: objetivoHechizo.id,
                 hpPct: hpPct,
-                esHell: esHellInTheEarth
+                esHell: esHellInTheEarth,
+                hipnotizado: hipnotizadoDL
             });
 
             console.log(`[Demonlord] Casteando ${esHellInTheEarth ? 'HELL IN THE EARTH' : 'hechizo'} | HP=${Math.floor(hpPct*100)}% | probHell=${probHell}`);
@@ -6722,6 +6785,8 @@ setInterval(() => {
 
                 const radio = 80;
                 const danoHechizo = CONFIG.DEMONLORD.SPELL_DAMAGE;
+                // El Demonlord hipnotizado no daña a los jugadores ni a sí mismo: solo a los enemigos del Ilusionista (y les acredita las muertes).
+                const atacanteDL = hipnotizadoDL ? atacanteDemonlordHipnotizado() : 'demonlord';
 
                 if (esHellInTheEarth) {
                     console.log(`[Demonlord] HELL IN THE EARTH! 10 flamas`);
@@ -6744,14 +6809,14 @@ setInterval(() => {
             demonlord.casteandoHechizo = false;
         }
     }, 3500);
-    io.emit('demonlordHellInTheEarthMarcas', { flamas: flamas, radio: radio });
+    io.emit('demonlordHellInTheEarthMarcas', { flamas: flamas, radio: radio, hipnotizado: hipnotizadoDL });
 
                     setTimeout(() => { if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; return; } const radioDano = 80;
                             const golpeadosEsteHell = new Set();
                             
                             flamas.forEach((flama) => {
                                 // ─── JUGADORES ───
-                                for (let id in players) {
+                                if (!hipnotizadoDL) for (let id in players) {
                                     const p = players[id];
                                     if (p && p.isAlive && !golpeadosEsteHell.has(id)) {
                                         const d = getDistance(flama.x, flama.y, p.x, p.y);
@@ -6788,7 +6853,7 @@ setInterval(() => {
                                         let danoEsq = danoHechizo;
                                         let esCritEsq = false;
                                         if (Math.random() < 0.01) { danoEsq = Math.floor(danoEsq * 3); esCritEsq = true; }
-                                        daniarEsqueleto(e, 'demonlord', danoEsq, 'fuego', null, esCritEsq ? 2 : false);
+                                        daniarEsqueleto(e, atacanteDL, danoEsq, 'fuego', null, esCritEsq ? 2 : false);
                                     }
                                 });
                                 
@@ -6802,12 +6867,12 @@ setInterval(() => {
                                         let danoInv = danoHechizo;
                                         let esCritInv = false;
                                         if (Math.random() < 0.01) { danoInv = Math.floor(danoInv * 3); esCritInv = true; }
-                                        daniarInvocador(inv.id, danoInv, 'demonlord', null, esCritInv ? 2 : false);
+                                        daniarInvocador(inv.id, danoInv, atacanteDL, null, esCritInv ? 2 : false);
                                     }
                                 });
                                 
                                 // ─── DEMONLORD ───
-                                if (demonlord.isAlive && demonlord.hp > 0 && !golpeadosEsteHell.has('demonlord')) {
+                                if (!hipnotizadoDL && demonlord.isAlive && demonlord.hp > 0 && !golpeadosEsteHell.has('demonlord')) {
                                     const d = getDistance(flama.x, flama.y, demonlord.x, demonlord.y);
                                     if (d <= radioDano + 20) {
                                         golpeadosEsteHell.add('demonlord');
@@ -6819,7 +6884,7 @@ setInterval(() => {
                                     }
                                 }
                             });
-                        io.emit('demonlordHellInTheEarthExplosion', { flamas: flamas, radio: radio, dano: danoHechizo });
+                        io.emit('demonlordHellInTheEarthExplosion', { flamas: flamas, radio: radio, dano: danoHechizo, hipnotizado: hipnotizadoDL });
                         // NO liberar casteandoHechizo aca: se libera en el setTimeout de 3500ms
                     }, 1000);
                     return;
@@ -6828,7 +6893,7 @@ setInterval(() => {
                 const targetX = demonlord.hechizoX;
                 const targetY = demonlord.hechizoY;
 
-                for (let id in players) {
+                if (!hipnotizadoDL) for (let id in players) {
                     const p = players[id];
                     if (p && p.isAlive) {
                         const d = getDistance(targetX, targetY, p.x, p.y);
@@ -6856,14 +6921,14 @@ setInterval(() => {
                                 esqueletos.forEach(e => {
                     if (!e.isAlive || e.isAlly || e.mapa !== 'principal') return;
                     const d = getDistance(targetX, targetY, e.x, e.y);
-                    if (d <= 80) { daniarEsqueleto(e, 'demonlord', danoHechizo, 'fuego'); }
+                    if (d <= 80) { daniarEsqueleto(e, atacanteDL, danoHechizo, 'fuego'); }
                 });
                 invocadores.forEach(inv => {
                     if (!inv.isAlive) return;
                     const d = getDistance(targetX, targetY, inv.x, inv.y);
-                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, 'demonlord'); }
+                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, atacanteDL); }
                 });
-                if (demonlord.isAlive && demonlord.hp > 0) {
+                if (!hipnotizadoDL && demonlord.isAlive && demonlord.hp > 0) {
                     const d = getDistance(targetX, targetY, demonlord.x, demonlord.y);
                     if (d <= 130) {
                         demonlord.hp = Math.max(0, demonlord.hp - danoHechizo);
@@ -6871,7 +6936,7 @@ setInterval(() => {
                     }
                 }
                 
-                io.emit('demonlordHechizoExplosion', { x: targetX, y: targetY, radio: radio, dano: danoHechizo });
+                io.emit('demonlordHechizoExplosion', { x: targetX, y: targetY, radio: radio, dano: danoHechizo, hipnotizado: hipnotizadoDL });
                 demonlord.casteandoHechizo = false;
             }, 1000);
 
@@ -6886,6 +6951,55 @@ setInterval(() => {
     let closest = null, closestDist = Infinity;
     // ═══ ILUSIONISTA: estados mentales en el Demonlord ═══
     if (demonlord.suenoHasta && demonlord.suenoHasta > Date.now()) { io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false }); return; }
+    if (hipnotizadoDL) {
+        // ═══ ILUSIONISTA: Demonlord hipnotizado — usa todos sus ataques para ayudar al Ilusionista y lo protege ═══
+        const ownerHip = players[demonlord.hipnotizadoOwnerId];
+        const ownerVivo = !!(ownerHip && ownerHip.isAlive && (jugadoresEnMapa[ownerHip.id] || 'principal') === 'principal');
+        let enemigoCercaOwner = null, distOwnerEnemigo = Infinity;
+        let enemigoCercaDL = null, distEnemigoDL = Infinity;
+        for (const e of esqueletos) {
+            if (!e.isAlive || e.isAlly || (e.mapa || 'principal') !== 'principal' || estaEnZonaSegura(e.x, e.y)) continue;
+            const dDL = getDistance(demonlord.x, demonlord.y, e.x, e.y);
+            if (dDL < distEnemigoDL) { distEnemigoDL = dDL; enemigoCercaDL = e; }
+            if (ownerVivo) {
+                const dOw = getDistance(ownerHip.x, ownerHip.y, e.x, e.y);
+                if (dOw < 320 && dOw < distOwnerEnemigo) { distOwnerEnemigo = dOw; enemigoCercaOwner = e; }
+            }
+        }
+        for (const inv of invocadores) {
+            if (!inv.isAlive || (inv.mapa || 'principal') !== 'principal' || estaEnZonaSegura(inv.x, inv.y)) continue;
+            const dDL = getDistance(demonlord.x, demonlord.y, inv.x, inv.y);
+            if (dDL < distEnemigoDL) { distEnemigoDL = dDL; enemigoCercaDL = inv; }
+            if (ownerVivo) {
+                const dOw = getDistance(ownerHip.x, ownerHip.y, inv.x, inv.y);
+                if (dOw < 320 && dOw < distOwnerEnemigo) { distOwnerEnemigo = dOw; enemigoCercaOwner = inv; }
+            }
+        }
+        // Prioridad: lo que amenace al Ilusionista; si no, el enemigo mas cercano al Demonlord.
+        closest = enemigoCercaOwner || (distEnemigoDL < 1400 ? enemigoCercaDL : null);
+        if (!closest) {
+            // Sin enemigos: escolta y protege al Ilusionista.
+            if (ownerVivo) {
+                const dxO = ownerHip.x - demonlord.x, dyO = ownerHip.y - demonlord.y, dO = Math.hypot(dxO, dyO) || 1;
+                if (dO > 95) {
+                    const velEsc = dO > 320 ? CONFIG.DEMONLORD.SPEED_RUN : CONFIG.DEMONLORD.SPEED;
+                    const nxO = Math.min(Math.max(demonlord.x + (dxO / dO) * velEsc, 50), 2950);
+                    const nyO = Math.min(Math.max(demonlord.y + (dyO / dO) * velEsc, 50), 2950);
+                    let movio = false;
+                    if (!estaEnZonaSegura(nxO, nyO) && !colisionaConObjeto(nxO, nyO, 50) && !colisionaConMuro(nxO, nyO, 50)) { demonlord.x = nxO; demonlord.y = nyO; movio = true; }
+                    if (Math.abs(dxO) > Math.abs(dyO)) demonlord.dir = dxO > 0 ? 'Derecha' : 'Izquierda'; else demonlord.dir = dyO > 0 ? 'Abajo' : 'Arriba';
+                    io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: movio, corriendo: dO > 320 });
+                } else {
+                    io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false });
+                }
+            } else {
+                io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false });
+            }
+            if (demonlord.attackCooldown > 0) demonlord.attackCooldown -= 100;
+            return;
+        }
+        closestDist = getDistance(demonlord.x, demonlord.y, closest.x, closest.y);
+    } else {
     for (const cl of ilusionistaClones.values()) {
         if (!cl.isAlive || cl.mapa !== 'principal' || estaEnZonaSegura(cl.x, cl.y)) continue;
         const d = getDistance(demonlord.x, demonlord.y, cl.x, cl.y);
@@ -6905,6 +7019,7 @@ setInterval(() => {
     }
     if (!closest) { for (let e of esqueletos) { if (e.isAlive && e.mapa === 'principal') { let d = getDistance(demonlord.x, demonlord.y, e.x, e.y); if (d < closestDist) { closestDist = d; closest = e; } } } }
     if (!closest) return;
+    }
     const dx = closest.x - demonlord.x, dy = closest.y - demonlord.y, dist = Math.hypot(dx, dy);
     if (Math.abs(dx) > Math.abs(dy)) demonlord.dir = dx > 0 ? 'Derecha' : 'Izquierda'; else demonlord.dir = dy > 0 ? 'Abajo' : 'Arriba';
 
@@ -6917,7 +7032,7 @@ setInterval(() => {
     }
 
 
-    if (dist < CONFIG.DEMONLORD.VISION_RANGE) {
+    if (dist < (hipnotizadoDL ? 1500 : CONFIG.DEMONLORD.VISION_RANGE)) {
         const ahoraDL = Date.now();
         if (dist > 70) {
             if (ahoraDL >= (demonlord._corriendoHasta || 0) && ahoraDL >= (demonlord._runCooldown || 0) && (dist > 150 || Math.random() < 0.08)) {
@@ -6979,6 +7094,13 @@ setInterval(() => {
                             setTimeout(() => { demonlord._estaRiendoServer = false; }, 2500);
                             setTimeout(() => revivirJugador(closestRef.id), CONFIG.PLAYER.RESPAWN_TIME);
                         }
+                    } else if (hipnotizadoDL && esqueletos.find(s => s.id === closestRef.id && s.isAlive && !s.isAlly)) {
+                        // Demonlord hipnotizado: sus golpes ayudan al Ilusionista (acredita exp/muertes al hipnotizador).
+                        daniarEsqueleto(closestRef, atacanteDemonlordHipnotizado(), reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE), null, 'fisico');
+                        io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: Math.floor(CONFIG.DEMONLORD.ATTACK_DAMAGE), golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
+                    } else if (hipnotizadoDL && invocadores.find(i => i.id === closestRef.id && i.isAlive)) {
+                        daniarInvocador(closestRef.id, reducirDanioPorMaldicion(demonlord, CONFIG.DEMONLORD.ATTACK_DAMAGE), atacanteDemonlordHipnotizado());
+                        io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: Math.floor(CONFIG.DEMONLORD.ATTACK_DAMAGE), golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                     } else {
                         io.emit('demonlordAttackMiss', { targetId: closestRef.id });
                     }
@@ -6998,7 +7120,18 @@ setInterval(() => {
     if (demonlord.flamaExtCooldown <= 0 && !demonlord.casteandoHechizo && demonlord.isAlive) {
         let objetivoFlamaExt = null;
         let menorDistFlamaExt = 600;
-        for (let id in players) {
+        if (hipnotizadoDL) {
+            for (const e of esqueletos) {
+                if (!e.isAlive || e.isAlly || (e.mapa || 'principal') !== 'principal') continue;
+                const d = getDistance(demonlord.x, demonlord.y, e.x, e.y);
+                if (d >= 400 && d < menorDistFlamaExt) { menorDistFlamaExt = d; objetivoFlamaExt = e; }
+            }
+            for (const inv of invocadores) {
+                if (!inv.isAlive || (inv.mapa || 'principal') !== 'principal') continue;
+                const d = getDistance(demonlord.x, demonlord.y, inv.x, inv.y);
+                if (d >= 400 && d < menorDistFlamaExt) { menorDistFlamaExt = d; objetivoFlamaExt = inv; }
+            }
+        } else for (let id in players) {
             const p = players[id];
             if (p && p.isAlive && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') {
                 const d = getDistance(demonlord.x, demonlord.y, p.x, p.y);
@@ -7014,15 +7147,16 @@ setInterval(() => {
             demonlord.hechizoX = objetivoFlamaExt.x;
             demonlord.hechizoY = objetivoFlamaExt.y;
             demonlord.hechizoTargetId = objetivoFlamaExt.id;
-            io.emit('demonlordHechizoCasteo', { x: demonlord.x, y: demonlord.y, targetX: objetivoFlamaExt.x, targetY: objetivoFlamaExt.y, targetId: objetivoFlamaExt.id });
+            io.emit('demonlordHechizoCasteo', { x: demonlord.x, y: demonlord.y, targetX: objetivoFlamaExt.x, targetY: objetivoFlamaExt.y, targetId: objetivoFlamaExt.id, hipnotizado: hipnotizadoDL });
             console.log('[Demonlord] Casteando hechizo a distancia EXTENDIDA (' + Math.floor(menorDistFlamaExt) + 'px)');
             setTimeout(() => {
                 if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; return; }
                 const radio = 80;
                 const danoHechizo = CONFIG.DEMONLORD.SPELL_DAMAGE;
+                const atacanteDL = hipnotizadoDL ? atacanteDemonlordHipnotizado() : 'demonlord';
                 const targetX = demonlord.hechizoX;
                 const targetY = demonlord.hechizoY;
-                for (let id in players) {
+                if (!hipnotizadoDL) for (let id in players) {
                     const p = players[id];
                     if (p && p.isAlive) {
                         const d = getDistance(targetX, targetY, p.x, p.y);
@@ -7038,24 +7172,24 @@ setInterval(() => {
                 esqueletos.forEach(e => {
                     if (!e.isAlive || e.isAlly || e.mapa !== 'principal') return;
                     const d = getDistance(targetX, targetY, e.x, e.y);
-                    if (d <= 80) { daniarEsqueleto(e, 'demonlord', danoHechizo, 'fuego'); }
+                    if (d <= 80) { daniarEsqueleto(e, atacanteDL, danoHechizo, 'fuego'); }
                 });
                 invocadores.forEach(inv => {
                     if (!inv.isAlive) return;
                     const d = getDistance(targetX, targetY, inv.x, inv.y);
-                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, 'demonlord'); }
+                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, atacanteDL); }
                 });
                                 esqueletos.forEach(e => {
                     if (!e.isAlive || e.isAlly || e.mapa !== 'principal') return;
                     const d = getDistance(targetX, targetY, e.x, e.y);
-                    if (d <= 80) { daniarEsqueleto(e, 'demonlord', danoHechizo, 'fuego'); }
+                    if (d <= 80) { daniarEsqueleto(e, atacanteDL, danoHechizo, 'fuego'); }
                 });
                 invocadores.forEach(inv => {
                     if (!inv.isAlive) return;
                     const d = getDistance(targetX, targetY, inv.x, inv.y);
-                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, 'demonlord'); }
+                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, atacanteDL); }
                 });
-                if (demonlord.isAlive && demonlord.hp > 0) {
+                if (!hipnotizadoDL && demonlord.isAlive && demonlord.hp > 0) {
                     const d = getDistance(targetX, targetY, demonlord.x, demonlord.y);
                     if (d <= 130) {
                         demonlord.hp = Math.max(0, demonlord.hp - danoHechizo);
@@ -7063,7 +7197,7 @@ setInterval(() => {
                     }
                 }
                 
-                io.emit('demonlordHechizoExplosion', { x: targetX, y: targetY, radio: radio, dano: danoHechizo });
+                io.emit('demonlordHechizoExplosion', { x: targetX, y: targetY, radio: radio, dano: danoHechizo, hipnotizado: hipnotizadoDL });
                 demonlord.casteandoHechizo = false;
             }, 1000);
             demonlord.flamaExtCooldown = 12000;
@@ -7073,7 +7207,13 @@ setInterval(() => {
     if (demonlord.flamaCooldown <= 0 && !demonlord.casteandoHechizo && demonlord.isAlive) {
         let objetivoFlama = null;
         let menorDistFlama = 400;
-        for (let id in players) {
+        if (hipnotizadoDL) {
+            for (const e of esqueletos) {
+                if (!e.isAlive || e.isAlly || (e.mapa || 'principal') !== 'principal') continue;
+                const d = getDistance(demonlord.x, demonlord.y, e.x, e.y);
+                if (d >= 150 && d < menorDistFlama) { menorDistFlama = d; objetivoFlama = e; }
+            }
+        } else for (let id in players) {
             const p = players[id];
             if (p && p.isAlive && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') {
                 const d = getDistance(demonlord.x, demonlord.y, p.x, p.y);
@@ -7094,15 +7234,16 @@ setInterval(() => {
             demonlord.hechizoX = objetivoFlama.x;
             demonlord.hechizoY = objetivoFlama.y;
             demonlord.hechizoTargetId = objetivoFlama.id;
-            io.emit('demonlordHechizoCasteo', { x: demonlord.x, y: demonlord.y, targetX: objetivoFlama.x, targetY: objetivoFlama.y, targetId: objetivoFlama.id });
+            io.emit('demonlordHechizoCasteo', { x: demonlord.x, y: demonlord.y, targetX: objetivoFlama.x, targetY: objetivoFlama.y, targetId: objetivoFlama.id, hipnotizado: hipnotizadoDL });
             console.log('[Demonlord] Casteando hechizo a distancia (' + Math.floor(menorDistFlama) + 'px)');
             setTimeout(() => {
                 if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; return; }
                 const radio = 80;
                 const danoHechizo = CONFIG.DEMONLORD.SPELL_DAMAGE;
+                const atacanteDL = hipnotizadoDL ? atacanteDemonlordHipnotizado() : 'demonlord';
                 const targetX = demonlord.hechizoX;
                 const targetY = demonlord.hechizoY;
-                for (let id in players) {
+                if (!hipnotizadoDL) for (let id in players) {
                     const p = players[id];
                     if (p && p.isAlive) {
                         const d = getDistance(targetX, targetY, p.x, p.y);
@@ -7118,24 +7259,24 @@ setInterval(() => {
                 esqueletos.forEach(e => {
                     if (!e.isAlive || e.isAlly || e.mapa !== 'principal') return;
                     const d = getDistance(targetX, targetY, e.x, e.y);
-                    if (d <= 80) { daniarEsqueleto(e, 'demonlord', danoHechizo, 'fuego'); }
+                    if (d <= 80) { daniarEsqueleto(e, atacanteDL, danoHechizo, 'fuego'); }
                 });
                 invocadores.forEach(inv => {
                     if (!inv.isAlive) return;
                     const d = getDistance(targetX, targetY, inv.x, inv.y);
-                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, 'demonlord'); }
+                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, atacanteDL); }
                 });
                                 esqueletos.forEach(e => {
                     if (!e.isAlive || e.isAlly || e.mapa !== 'principal') return;
                     const d = getDistance(targetX, targetY, e.x, e.y);
-                    if (d <= 80) { daniarEsqueleto(e, 'demonlord', danoHechizo, 'fuego'); }
+                    if (d <= 80) { daniarEsqueleto(e, atacanteDL, danoHechizo, 'fuego'); }
                 });
                 invocadores.forEach(inv => {
                     if (!inv.isAlive) return;
                     const d = getDistance(targetX, targetY, inv.x, inv.y);
-                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, 'demonlord'); }
+                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, atacanteDL); }
                 });
-                if (demonlord.isAlive && demonlord.hp > 0) {
+                if (!hipnotizadoDL && demonlord.isAlive && demonlord.hp > 0) {
                     const d = getDistance(targetX, targetY, demonlord.x, demonlord.y);
                     if (d <= 130) {
                         demonlord.hp = Math.max(0, demonlord.hp - danoHechizo);
@@ -7143,7 +7284,7 @@ setInterval(() => {
                     }
                 }
                 
-                io.emit('demonlordHechizoExplosion', { x: targetX, y: targetY, radio: radio, dano: danoHechizo });
+                io.emit('demonlordHechizoExplosion', { x: targetX, y: targetY, radio: radio, dano: danoHechizo, hipnotizado: hipnotizadoDL });
                 demonlord.casteandoHechizo = false;
             }, 1000);
             demonlord.flamaCooldown = 8000;
@@ -7332,9 +7473,9 @@ setInterval(() => {
                     } else if (closestRef.esClonIlusionista) { damage = daniarClonIlusionista(closestRef.id, danioBase); }
                     else if (closestRef.esElementalInvocado) { damage = daniarObjetivoElemental(closestRef, danioBase, null, esqueletoRef.ownerId); }
                     else if (closestRef.esLoboAliado) { damage = daniarLobo(closestRef.id, danioBase, 'fisico', null, esqueletoRef.ownerId); }
-                    else if (closestRef.id === 'demonlord') { if (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now()) { damage = danioBase; despertarSiDuerme(demonlord); demonlord.hp = Math.max(0, demonlord.hp - damage); io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: Math.floor(damage), hp: demonlord.hp }); } else { damage = 0; io.emit('esqueletoAttackHit', { id: esqueletoRef.id, targetId: closestRef.id, damage: 0, espadaX: hitboxRef.x + hitboxRef.w/2, espadaY: hitboxRef.y + hitboxRef.h/2 }); return; } }
-                    else if (closestRef.isAlly || (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now() && !closestRef.isAlly && esqueletos.find(s => s.id === closestRef.id))) { damage = danioBase; despertarSiDuerme(closestRef); closestRef.hp = Math.max(0, closestRef.hp - damage); io.emit('enemyDamaged', { id: closestRef.id, x: closestRef.x, y: closestRef.y, dmg: Math.max(0, Math.floor(damage)) }); if (closestRef.hp <= 0) { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); io.emit('esqueletoDeath', { id: closestRef.id, x: closestRef.x, y: closestRef.y, exp: closestRef.isAlly ? 0 : CONFIG.SKELETON.EXP, attackers: [esqueletoRef.confusionOwnerId].filter(Boolean), dir: closestRef.dir || 'Abajo' }); if (!closestRef.isAlly && esqueletoRef.confusionOwnerId) darExpAJugadorYEquipo(esqueletoRef.confusionOwnerId, CONFIG.SKELETON.EXP); } }
-                    else if (invocadores.find(i => i.id === closestRef.id)) { damage = danioBase; daniarInvocador(closestRef.id, damage, esqueletoRef.ownerId); } else if (closestRef.tipo === 'guardia' || guardiasNPC.guardias.find(function(g){ return g.id === closestRef.id; })) { damage = danioBase; guardiasNPC.danarGuardia(closestRef, damage, esqueletoRef.ownerId); }
+                    else if (closestRef.id === 'demonlord') { if (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now()) { damage = Math.floor(danioBase * fuerzaConfusionEsqueleto(esqueletoRef)); despertarSiDuerme(demonlord); demonlord.hp = Math.max(0, demonlord.hp - damage); io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: Math.floor(damage), hp: demonlord.hp }); } else { damage = 0; io.emit('esqueletoAttackHit', { id: esqueletoRef.id, targetId: closestRef.id, damage: 0, espadaX: hitboxRef.x + hitboxRef.w/2, espadaY: hitboxRef.y + hitboxRef.h/2 }); return; } }
+                    else if (closestRef.isAlly || (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now() && !closestRef.isAlly && esqueletos.find(s => s.id === closestRef.id))) { damage = (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now()) ? Math.floor(danioBase * fuerzaConfusionEsqueleto(esqueletoRef)) : danioBase; despertarSiDuerme(closestRef); closestRef.hp = Math.max(0, closestRef.hp - damage); io.emit('enemyDamaged', { id: closestRef.id, x: closestRef.x, y: closestRef.y, dmg: Math.max(0, Math.floor(damage)) }); if (closestRef.hp <= 0) { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); io.emit('esqueletoDeath', { id: closestRef.id, x: closestRef.x, y: closestRef.y, exp: closestRef.isAlly ? 0 : CONFIG.SKELETON.EXP, attackers: [esqueletoRef.confusionOwnerId].filter(Boolean), dir: closestRef.dir || 'Abajo' }); if (!closestRef.isAlly && esqueletoRef.confusionOwnerId) darExpAJugadorYEquipo(esqueletoRef.confusionOwnerId, CONFIG.SKELETON.EXP); } }
+                    else if (invocadores.find(i => i.id === closestRef.id)) { damage = (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now()) ? Math.floor(danioBase * fuerzaConfusionEsqueleto(esqueletoRef)) : danioBase; daniarInvocador(closestRef.id, damage, esqueletoRef.ownerId || esqueletoRef.confusionOwnerId); } else if (closestRef.tipo === 'guardia' || guardiasNPC.guardias.find(function(g){ return g.id === closestRef.id; })) { damage = danioBase; guardiasNPC.danarGuardia(closestRef, damage, esqueletoRef.ownerId); }
                     io.emit('esqueletoAttackHit', { id: esqueletoRef.id, targetId: closestRef.id, damage: Math.max(0, Math.floor(damage)), espadaX: hitboxRef.x + hitboxRef.w/2, espadaY: hitboxRef.y + hitboxRef.h/2 });
                     if (closestRef.hp <= 0) {
 
@@ -11502,6 +11643,17 @@ socket.on('solicitarJugadoresActuales', () => {
         }
         if (!entry) { socket.emit('mensaje', 'No hay enemigos en rango para Nota Falsa'); return; }
         const lvl = nivelEspecialidadJugador(socket.id, 'hipnotizador');
+        if (esJefeNotaFalsa(entry)) {
+            // Con Hipnotizador alto la Nota Falsa hipnotiza jefes; se safan de la ilusión a los 25s fijos.
+            if (lvl < HIPNOTIZADOR_LVL_JEFE) {
+                io.emit('ilusionistaTexto', { x: entry.obj.x, y: entry.obj.y - 56, texto: 'RESISTE LA ILUSIÓN', color: '#ff99ff', mapa });
+                socket.emit('mensaje', `El jefe resiste la Nota Falsa: requiere Hipnotizador Nv.${HIPNOTIZADOR_LVL_JEFE}`);
+                return;
+            }
+            aplicarEstadoIlusionista(entry, 'hipnosis', HIPNOSIS_JEFE_MS, socket.id);
+            io.emit('ilusionistaTexto', { x: entry.obj.x, y: entry.obj.y - 56, texto: '¡HIPNOTIZADO!', color: '#ff99ff', mapa });
+            return;
+        }
         aplicarEstadoIlusionista(entry, 'confusion', 6000 + lvl * 100, socket.id);
         io.emit('ilusionistaTexto', { x: entry.obj.x, y: entry.obj.y - 54, texto: '¿?! CONFUSO', color: '#ff99ff', mapa });
     });
