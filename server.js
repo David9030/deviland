@@ -3426,11 +3426,11 @@ const ITEMS_DATA = {
     arpa_3: { nombre: 'Arpa+++', tipo: 'arpa', icono: 'arpa_img', stats: { ataqueFisico: 22, ataqueMagico: 55, manaBonus: 135, velocidad: 5 }, calidad: '+++', dropChance: 0.004, textoVerde: true, clasePermitida: ['ILUSIONISTA'] },
     arpaleg: { nombre: 'Arpa del Espejismo Legendaria', tipo: 'arpa', icono: 'arpa_img', stats: { ataqueFisico: 32, ataqueMagico: 110, manaBonus: 260, velocidad: 8 }, calidad: 'LEGENDARIA', dropChance: 0.0, textoDorado: true, lootIndicator: 'yellow', clasePermitida: ['ILUSIONISTA'], efectoEspecial: 'ecoIlusorio' },
     // GEMAS (caen de cofres; se venden caras; se incrustan en armaduras). Todas parten del sprite rojo y se tiñen por código.
-    rubi:     { nombre: 'Rubí',     tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'rubi',     stats: { ataqueFisico: 10 },  dropChance: 0.0, precioVenta: 5000 },
-    jade:     { nombre: 'Jade',     tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'jade',     stats: { defensaFisica: 15 }, dropChance: 0.0, precioVenta: 5000 },
-    topazio:  { nombre: 'Topacio',  tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'topazio',  stats: { velocidad: 8 },      dropChance: 0.0, precioVenta: 5000 },
-    amatista: { nombre: 'Amatista', tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'amatista', stats: { ataqueMagico: 12 },  dropChance: 0.0, precioVenta: 5000 },
-    zafiro:   { nombre: 'Zafiro',   tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'zafiro',   stats: { defensaMagica: 15 }, dropChance: 0.0, precioVenta: 5000 },
+    rubi:     { nombre: 'Rubí',     tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'rubi',     stats: { ataqueFisico: 15 },  dropChance: 0.0, precioVenta: 5000 },
+    jade:     { nombre: 'Jade',     tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'jade',     stats: { defensaFisica: 20 }, dropChance: 0.0, precioVenta: 5000 },
+    topazio:  { nombre: 'Topacio',  tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'topazio',  stats: { velocidad: 10 },     dropChance: 0.0, precioVenta: 5000 },
+    amatista: { nombre: 'Amatista', tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'amatista', stats: { ataqueMagico: 18 },  dropChance: 0.0, precioVenta: 5000 },
+    zafiro:   { nombre: 'Zafiro',   tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'zafiro',   stats: { defensaMagica: 20 }, dropChance: 0.0, precioVenta: 5000 },
     diamante: { nombre: 'Diamante', tipo: 'gema', icono: 'gemstones_red_img', gemaColor: 'diamante', stats: { criticoProb: 5 },     dropChance: 0.0, precioVenta: 6000 },
     // LIBROS DE HABILIDAD (drop del Demonlord)
     librodeflama_drop: { nombre: 'Libro de Flama', tipo: 'libro', icono: 'librodeflama_img', stats: {}, calidad: '', dropChance: 0.0 },
@@ -3489,7 +3489,7 @@ for (const _gema of ['rubi', 'jade', 'topazio', 'amatista', 'zafiro', 'diamante'
 // _4->_5 se derivan de _2->_3 (siempre mas oro y mas cantidad de materiales).
 const TIER_MAX_MEJORA = 5;
 const FACTOR_TIER_EQUIPO = 1.7;
-const FACTOR_TIER_GEMA = 1.5;
+const FACTOR_TIER_GEMA = 2;
 const STATS_ESCALABLES_TIER = ['ataqueFisico', 'ataqueMagico', 'defensaFisica', 'defensaMagica', 'danoFuego', 'danoLuz', 'danoOscuridad', 'danoFisico', 'danoSangre', 'manaBonus', 'curacion', 'defFuego', 'defAgua', 'defViento', 'defRayo', 'defLuz', 'defOscuridad', 'bonusFe', 'bonusEspecialidadElemental', 'durabilidad', 'hpMax', 'manaMax'];
 function escalarStatsTier(stats, factor) {
     const out = Object.assign({}, stats || {});

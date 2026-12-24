@@ -1512,7 +1512,9 @@ function clasificarItemMejorable(item) {
 // ═══════════════════════════════════════════
 // GEMAS (pestaña INCRUSTAR del Mercado): datos y helpers de render
 // ═══════════════════════════════════════════
-const GEMAS_BONUS_CLIENTE = { rubi: { ataqueFisico: 10 }, jade: { defensaFisica: 15 }, topazio: { velocidad: 8 }, amatista: { ataqueMagico: 12 }, zafiro: { defensaMagica: 15 }, diamante: { criticoProb: 5 } };
+const GEMAS_BONUS_CLIENTE = { rubi: { ataqueFisico: 15 }, jade: { defensaFisica: 20 }, topazio: { velocidad: 10 }, amatista: { ataqueMagico: 18 }, zafiro: { defensaMagica: 20 }, diamante: { criticoProb: 5 } };
+// Cada combinacion de gemas (+, ++, +++, ++++, +++++) duplica las stats planas; el % de critico sube +2 por tier (tope 15%).
+const GEMAS_FACTOR_TIER_CLIENTE = 2;
 const GEMAS_MAX_POR_CALIDAD_CLIENTE = { '': 1, '+': 2, '++': 3, '+++': 3, '++++': 4, '+++++': 4, 'LEGENDARIA': 3 };
 const GEMAS_SLOTS_MAX_CLIENTE = 4;
 const TIPOS_GEMABLES_CLIENTE = new Set(['armadura','espada','arma_magica','ballesta','arpa','escudo','cabeza','pecho','guantes','piernas','pies','casco']);
@@ -1557,7 +1559,42 @@ function capacidadGemasCliente(item) {
   return Math.min(GEMAS_SLOTS_MAX_CLIENTE, base + comprados);
 }
 function claveGema(g) { if (!g) return ''; const c = g.gemaColor || (g.stats && g.stats.gemaColor); if (c) return String(c).replace(/_\d+$/, ''); let b = (g.idBase && g.idBase !== 'gema') ? g.idBase : ((g.tipo && g.tipo !== 'gema') ? g.tipo : ''); return String(b).replace(/_\d+$/, ''); }
-function bonusGemaCliente(g) { return GEMAS_BONUS_CLIENTE[claveGema(g)] || {}; }
+function tierGemaCliente(g) {
+    if (!g) return 0;
+    for (const k of ['idBase', 'gemaColor', 'tipo']) {
+        const m = String(g[k] || '').match(/^[a-z]+_([0-9])$/i);
+        if (m) return Math.min(TIER_MAX_MEJORA_CLIENTE, parseInt(m[1], 10));
+    }
+    const plusCal = (String(g.calidad || '').match(/^\++$/) || [''])[0].length;
+    if (plusCal) return Math.min(TIER_MAX_MEJORA_CLIENTE, plusCal);
+    const plusNom = (String(g.nombre || '').match(/\++$/) || [''])[0].length;
+    return Math.min(TIER_MAX_MEJORA_CLIENTE, plusNom);
+}
+function bonusGemaCliente(g) {
+    const base = GEMAS_BONUS_CLIENTE[claveGema(g)];
+    if (!base) return {};
+    const tier = tierGemaCliente(g);
+    if (!tier) return Object.assign({}, base);
+    const out = {};
+    for (const k in base) {
+        if (k === 'criticoProb') out[k] = Math.min(15, base[k] + 2 * tier);
+        else out[k] = Math.round(base[k] * Math.pow(GEMAS_FACTOR_TIER_CLIENTE, tier));
+    }
+    return out;
+}
+// Actualiza las stats guardadas de una gema del inventario al valor que le corresponde por su tier.
+function normalizarGemaCliente(s) {
+    if (!s || s.tipo !== 'gema') return;
+    const calc = bonusGemaCliente(s);
+    if (!Object.keys(calc).length) return;
+    const extra = (s.stats && s.stats.gemaColor) ? { gemaColor: s.stats.gemaColor } : {};
+    s.stats = Object.assign(extra, calc);
+    s.ataqueFisico = calc.ataqueFisico || 0;
+    s.ataqueMagico = calc.ataqueMagico || 0;
+    s.defensaFisica = calc.defensaFisica || 0;
+    s.defensaMagica = calc.defensaMagica || 0;
+    s.velocidad = calc.velocidad || 0;
+}
 let bonusCriticoGemas = 0;
 let incrustarArmaduraIdx = null; // legacy (compat)
 let incrustarItemIdx = null;     // indice en inventarioSlots del item seleccionado
@@ -1765,8 +1802,8 @@ function crearSlotIncrustarArmadura(it, i) {
 }
 
 function descripcionGemaCliente(g){
-    const clave = claveGema(g);
-    const st = (g && g.stats && Object.keys(g.stats).length) ? g.stats : (GEMAS_BONUS_CLIENTE[clave] || {});
+    const calc = bonusGemaCliente(g);
+    const st = Object.keys(calc).length ? calc : ((g && g.stats && Object.keys(g.stats).length) ? g.stats : {});
     const partes = [];
     if (st.ataqueFisico) partes.push('+' + st.ataqueFisico + ' Ataque Fisico');
     if (st.ataqueMagico) partes.push('+' + st.ataqueMagico + ' Ataque Magico');
@@ -5955,11 +5992,11 @@ function agregarItemAlInventarioEquipo(idBase, tipo, nombre, icono, cantidad, st
 // Suma gemas de premio semanal apilando por tipo (rubi, jade, topazio, amatista, zafiro, diamante).
 function agregarGemasSemanalAlInventario(gemas) {
     const DEFS = {
-        rubi: { nombre: 'Rubí', stats: { ataqueFisico: 10 } },
-        jade: { nombre: 'Jade', stats: { defensaFisica: 15 } },
-        topazio: { nombre: 'Topacio', stats: { velocidad: 8 } },
-        amatista: { nombre: 'Amatista', stats: { ataqueMagico: 12 } },
-        zafiro: { nombre: 'Zafiro', stats: { defensaMagica: 15 } },
+        rubi: { nombre: 'Rubí', stats: { ataqueFisico: 15 } },
+        jade: { nombre: 'Jade', stats: { defensaFisica: 20 } },
+        topazio: { nombre: 'Topacio', stats: { velocidad: 10 } },
+        amatista: { nombre: 'Amatista', stats: { ataqueMagico: 18 } },
+        zafiro: { nombre: 'Zafiro', stats: { defensaMagica: 20 } },
         diamante: { nombre: 'Diamante', stats: { criticoProb: 5 } }
     };
     let total = 0;
@@ -6035,11 +6072,11 @@ const minadoProgresoPorMina = {};   // { [minaId]: 0..1 } progreso guardado por 
 
 // Gemas que se pueden encontrar picando (pocas probabilidades). Se tiñen por código como las demás.
 const GEMAS_MINADO_CLIENTE = [
-    { id: 'topazio',  nombre: 'Topacio',  color: 'topazio',  stats: { velocidad: 8 } },
-    { id: 'jade',     nombre: 'Jade',     color: 'jade',     stats: { defensaFisica: 15 } },
-    { id: 'rubi',     nombre: 'Rubí',     color: 'rubi',     stats: { ataqueFisico: 10 } },
-    { id: 'amatista', nombre: 'Amatista', color: 'amatista', stats: { ataqueMagico: 12 } },
-    { id: 'zafiro',   nombre: 'Zafiro',   color: 'zafiro',   stats: { defensaMagica: 15 } },
+    { id: 'topazio',  nombre: 'Topacio',  color: 'topazio',  stats: { velocidad: 10 } },
+    { id: 'jade',     nombre: 'Jade',     color: 'jade',     stats: { defensaFisica: 20 } },
+    { id: 'rubi',     nombre: 'Rubí',     color: 'rubi',     stats: { ataqueFisico: 15 } },
+    { id: 'amatista', nombre: 'Amatista', color: 'amatista', stats: { ataqueMagico: 18 } },
+    { id: 'zafiro',   nombre: 'Zafiro',   color: 'zafiro',   stats: { defensaMagica: 20 } },
     { id: 'diamante', nombre: 'Diamante', color: 'diamante', stats: { criticoProb: 5 } }
 ];
 
@@ -6208,6 +6245,7 @@ function sanearInventarioSlots() {
             if (t && t.id === s.id && t.tipo === s.tipo) { t.cantidad += s.cantidad; inventarioSlots[i] = null; break; }
         }
     }
+    for (let i = 0; i < inventarioSlots.length; i++) normalizarGemaCliente(inventarioSlots[i]);
 }
 
 // ============================================
