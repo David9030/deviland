@@ -5747,6 +5747,46 @@ function salaDeEcosMult(jugadorId) {
     const lvl = nivelEspecialidadJugador(jugadorId, 'arquitectoEspejismos');
     return Math.min(2.0, 1 + 0.15 + lvl * 0.015);
 }
+
+// ═══ ILUSIONISTA — Desbloqueo de skills por nivel de especialidad ═══
+// 1ª activa: sin requisito · 2ª: Nv.10 · 3ª: Nv.25 · ulti: Nv.30 · pasiva: Nv.50
+const ILUSIONISTA_ESP_NOMBRES = {
+    maestroSenuelos: 'Maestro de Señuelos',
+    hipnotizador: 'Hipnotizador',
+    tejedorSombras: 'Tejedor de Sombras',
+    embaucador: 'Embaucador',
+    arquitectoEspejismos: 'Arquitecto de Espejismos'
+};
+const ILUSIONISTA_REQ_ESP = {
+    acorde_espejo:      { stat: 'maestroSenuelos',      nivel: 0,  nombre: 'Acorde Espejo' },
+    salto_de_cuerda:    { stat: 'maestroSenuelos',      nivel: 10, nombre: 'Salto de Cuerda' },
+    estallido_de_notas: { stat: 'maestroSenuelos',      nivel: 25, nombre: 'Estallido de Notas' },
+    eco_evasivo:        { stat: 'maestroSenuelos',      nivel: 50, nombre: 'Eco Evasivo' },
+    nana_profunda:      { stat: 'hipnotizador',         nivel: 0,  nombre: 'Nana Profunda' },
+    nota_falsa:         { stat: 'hipnotizador',         nivel: 10, nombre: 'Nota Falsa' },
+    acorde_de_miedo:    { stat: 'hipnotizador',         nivel: 25, nombre: 'Acorde de Miedo' },
+    eco_mental:         { stat: 'hipnotizador',         nivel: 50, nombre: 'Eco Mental' },
+    cuerda_psiquica:    { stat: 'tejedorSombras',       nivel: 0,  nombre: 'Cuerda Psíquica' },
+    bestia_nocturna:    { stat: 'tejedorSombras',       nivel: 10, nombre: 'Bestia Nocturna' },
+    requiem_oscuro:     { stat: 'tejedorSombras',       nivel: 25, nombre: 'Réquiem Oscuro' },
+    herida_sonora:      { stat: 'tejedorSombras',       nivel: 50, nombre: 'Herida Sonora' },
+    sordina:            { stat: 'embaucador',           nivel: 0,  nombre: 'Sordina' },
+    voz_falsa:          { stat: 'embaucador',           nivel: 10, nombre: 'Voz Falsa' },
+    corte_velado:       { stat: 'embaucador',           nivel: 25, nombre: 'Corte Velado' },
+    paso_mudo:          { stat: 'embaucador',           nivel: 50, nombre: 'Paso Mudo' },
+    muro_sonoro:        { stat: 'arquitectoEspejismos', nivel: 0,  nombre: 'Muro Sonoro' },
+    trampa_oculta:      { stat: 'arquitectoEspejismos', nivel: 10, nombre: 'Trampa Oculta' },
+    pulso_vivo:         { stat: 'arquitectoEspejismos', nivel: 25, nombre: 'Pulso Vivo' },
+    sala_de_ecos:       { stat: 'arquitectoEspejismos', nivel: 50, nombre: 'Sala de Ecos' },
+    espejismo_sonoro:   { stat: 'arquitectoEspejismos', nivel: 30, nombre: 'Espejismo Sonoro' }
+};
+function permitirSkillIlusionista(socket, skillId) {
+    const req = ILUSIONISTA_REQ_ESP[skillId];
+    if (!req || req.nivel <= 0) return true;
+    if (nivelEspecialidadJugador(socket.id, req.stat) >= req.nivel) return true;
+    socket.emit('mensaje', `${req.nombre} requiere ${ILUSIONISTA_ESP_NOMBRES[req.stat] || req.stat} Nv.${req.nivel}`);
+    return false;
+}
 function distSegmentoPunto(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1, dy = y2 - y1;
     const lenSq = dx * dx + dy * dy;
@@ -8339,7 +8379,7 @@ socket.on('newPlayer', (d) => { console.log('[SERVER newPlayer] esPartidaNueva =
         equipamiento: { cabeza: null, pecho: null, piernas: null, pies: null, arma: null, escudo: null, ring1: null, ring2: null, collar: null },
         mana: bs.mana || 100, maxMana: bs.mana || 100,
         esqueletosSummon: 0,
-        skillsEquipadas: d.className === 'NECROMANCER' ? ['levantar_muerto', 'furia_necrotica', 'ataque_distancia'] : (d.className === 'MAGO' ? ['fireball'] : (d.className === 'ILUSIONISTA' ? ['acorde_espejo', 'nota_falsa', 'cuerda_psiquica'] : [])),
+        skillsEquipadas: d.className === 'NECROMANCER' ? ['levantar_muerto', 'furia_necrotica', 'ataque_distancia'] : (d.className === 'MAGO' ? ['fireball'] : (d.className === 'ILUSIONISTA' ? ['acorde_espejo', 'nana_profunda', 'cuerda_psiquica'] : [])),
         attackSpeedModifier: bs.attackSpeed || 1.0,
         baseDamage: bs.baseDamage || 50,
         ataqueFisico: atq,
@@ -11550,6 +11590,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaAcordeEspejo', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'acorde_espejo')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const propios = [...ilusionistaClones.values()].filter(c => c.ownerId === socket.id && c.isAlive);
@@ -11573,6 +11614,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaSaltoCuerda', () => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'salto_de_cuerda')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         let clon = null, dMin = Infinity;
@@ -11593,6 +11635,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaEstallidoNotas', () => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'estallido_de_notas')) return;
         const mapa = mapaDeJugador(socket.id);
         const propios = [...ilusionistaClones.values()].filter(c => c.ownerId === socket.id && c.isAlive && c.mapa === mapa);
         const radio = Math.floor(180 * salaDeEcosMult(socket.id));
@@ -11616,6 +11659,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaNanaProfunda', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'nana_profunda')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const lista = enemigosEnMapa(mapa);
@@ -11633,6 +11677,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaNotaFalsa', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'nota_falsa')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const lista = enemigosEnMapa(mapa);
@@ -11661,6 +11706,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaAcordeMiedo', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'acorde_de_miedo')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const dir = (data && data.dir) || j.dir || 'Abajo';
@@ -11688,6 +11734,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaCuerdaPsiquica', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'cuerda_psiquica')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const lista = enemigosEnMapa(mapa);
@@ -11711,6 +11758,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaBestiaNocturna', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'bestia_nocturna')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const propias = [...bestiasNocturnas.values()].filter(b => b.ownerId === socket.id && b.isAlive);
@@ -11735,6 +11783,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaRequiemOscuro', () => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'requiem_oscuro')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const radio = Math.floor(190 * salaDeEcosMult(socket.id));
@@ -11772,6 +11821,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaSordina', () => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'sordina')) return;
         const lvl = nivelEspecialidadJugador(socket.id, 'embaucador');
         const durMs = 6000 + lvl * 150;
         j.sigiloHasta = Date.now() + durMs;
@@ -11782,6 +11832,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaVozFalsa', () => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'voz_falsa')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         let objetivo = null, dMin = Infinity;
@@ -11810,6 +11861,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaCorteVelado', () => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'corte_velado')) return;
         j.corteVeladoActivo = true;
         j.corteVeladoFin = Date.now() + 6000;
         socket.emit('ilusionistaCorteVeladoOk', { desdeInvis: jugadorEnSigilo(j), duracion: 6000 });
@@ -11818,6 +11870,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaMuroSonoro', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'muro_sonoro')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const dir = (data && data.dir) || j.dir || 'Abajo';
@@ -11849,6 +11902,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaTrampaOculta', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'trampa_oculta')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const tx = Math.min(Math.max(Number(data && data.x) || pos.x, 60), 2940);
@@ -11865,6 +11919,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaPulsoVivo', () => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'pulso_vivo')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const radio = Math.floor(200 * salaDeEcosMult(socket.id));
@@ -11887,6 +11942,7 @@ socket.on('solicitarJugadoresActuales', () => {
     socket.on('ilusionistaEspejismoSonoro', () => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (!permitirSkillIlusionista(socket, 'espejismo_sonoro')) return;
         const mapa = mapaDeJugador(socket.id);
         const pos = posicionDeJugador(socket.id);
         const radio = Math.floor(200 * salaDeEcosMult(socket.id));
