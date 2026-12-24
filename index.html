@@ -12028,7 +12028,9 @@ function initPinchZoom() {
 // PHASER - CREATE
 // ============================================
 function create() {
-    document.querySelector('canvas').style.height = '100vh';
+    // FIX: apuntar al canvas del JUEGO (no al primer canvas del DOM, que es el minimapa)
+    const gameCanvas = (this.sys && this.sys.game && this.sys.game.canvas) || (this.game && this.game.canvas);
+    if (gameCanvas) gameCanvas.style.height = '100vh';
     actualizarBarraCarga(100);
     setTimeout(() => { ocultarPantallaCarga(); document.body.classList.add('juego-activo'); actualizarBotonNavidad(); }, 1000);
     currentScene = this;
