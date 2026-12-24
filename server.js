@@ -1495,6 +1495,13 @@ function aplicarDanoReflejado(atacanteId, dano, victimaId) {
     }
     const esq = esqueletos.find(e => e.id === atacanteId && e.isAlive);
     if (esq) { daniarEsqueleto(esq, victimaId, dano, 'fuego'); return; }
+    const ele = elementales.find(e => e.id === atacanteId && e.isAlive);
+    if (ele) {
+        ele.hp = Math.max(0, ele.hp - dano);
+        io.emit('elementalDamaged', { id: ele.id, x: Math.round(ele.x), y: Math.round(ele.y), dmg: dano, hp: ele.hp, maxHp: ele.maxHp, mapa: mapaEstadoElemental(ele) });
+        if (ele.hp <= 0) matarElemental(ele, victimaId);
+        return;
+    }
     const inv = invocadores.find(i => i.id === atacanteId && i.isAlive);
     if (inv) { daniarInvocador(inv.id, dano, victimaId); return; }
     const p = players[atacanteId];
@@ -1507,6 +1514,113 @@ function aplicarDanoReflejado(atacanteId, dano, victimaId) {
             setTimeout(() => revivirJugador(atacanteId), CONFIG.PLAYER.RESPAWN_TIME);
         }
     }
+}
+// ¿El jugador tiene equipada el Arpa del Espejismo Legendaria (arpaleg)?
+function tieneArpaEspejismoLegendaria(jugadorId) {
+    const j = players[jugadorId];
+    if (!j || !j.equipamiento || !j.equipamiento.arma) return false;
+    const inv = inventariosJugadores[jugadorId];
+    if (!inv || !Array.isArray(inv.items)) return false;
+    const arma = inv.items.find(i => i.id === j.equipamiento.arma);
+    return !!(arma && (arma.idBase === 'arpaleg' || (arma.tipo === 'arpa' && /leg/i.test(arma.idBase || arma.id || ''))));
+}
+// Punto donde brota el espejo reflejado: justo delante del jugador, mirando al agresor.
+function puntoEspejoReflejo(jugadorId, atacanteId) {
+    const jp = posicionDeJugador(jugadorId);
+    if (!jp) return null;
+    let ap = players[atacanteId] ? posicionDeJugador(atacanteId) : posicionEnemigoPorId(atacanteId);
+    if (!ap || (ap.x === 0 && ap.y === 0)) return null;
+    const ang = Math.atan2(ap.y - jp.y, ap.x - jp.x);
+    return { mx: Math.round(jp.x + Math.cos(ang) * 26), my: Math.round(jp.y + Math.sin(ang) * 26), ang: ang };
+}
+// ═══ ARPA DEL ESPEJO LEGENDARIA: espejo-muro canalizado (mantener apretado el ataque básico) ═══
+// El Ilusionista alza un espejo delante suyo que absorbe los golpes a cambio de maná. Cada golpe
+// cubierto cuesta un % MAYOR del maná máximo (escala exagerada). Si no le alcanza el maná, el espejo
+// se rompe. Los enemigos SIEMPRE ven al Ilusionista: se acercan hasta el espejo, no lo atraviesan y
+// lo golpean (el espejo absorbe el golpe gastando maná).
+const ESPEJO_MURO_COSTO_BASE = 0.12;   // 12% del maná máximo por el primer golpe cubierto
+const ESPEJO_MURO_COSTO_ESCALA = 1.8;  // cada golpe extra cuesta 1.8x del anterior (escala exagerada)
+const ESPEJO_MURO_RADIO = 15;          // radio de choque físico del espejo (los enemigos se le pegan, no lo atraviesan)
+const ESPEJO_MURO_DIST = 30;           // distancia del espejo por delante del jugador
+function dirVectorEspejo(dir) {
+    switch (dir) {
+        case 'Derecha': return { x: 1, y: 0 };
+        case 'Izquierda': return { x: -1, y: 0 };
+        case 'Arriba': return { x: 0, y: -1 };
+        default: return { x: 0, y: 1 };
+    }
+}
+function crearEspejoMuro(jugadorId, dir) {
+    const j = players[jugadorId];
+    if (!j || !j.isAlive) return false;
+    if (j.className !== 'ILUSIONISTA' || !tieneArpaEspejismoLegendaria(jugadorId)) return false;
+    // Sin maná para cubrir al menos el primer golpe, el espejo no puede alzarse.
+    const costoInicial = Math.max(1, Math.floor((j.maxMana || 100) * ESPEJO_MURO_COSTO_BASE));
+    if ((j.mana || 0) < costoInicial) {
+        io.to(jugadorId).emit('ilusionistaEspejoMuroSinMana', { jugadorId: jugadorId, costo: costoInicial });
+        return false;
+    }
+    const d = dir || j.dir || 'Abajo';
+    const v = dirVectorEspejo(d);
+    const pos = posicionDeJugador(jugadorId);
+    const x = Math.round(pos.x + v.x * ESPEJO_MURO_DIST);
+    const y = Math.round(pos.y + v.y * ESPEJO_MURO_DIST);
+    j.espejoMuro = { activo: true, x, y, dir: d, golpes: 0, mapa: mapaDeJugador(jugadorId) };
+    io.emit('ilusionistaEspejoMuroSpawn', { jugadorId: jugadorId, x, y, dir: d, mapa: j.espejoMuro.mapa });
+    return true;
+}
+function romperEspejoMuro(jugadorId, razon) {
+    const j = players[jugadorId];
+    if (!j || !j.espejoMuro) return;
+    const em = j.espejoMuro;
+    j.espejoMuro = null;
+    io.emit('ilusionistaEspejoMuroRoto', { jugadorId: jugadorId, x: em.x, y: em.y, dir: em.dir, mapa: em.mapa, razon: razon || 'roto' });
+}
+// Intenta bloquear un golpe entrante con el espejo-muro. Devuelve true si lo absorbió (sin daño).
+function intentarBloqueoEspejoMuro(jugadorId) {
+    const j = players[jugadorId];
+    if (!j || !j.isAlive) return false;
+    const em = j.espejoMuro;
+    if (!em || !em.activo) return false;
+    const maxMana = j.maxMana || 100;
+    const pct = ESPEJO_MURO_COSTO_BASE * Math.pow(ESPEJO_MURO_COSTO_ESCALA, em.golpes);
+    const costo = Math.max(1, Math.floor(maxMana * pct));
+    if ((j.mana || 0) < costo) { romperEspejoMuro(jugadorId, 'sinMana'); return false; }
+    j.mana = Math.max(0, j.mana - costo);
+    em.golpes++;
+    emitirStatsJugador(jugadorId);
+    io.emit('ilusionistaEspejoMuroBloqueo', { jugadorId: jugadorId, x: em.x, y: em.y, dir: em.dir, golpes: em.golpes, costo: costo, pct: Math.round(pct * 100), mapa: em.mapa });
+    return true;
+}
+// ¿La posición (x,y) choca con algún espejo-muro activo? (barrera física: los enemigos se acercan pero no pasan)
+function colisionaConEspejoMuro(x, y, radio = 0, mapa = 'principal') {
+    for (const id in players) {
+        const em = players[id] && players[id].espejoMuro;
+        if (em && em.activo && (em.mapa || 'principal') === mapa) {
+            if (Math.hypot(em.x - x, em.y - y) <= ESPEJO_MURO_RADIO + radio) return true;
+        }
+    }
+    return false;
+}
+// Devuelve el espejo-muro cercano a un enemigo si está "cortándole el paso" hacia su objetivo
+// (el espejo queda entre el enemigo y el jugador). Solo para enemigos hostiles.
+function espejoMuroCercaDeEnemigo(e, radio = 60, objetivoId = null) {
+    if (!e || e.isAlly) return null;
+    const mapa = e.mapa || 'principal';
+    let mejor = null;
+    for (const id in players) {
+        const em = players[id] && players[id].espejoMuro;
+        if (!em || !em.activo || (em.mapa || 'principal') !== mapa) continue;
+        const d = Math.hypot(em.x - e.x, em.y - e.y);
+        if (d > radio) continue;
+        // El espejo solo frena si está antes que el jugador objetivo (es decir, entre ambos).
+        if (objetivoId && players[objetivoId]) {
+            const pj = players[objetivoId];
+            if (d >= Math.hypot(pj.x - e.x, pj.y - e.y)) continue;
+        }
+        if (!mejor || d < mejor.dist) mejor = { jugadorId: id, em: em, dist: d };
+    }
+    return mejor;
 }
 // Pasivas defensivas: se aplican al recibir daño. Devuelve el daño (posiblemente reducido).
 function aplicarPasivasDefensivasSet(jugadorId, atacanteId, dano, tipo) {
@@ -1534,6 +1648,16 @@ function aplicarPasivasDefensivasSet(jugadorId, atacanteId, dano, tipo) {
     // Clérigo — Jardín del Inocente: 15% prob. al recibir daño genera el área de luz.
     if (pasivaSetActiva(jugadorId, 'jardinDelInocente') && ahora >= est.jardinFin && Math.random() < 0.15) {
         activarJardinDelInocente(jugadorId);
+    }
+    // Ilusionista — Arpa del Espejismo Legendaria: 10% al recibir daño brota un espejo sutil
+    // delante del jugador (mirando al agresor) y le devuelve (refleja) el daño.
+    if (atacanteId && atacanteId !== jugadorId && Math.random() < 0.10 && tieneArpaEspejismoLegendaria(jugadorId)) {
+        const devuelto = Math.max(1, Math.floor(dano));
+        aplicarDanoReflejado(atacanteId, devuelto, jugadorId);
+        const p = puntoEspejoReflejo(jugadorId, atacanteId);
+        io.emit('ilusionistaEspejoReflect', Object.assign({
+            jugadorId: jugadorId, atacanteId: atacanteId, x: j.x, y: j.y, dano: devuelto, mapa: mapaDeJugador(jugadorId)
+        }, p || {}));
     }
     return dano;
 }
@@ -3056,6 +3180,8 @@ function getBonusDefensaCollar(j, statKey) {
 function calcularDanoFinal(objetivoId, danoBase, tipo = 'fisico', elemento = null, atacanteId = null) {
     const j = players[objetivoId];
     if (!j) return Math.max(1, Math.floor(danoBase));
+    // ARPA DEL ESPEJO (espejo-muro): el Ilusionista absorbe el golpe con su espejo a cambio de maná.
+    if (atacanteId !== objetivoId && intentarBloqueoEspejoMuro(objetivoId)) return 0;
     intentarRupturaDefensa(j);
     let dano = Math.floor(danoBase);
     if (objetivoId && players[objetivoId] && (players[objetivoId].className || '').toUpperCase() === 'CABALLERO' && sacrificioActivoServer[objetivoId] && (players[objetivoId].stats?.sacrificio || 0) > 0 && !playerTeam[objetivoId]) {
@@ -5116,7 +5242,7 @@ function desactivarFuriaInvocador(invocadorId) {
 
 function teletransportarInvocador(invocadorId) { const inv = invocadores.find(i => i.id === invocadorId); if (!inv || !inv.isAlive) return; const atacanteCercano = players[inv.ultimoAtacanteId]; let cx = inv.x, cy = inv.y; if (atacanteCercano && atacanteCercano.isAlive) { cx = atacanteCercano.x; cy = atacanteCercano.y; } let nuevoX, nuevoY, intentos = 0, valido = false; while (!valido && intentos < 20) { intentos++; const angulo = Math.random() * Math.PI * 2; const dist = CONFIG.INVOCADOR.TELEPORT_MIN_DIST + Math.random() * (CONFIG.INVOCADOR.TELEPORT_MAX_DIST - CONFIG.INVOCADOR.TELEPORT_MIN_DIST); nuevoX = Math.min(Math.max(cx + Math.cos(angulo) * dist, 100), 2900); nuevoY = Math.min(Math.max(cy + Math.sin(angulo) * dist, 100), 2900); if (!colisionaConObjeto(nuevoX, nuevoY, 50) && !estaEnCiudadSpawn(nuevoX, nuevoY)) valido = true; } if (!valido) { const posTele = posicionSpawnEnemigo(); nuevoX = posTele.x; nuevoY = posTele.y; } inv.x = nuevoX; inv.y = nuevoY; inv.golpesRecibidos = []; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; inv.estado = 'reaparecer'; io.emit('invocadorTeleportEnd', { id: inv.id, x: inv.x, y: inv.y }); }
 
-function daniarInvocador(invocadorId, danio, atacanteId, tipoDanio = null, esCritico = false) { const inv = invocadores.find(i => i.id === invocadorId); if (inv) despertarSiDuerme(inv); if (!inv || !inv.isAlive) return; if (inv.debilidadHasta && inv.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); const ahora = Date.now(); inv.golpesRecibidos.push(ahora); inv.golpesRecibidos = inv.golpesRecibidos.filter(t => ahora - t < CONFIG.INVOCADOR.HIT_WINDOW); inv.ultimoAtacante = ahora; inv.ultimoAtacanteId = atacanteId; inv.hp = Math.max(0, inv.hp - danio); io.emit('enemyDamaged', { id: inv.id, x: inv.x, y: inv.y, dmg: danio, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (inv.hp <= 0) { inv.isAlive = false; if (inv.furiaActiva) desactivarFuriaInvocador(inv.id); else esqueletos.filter(e => e.ownerId === inv.id).forEach(e => { e.damageBonus = 0; e.speedBonus = 0; }); const oro = CONFIG.INVOCADOR.DROP_ORO.min + Math.floor(Math.random() * (CONFIG.INVOCADOR.DROP_ORO.max - CONFIG.INVOCADOR.DROP_ORO.min + 1)); io.emit('crearMonedaServidor', { x: inv.x, y: inv.y, cantidad: aplicarOroExtra(atacanteId, oro) }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x + 20, y: inv.y, tipo: 'hp', cantidad: CONFIG.INVOCADOR.DROP_POCION_HP }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x - 20, y: inv.y, tipo: 'mana', cantidad: CONFIG.INVOCADOR.DROP_POCION_MANA }); if (Math.random() < CONFIG.INVOCADOR.DROP_ITEM_RARO) { const items = ['espada_2', 'escudo_2', 'armadura_2']; dropearItem(inv.x, inv.y + 30, items[Math.floor(Math.random() * items.length)]); } dropLegendario(atacanteId, inv.x + 40, inv.y + 50, 'invocador'); if (Math.random() < 0.25) dropearItem(inv.x - 40, inv.y + 50, 'bastondehueso'); if (Math.random() < 0.15) dropearItem(inv.x - 20, inv.y + 60, 'bastondehueso_1'); if (Math.random() < 0.08) dropearItem(inv.x, inv.y + 70, 'bastondehueso_2'); if (Math.random() < 0.04) dropearItem(inv.x + 20, inv.y + 80, 'bastondehueso_3'); darExpAJugadorYEquipo(atacanteId, CONFIG.INVOCADOR.EXP); const ligaInv = getLigaDeJugador(atacanteId); if (ligaInv) aportarProgresoMision(ligaInv, 'matar_invocadores', 1); io.emit('invocadorDeath', { id: inv.id, x: inv.x, y: inv.y, atacanteId }); setTimeout(() => { inv.hp = CONFIG.INVOCADOR.MAX_HP; inv.isAlive = true; const posInv = posicionSpawnEnemigo(); inv.x = posInv.x; inv.y = posInv.y; inv.golpesRecibidos = []; inv.estado = 'idle'; inv.furiaActiva = false; inv.aturdido = false; inv.congelado = false; inv.atacandoMelee = false; inv.atacandoHechizo = false; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; io.emit('invocadorNew', { id: inv.id, x: inv.x, y: inv.y }); }, CONFIG.INVOCADOR.RESPAWN_TIME); return; } if (inv.golpesRecibidos.length >= CONFIG.INVOCADOR.HIT_THRESHOLD && inv.estado !== 'huir' && inv.estado !== 'escapar' && inv.estado !== 'reaparecer') { inv.estado = 'huir'; inv.escapeInicio = ahora; inv.golpesRecibidos = []; io.emit('invocadorEscape', { id: inv.id }); } }
+function daniarInvocador(invocadorId, danio, atacanteId, tipoDanio = null, esCritico = false, ignorarEspejo = false) { const inv = invocadores.find(i => i.id === invocadorId); if (inv) despertarSiDuerme(inv); if (!inv || !inv.isAlive) return; const espejo = ignorarEspejo ? { dano: danio, devolver: 0, escapar: false } : verificarGolpeEspejismo(inv, atacanteId, danio); if (espejo.dano <= 0 && !espejo.escapar) return; danio = Math.max(1, Math.floor(espejo.dano)); if (inv.debilidadHasta && inv.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); const ahora = Date.now(); inv.golpesRecibidos.push(ahora); inv.golpesRecibidos = inv.golpesRecibidos.filter(t => ahora - t < CONFIG.INVOCADOR.HIT_WINDOW); inv.ultimoAtacante = ahora; inv.ultimoAtacanteId = atacanteId; inv.hp = Math.max(0, inv.hp - danio); io.emit('enemyDamaged', { id: inv.id, x: inv.x, y: inv.y, dmg: danio, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (inv.hp <= 0) { inv.isAlive = false; if (inv.furiaActiva) desactivarFuriaInvocador(inv.id); else esqueletos.filter(e => e.ownerId === inv.id).forEach(e => { e.damageBonus = 0; e.speedBonus = 0; }); const oro = CONFIG.INVOCADOR.DROP_ORO.min + Math.floor(Math.random() * (CONFIG.INVOCADOR.DROP_ORO.max - CONFIG.INVOCADOR.DROP_ORO.min + 1)); io.emit('crearMonedaServidor', { x: inv.x, y: inv.y, cantidad: aplicarOroExtra(atacanteId, oro) }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x + 20, y: inv.y, tipo: 'hp', cantidad: CONFIG.INVOCADOR.DROP_POCION_HP }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x - 20, y: inv.y, tipo: 'mana', cantidad: CONFIG.INVOCADOR.DROP_POCION_MANA }); if (Math.random() < CONFIG.INVOCADOR.DROP_ITEM_RARO) { const items = ['espada_2', 'escudo_2', 'armadura_2']; dropearItem(inv.x, inv.y + 30, items[Math.floor(Math.random() * items.length)]); } dropLegendario(atacanteId, inv.x + 40, inv.y + 50, 'invocador'); if (Math.random() < 0.25) dropearItem(inv.x - 40, inv.y + 50, 'bastondehueso'); if (Math.random() < 0.15) dropearItem(inv.x - 20, inv.y + 60, 'bastondehueso_1'); if (Math.random() < 0.08) dropearItem(inv.x, inv.y + 70, 'bastondehueso_2'); if (Math.random() < 0.04) dropearItem(inv.x + 20, inv.y + 80, 'bastondehueso_3'); darExpAJugadorYEquipo(atacanteId, CONFIG.INVOCADOR.EXP); const ligaInv = getLigaDeJugador(atacanteId); if (ligaInv) aportarProgresoMision(ligaInv, 'matar_invocadores', 1); io.emit('invocadorDeath', { id: inv.id, x: inv.x, y: inv.y, atacanteId }); setTimeout(() => { inv.hp = CONFIG.INVOCADOR.MAX_HP; inv.isAlive = true; const posInv = posicionSpawnEnemigo(); inv.x = posInv.x; inv.y = posInv.y; inv.golpesRecibidos = []; inv.estado = 'idle'; inv.furiaActiva = false; inv.aturdido = false; inv.congelado = false; inv.atacandoMelee = false; inv.atacandoHechizo = false; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; io.emit('invocadorNew', { id: inv.id, x: inv.x, y: inv.y }); }, CONFIG.INVOCADOR.RESPAWN_TIME); return; } if (inv.golpesRecibidos.length >= CONFIG.INVOCADOR.HIT_THRESHOLD && inv.estado !== 'huir' && inv.estado !== 'escapar' && inv.estado !== 'reaparecer') { inv.estado = 'huir'; inv.escapeInicio = ahora; inv.golpesRecibidos = []; io.emit('invocadorEscape', { id: inv.id }); } }
 
 function dropearItem(x, y, itemId, mapa = 'principal') {
     const item = ITEMS_DATA[itemId];
@@ -5205,10 +5331,10 @@ function dropLegendario(atacanteId, x, y, fuente) {
     const base = LEGENDARIO_CHANCE_FUENTE[fuente];
     const pool = legendarioPoolDeClase(atacanteId);
     if (!base || !pool.length) return;
-    // La Ballesta Legendaria del Cazador SOLO sale de Cofres Legendarios, nunca de jefes.
+    // La Ballesta Legendaria del Cazador y el Arpa del Espejismo Legendaria del Ilusionista SOLO salen de Cofres Legendarios (llave dorada), nunca de jefes.
     const jClase = players[atacanteId];
     const claseJ = (jClase && (jClase.className || jClase.class)) ? String(jClase.className || jClase.class).toUpperCase() : '';
-    if (claseJ === 'CAZADOR') return;
+    if (claseJ === 'CAZADOR' || claseJ === 'ILUSIONISTA') return;
     const conPity = fuente === 'invocador' || fuente === 'demonlord';
     const clave = atacanteId + ':' + fuente;
     const pity = conPity ? (legendarioPity[clave] || 0) : 0;
@@ -5331,18 +5457,22 @@ function patrullarEsqueleto(e) {
     emitirMovEsqueleto(e, true, false, mult);
 }
 
-function moverEsqueletoHaciaObjetivo(e, objetivo, distanciaDetener = 35, multiplicadorVelocidad = 1) {
+function moverEsqueletoHaciaObjetivo(e, objetivo, distanciaDetener = 35, multiplicadorVelocidad = 1, ignorarEspejoMuro = false) {
     const dx = objetivo.x - e.x, dy = objetivo.y - e.y, dist = Math.hypot(dx, dy);
     if (dist < distanciaDetener) return;
     if (estaEnZonaSegura(objetivo.x, objetivo.y) && !(e.isAlly && objetivo === players[e.ownerId])) return;
     const velE = getVelocidadEsqueleto(e) * multiplicadorVelocidad;
     const moveX = (dx / dist) * velE, moveY = (dy / dist) * velE;
+    const mapaE = e.mapa || 'principal';
+    // El espejo-muro del Arpa es una barrera física: los enemigos se acercan pero NO lo atraviesan.
+    // Si el propio espejo es el objetivo, se ignora su colisión para poder llegar a la MISMA distancia que a un jugador.
+    const bloqueaE = (bx, by) => colisionaConObjeto(bx, by, 20) || (!e.isAlly && !ignorarEspejoMuro && colisionaConEspejoMuro(bx, by, 20, mapaE));
     let newX = Math.min(Math.max(e.x + moveX, 50), 2950), newY = Math.min(Math.max(e.y + moveY, 50), 2950);
-    if (colisionaConObjeto(newX, newY, 20)) {
+    if (bloqueaE(newX, newY)) {
         newX = Math.min(Math.max(e.x + moveX, 50), 2950); newY = e.y;
-        if (!colisionaConObjeto(newX, newY, 20)) { e.x = newX; e.y = newY; e.dir = dx > 0 ? 'Derecha' : 'Izquierda'; emitirMovEsqueleto(e, true, false, velE / CONFIG.SKELETON.SPEED); return; }
+        if (!bloqueaE(newX, newY)) { e.x = newX; e.y = newY; e.dir = dx > 0 ? 'Derecha' : 'Izquierda'; emitirMovEsqueleto(e, true, false, velE / CONFIG.SKELETON.SPEED); return; }
         newX = e.x; newY = Math.min(Math.max(e.y + moveY, 50), 2950);
-        if (!colisionaConObjeto(newX, newY, 20)) { e.x = newX; e.y = newY; e.dir = dy > 0 ? 'Abajo' : 'Arriba'; emitirMovEsqueleto(e, true, false, velE / CONFIG.SKELETON.SPEED); return; }
+        if (!bloqueaE(newX, newY)) { e.x = newX; e.y = newY; e.dir = dy > 0 ? 'Abajo' : 'Arriba'; emitirMovEsqueleto(e, true, false, velE / CONFIG.SKELETON.SPEED); return; }
         emitirMovEsqueleto(e, false);
         return;
     }
@@ -5539,7 +5669,7 @@ function convertirEsqueletoEnAliado(esq, ownerId) {
     io.to(ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: '¡Eros! Enamoraste un esqueleto' });
     return true;
 }
-function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false) { if (!esqueleto || !esqueleto.isAlive) return; despertarSiDuerme(esqueleto); if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < data.dropChance && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, CONFIG.SKELETON.EXP)); else darExpAJugadorYEquipo(atacanteId, CONFIG.SKELETON.EXP); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : CONFIG.SKELETON.EXP, attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { registrarKillEsqueleto(a); const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
+function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false, ignorarEspejo = false) { if (!esqueleto || !esqueleto.isAlive) return; despertarSiDuerme(esqueleto); const espejo = ignorarEspejo ? { dano: danio, devolver: 0, escapar: false } : verificarGolpeEspejismo(esqueleto, atacanteId, danio); if (espejo.dano <= 0 && !espejo.escapar) return; danio = Math.max(1, Math.floor(espejo.dano)); if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < data.dropChance && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, CONFIG.SKELETON.EXP)); else darExpAJugadorYEquipo(atacanteId, CONFIG.SKELETON.EXP); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : CONFIG.SKELETON.EXP, attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { registrarKillEsqueleto(a); const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
 
 // ═══════════════════════════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════
@@ -5550,6 +5680,9 @@ function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDani
 // ═══ SISTEMA DEL ILUSIONISTA (5 especialidades / 20 skills) ═══
 // ═══════════════════════════════════════════════════════════════
 const ilusionistaClones = new Map();
+const espejismosActivos = new Map(); // id -> { ownerId, tipo, objId, espejoCorrecto (1-6), golpeado, quietoDesde, loco, fin, mapa }
+const espejismoPilaresActivos = new Map(); // id -> { pilares: [{index,x,y,correcto}], centro:{x,y}, radio, fin, mapa }
+const ANGULOS_ESPEJOS = [0, 1, 2, 3, 4, 5].map(i => i * Math.PI / 3); // 6 espejos en hexágono
 const bestiasNocturnas = new Map();
 const murosSonoros = new Map();
 const trampasOcultas = new Map();
@@ -5603,6 +5736,8 @@ function bloqueadoPorMuroSonoro(x1, y1, x2, y2, mapa = 'principal') {
         if (m.fin <= ahora || (m.mapa || 'principal') !== mapa) continue;
         if (distSegmentoPunto(m.x, m.y, x1, y1, x2, y2) <= m.radio) return true;
     }
+    // (El espejo-muro del Arpa ya NO bloquea la visión: los enemigos ven al Ilusionista siempre,
+    //  se acercan hasta el espejo, no lo atraviesan y lo golpean.)
     return false;
 }
 function despertarSiDuerme(obj) {
@@ -5651,6 +5786,13 @@ function limpiarIlusionesDeJugador(jugadorId) {
             io.emit('ilusionistaTrampaDestroy', { id, mapa: t.mapa });
         }
     }
+    for (const [id, esp] of espejismosActivos) {
+        if (esp.ownerId === jugadorId || esp.objId === jugadorId) {
+            espejismosActivos.delete(id);
+            espejismoPilaresActivos.delete(id);
+            io.emit('ilusionistaEspejismoFin', { id: esp.objId, mapa: esp.mapa });
+        }
+    }
 }
 function danoPsiquicoBaseIlusionista(j) {
     const mana = (j && j.maxMana) || 160;
@@ -5675,22 +5817,24 @@ function enemigosEnMapa(mapa) {
     }
     return list;
 }
-function daniarEnemigoIlusionista(entry, ownerId, dano, etiqueta = 'psiquico', esCrit = false) {
+function daniarEnemigoIlusionista(entry, ownerId, dano, etiqueta = 'psiquico', esCrit = false, ignorarEspejo = false) {
     if (!entry || !entry.obj || !entry.obj.isAlive) return 0;
     const e = entry.obj;
-    const d = Math.max(1, Math.floor(dano));
+    const espejo = ignorarEspejo ? { dano, devolver: 0, escapar: false } : verificarGolpeEspejismo(e, ownerId, dano);
+    const d = Math.max(1, Math.floor(espejo.dano));
+    if (d <= 0) return 0;
     despertarSiDuerme(e);
-    if (entry.tipo === 'esqueleto') {
-        daniarEsqueleto(e, ownerId, d, null, etiqueta, esCrit);
+if (entry.tipo === 'esqueleto') {
+        daniarEsqueleto(e, ownerId, d, null, etiqueta, esCrit, ignorarEspejo);
     } else if (entry.tipo === 'invocador') {
-        daniarInvocador(e.id, d, ownerId, etiqueta, esCrit);
+        daniarInvocador(e.id, d, ownerId, etiqueta, esCrit, ignorarEspejo);
     } else if (entry.tipo === 'demonlord') {
         e.hp = Math.max(0, e.hp - d);
         if (!e.attackers) e.attackers = [];
         if (!e.attackers.includes(ownerId)) e.attackers.push(ownerId);
         io.emit('enemyDamaged', { id: 'demonlord', x: e.x, y: e.y, dmg: d, hp: e.hp, tipo: etiqueta, esCritico: esCrit });
     } else if (entry.tipo === 'elemental') {
-        aplicarDanioElemental(e, ownerId, d);
+        aplicarDanioElemental(e, ownerId, d, esCrit, ignorarEspejo);
     }
     return d;
 }
@@ -5709,6 +5853,150 @@ function aplicarEstadoIlusionista(entry, estado, durMs, ownerId, extra = {}) {
     }
     io.emit('ilusionistaEstado', { id: e.id || 'demonlord', estado, activo: true, duracion: durFinal, x: e.x, y: e.y, mapa: e.mapa || (entry.tipo === 'elemental' ? 'nevado' : 'principal') });
 }
+
+// ═══ ESPEJISMO SONORO: estado de espejos ilusorios ═══
+function aplicarEstadoEspejismo(obj, ownerId, durMs, danoBase, mapa) {
+    if (!obj || !obj.isAlive) return;
+    if (obj.tipo === 'demonlord' || obj.id === 'demonlord') return;
+    const ahora = Date.now();
+    const espejoCorrecto = 1 + Math.floor(Math.random() * ANGULOS_ESPEJOS.length); // 1..6
+    const id = obj.id || 'demonlord';
+    const tipo = players[obj.id] ? 'jugador' : (obj.tipo || 'enemigo');
+    const radioPilares = 56; // cerco bien pegado al objetivo (espejos finos "parados" alrededor)
+    const pilares = ANGULOS_ESPEJOS.map((angle, i) => ({
+        index: i + 1,
+        x: Math.round(obj.x + Math.cos(angle) * radioPilares),
+        y: Math.round(obj.y + Math.sin(angle) * radioPilares),
+        correcto: (i + 1) === espejoCorrecto
+    }));
+    espejismosActivos.set(id, {
+        ownerId, tipo, objId: id,
+        espejoCorrecto, golpeado: false, loco: false,
+        quietoDesde: ahora, ultimaAccion: ahora, posX: obj.x, posY: obj.y,
+        fin: ahora + durMs, danoBase, mapa,
+        ultimoAutodano: 0, avisadoLoco: false, atrapado: true
+    });
+    espejismoPilaresActivos.set(id, { pilares, centro: { x: obj.x, y: obj.y }, radio: radioPilares, fin: ahora + durMs, mapa });
+    io.emit('ilusionistaEstado', { id, estado: 'espejismo', activo: true, duracion: durMs, x: obj.x, y: obj.y, mapa });
+    io.emit('ilusionistaTexto', { x: obj.x, y: (obj.y || 0) - 52, texto: 'ESPEJOS ILUSORIOS', color: '#ff88cc', mapa });
+    // No se envía "correcto": todos los espejos se ven idénticos y hay que golpearlos para descubrir cuál libera.
+    io.emit('ilusionistaEspejismoPilares', { id, x: obj.x, y: obj.y, mapa, radio: radioPilares, pilares: pilares.map(p => ({ index: p.index, x: p.x, y: p.y })) });
+    // Forzar un reenvío de posición (saltando el throttle de red) para que el cerco se vea centrado
+    // sobre el atrapado en todos los clientes, incluso si su IA acababa de moverlo.
+    if (obj._netMov) obj._netMov = null;
+    if (obj.id && players[obj.id]) {
+        io.emit('playerMoved', { id: obj.id, x: Math.round(obj.x), y: Math.round(obj.y), dir: obj.dir, isMoving: false, hp: obj.hp, maxHp: obj.maxHp, mana: obj.mana, maxMana: obj.maxMana, timestamp: Date.now(), bloqueado: true });
+    }
+}
+// ¿La entidad está atrapada dentro de un Espejismo Sonoro activo? (su IA no debe moverla: no puede escapar caminando)
+function enemigoAtrapadoEnEspejismo(id) {
+    const esp = espejismosActivos.get(id);
+    return !!(esp && esp.atrapado && esp.fin > Date.now());
+}
+function obtenerEntryPorId(mapa, id) {
+    const lista = enemigosEnMapa(mapa);
+    return lista.find(en => (en.obj.id || 'demonlord') === id);
+}
+// Devuelve { dano: daño a aplicar al objetivo, devolver: daño a devolver al atacante, escapar: si se liberó }
+function verificarGolpeEspejismo(obj, atacanteId, danoBruto) {
+    if (!obj || !atacanteId) return { dano: danoBruto, devolver: 0, escapar: false };
+    const id = obj.id || 'demonlord';
+    if (id === 'demonlord') return { dano: danoBruto, devolver: 0, escapar: false };
+    if (atacanteId !== id) return { dano: danoBruto, devolver: 0, escapar: false };
+    const esp = espejismosActivos.get(id);
+    if (!esp || esp.fin <= Date.now()) return { dano: danoBruto, devolver: 0, escapar: false };
+    // Si ya está loco, no recibe daño externo (se autodaña por la locura)
+    if (esp.loco) return { dano: 0, devolver: 0, escapar: false };
+    // El daño real y la escape se resuelven al atacar un pilar (ver atacarPilarEspejismo).
+    // Autodoño directo sin pilar: daño normal, sin efecto espejo.
+    return { dano: danoBruto, devolver: 0, escapar: false };
+}
+function indiceEspejoDesdeAngulo(angulo) {
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < ANGULOS_ESPEJOS.length; i++) {
+        const d = Math.abs(Math.atan2(Math.sin(angulo - ANGULOS_ESPEJOS[i]), Math.cos(angulo - ANGULOS_ESPEJOS[i])));
+        if (d < bestD) { bestD = d; best = i; }
+    }
+    return best + 1;
+}
+function indiceEspejoDesdeHitbox(px, py, hitbox) {
+    if (!hitbox) return 1;
+    const cx = hitbox.x + hitbox.w / 2;
+    const cy = hitbox.y + hitbox.h / 2;
+    return indiceEspejoDesdeAngulo(Math.atan2(cy - py, cx - px));
+}
+function indiceEspejoDesdeDir(dir) {
+    const angulos = { Derecha: 0, right: 0, Abajo: Math.PI / 2, down: Math.PI / 2, Arriba: -Math.PI / 2, up: -Math.PI / 2, Izquierda: Math.PI, left: Math.PI };
+    return indiceEspejoDesdeAngulo(angulos[dir] != null ? angulos[dir] : 0);
+}
+function direccionDesdeIndiceEspejo(idx) {
+    // 6 espejos: 1=Derecha, 2=Abajo-Derecha, 3=Abajo-Izquierda, 4=Izquierda, 5=Arriba-Izquierda, 6=Arriba-Derecha
+    const dirs = ['Derecha', 'Abajo', 'Abajo', 'Izquierda', 'Arriba', 'Arriba'];
+    const i = ((Number(idx) || 1) - 1) % dirs.length;
+    return dirs[i] || 'Derecha';
+}
+function posicionEstaDentroDelCirculoDePilares(id, x, y) {
+    const datos = espejismoPilaresActivos.get(id);
+    if (!datos) return true;
+    const d = Math.hypot(x - datos.centro.x, y - datos.centro.y);
+    // Confina por dentro del anillo de espejos (radio de los pilares menos un margen) para que no escape.
+    return d <= datos.radio - 20;
+}
+// Pilar más cercano a un punto: el atrapado golpea el espejo hacia el que se acerca.
+function pilarMasCercanoEnPunto(id, x, y) {
+    const datos = espejismoPilaresActivos.get(id);
+    if (!datos || !datos.pilares.length) return null;
+    let best = null, bestD = Infinity;
+    for (const p of datos.pilares) {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
+}
+function resolverGolpeEsperjismoPropio(atacanteId, danoBruto, pilarIdx, mapa, dir) {
+    const esp = espejismosActivos.get(atacanteId);
+    if (!esp) return false;
+    const ahora = Date.now();
+    // Golpear despierta de la locura y reinicia el temporizador de quietud.
+    if (esp.loco) {
+        esp.loco = false;
+        esp.avisadoLoco = false;
+        esp.ultimoAutodano = ahora;
+        io.emit('ilusionistaEspejismoNoLoco', { id: atacanteId, mapa: esp.mapa, x: esp.posX, y: esp.posY, razon: 'accion' });
+    }
+    esp.ultimaAccion = ahora;
+    esp.quietoDesde = ahora;
+    const pilaresData = espejismoPilaresActivos.get(atacanteId);
+    if (!pilaresData) return false;
+    const pilar = pilaresData.pilares.find(p => p.index === pilarIdx);
+    if (!pilar) return false;
+    const dirAtk = dir || direccionDesdeIndiceEspejo(pilarIdx);
+    if (pilar.correcto) {
+        // Encontró la "puerta": se rompe la ilusión y queda libre.
+        esp.golpeado = true;
+        espejismosActivos.delete(atacanteId);
+        espejismoPilaresActivos.delete(atacanteId);
+        io.emit('ilusionistaEspejismoGolpe', { id: atacanteId, mapa: esp.mapa, espejo: pilarIdx, correcto: true, dano: 0, dir: dirAtk });
+        io.emit('ilusionistaEspejismoFin', { id: atacanteId, mapa: esp.mapa });
+        io.emit('ilusionistaTexto', { x: esp.posX, y: esp.posY - 52, texto: '¡ESCAPASTE!', color: '#88ff88', mapa: esp.mapa });
+    } else {
+        // Espejo falso: sigue encerrado y se le devuelve TODO el daño del golpe al atacante.
+        const devuelto = Math.max(1, Math.floor(danoBruto));
+        aplicarDanoReflejado(atacanteId, devuelto, null);
+        io.emit('ilusionistaEspejismoGolpe', { id: atacanteId, mapa: esp.mapa, espejo: pilarIdx, correcto: false, dano: devuelto, dir: dirAtk });
+        io.emit('ilusionistaTexto', { x: esp.posX, y: esp.posY - 52, texto: 'ESPEJO FALSO - DAÑO DEVUELTO', color: '#ff4444', mapa: esp.mapa });
+    }
+    return true;
+}
+// Envuelve daño a un jugador (PvP o demonlord): si está espejado, valida el espejo
+function recibirDanoPlayer(targetId, atacanteId, danoBruto) {
+    const p = players[targetId];
+    if (!p || !p.isAlive) return 0;
+    const esp = verificarGolpeEspejismo(p, atacanteId, danoBruto);
+    if (esp.dano <= 0 && !esp.escapar) return 0; // espejo falso (ya se devolvió daño) o loco/fin
+    return Math.max(1, Math.floor(esp.dano));
+}
+
 setInterval(() => {
     const ahora = Date.now();
     for (const [id, cl] of ilusionistaClones) {
@@ -5762,6 +6050,14 @@ setInterval(() => {
             io.emit('ilusionistaMuroDestroy', { id, mapa: m.mapa });
         }
     }
+    // ARPA DEL ESPEJO: limpiar el espejo-muro si el Ilusionista murió o cambió de mapa.
+    for (const id in players) {
+        const j = players[id];
+        const em = j && j.espejoMuro;
+        if (em && em.activo && (!j.isAlive || (em.mapa || 'principal') !== mapaDeJugador(id))) {
+            romperEspejoMuro(id, 'fin');
+        }
+    }
     for (const [id, t] of trampasOcultas) {
         if (!t.activa || t.fin <= ahora) {
             trampasOcultas.delete(id);
@@ -5779,6 +6075,118 @@ setInterval(() => {
                 aplicarEstadoIlusionista(en, 'ceguera', 3200, t.ownerId);
             });
             io.emit('ilusionistaTrampaDetonar', { id, x: t.x, y: t.y, radio: t.radio * 1.4, mapa: t.mapa });
+        }
+    }
+    // ═══ Espejismo Sonoro: expiración y locura solo si se queda quieto ═══
+    for (const [id, esp] of espejismosActivos) {
+        if (esp.fin <= ahora) {
+            espejismosActivos.delete(id);
+            espejismoPilaresActivos.delete(id);
+            io.emit('ilusionistaEspejismoFin', { id, mapa: esp.mapa });
+            continue;
+        }
+        let objX = esp.posX, objY = esp.posY;
+        const entry = obtenerEntryPorId(esp.mapa, id);
+        const obj = entry && entry.obj;
+        if (obj) { objX = obj.x; objY = obj.y; }
+        else if (players[id]) { objX = players[id].x; objY = players[id].y; }
+        const seMoviu = Math.hypot(objX - esp.posX, objY - esp.posY) > 12;
+        if (seMoviu) {
+            esp.posX = objX;
+            esp.posY = objY;
+            esp.quietoDesde = ahora;
+            if (esp.loco) {
+                esp.loco = false;
+                esp.avisadoLoco = false;
+                esp.ultimoAutodano = ahora;
+                io.emit('ilusionistaEspejismoNoLoco', { id, mapa: esp.mapa, x: objX, y: objY, razon: 'movimiento' });
+            }
+        }
+        // Volverse loco si se queda quieto demasiado (10s sin moverse ni golpear espejos)
+        const ultimaAccion = Math.max(esp.quietoDesde, esp.ultimaAccion || 0);
+        if (!esp.loco && !esp.avisadoLoco && ahora - ultimaAccion >= 10000) {
+            esp.loco = true;
+            esp.avisadoLoco = true;
+            esp.ultimoAutodano = ahora;
+            io.emit('ilusionistaTexto', { x: objX, y: objY - 52, texto: '¡VOLVIÓ LOCO!', color: '#ff4444', mapa: esp.mapa });
+            io.emit('ilusionistaEspejismoLoco', { id, mapa: esp.mapa, x: objX, y: objY, loco: true, inicio: true });
+        }
+        // Autoataque por locura: se ataca a sí mismo con animación de ataque cada 1s
+        if (esp.loco && ahora - esp.ultimoAutodano >= 1000) {
+            esp.ultimoAutodano = ahora;
+            const d = Math.max(1, Math.floor(esp.danoBase * 0.6));
+            if (obj && obj.isAlive) {
+                const esJugador = !entry && !!players[id] && players[id].isAlive;
+                if (esJugador) {
+                    const p = players[id];
+                    if (p && p.isAlive) {
+                        p.hp = Math.max(0, p.hp - d);
+                        emitirStatsJugador(id);
+                        io.emit('ilusionistaEspejismoLoco', { id, mapa: esp.mapa, x: objX, y: objY, loco: true, autodano: d });
+                        if (p.hp <= 0) {
+                            p.isAlive = false;
+                            io.emit('playerDeath', { id, name: p.name });
+                            setTimeout(() => revivirJugador(id), CONFIG.PLAYER.RESPAWN_TIME);
+                        }
+                    }
+                } else if (entry && entry.obj && entry.obj.isAlive) {
+                    daniarEnemigoIlusionista(entry, esp.ownerId, d, 'psiquico', false, true);
+                    io.emit('ilusionistaEspejismoLoco', { id, mapa: esp.mapa, x: objX, y: objY, loco: true, autodano: d });
+                }
+                io.emit('ilusionistaTexto', { x: objX, y: objY - 52, texto: 'Locura: se autodaña', color: '#ff4444', mapa: esp.mapa });
+            }
+        }
+        // ═══ IA: el enemigo atrapado golpea los espejos para intentar escapar ═══
+        if (esp.tipo !== 'jugador' && !esp.loco && entry && entry.obj && entry.obj.isAlive && ahora - (esp.iaGolpe || 0) >= 1500) {
+            esp.iaGolpe = ahora;
+            const pj = espejismoPilaresActivos.get(id);
+            if (pj && pj.pilares.length) {
+                let cursor = esp.iaPilarCursor || 1;
+                if (cursor < 1 || cursor > pj.pilares.length) cursor = 1;
+                esp.iaPilarCursor = (cursor >= pj.pilares.length) ? 1 : cursor + 1;
+                const pilar = pj.pilares.find(pp => pp.index === cursor);
+                if (pilar) {
+                    const en = entry.obj;
+                    const ang = Math.atan2(pilar.y - en.y, pilar.x - en.x);
+                    const dirAtaque = Math.abs(Math.cos(ang)) >= Math.abs(Math.sin(ang))
+                        ? (Math.cos(ang) >= 0 ? 'Derecha' : 'Izquierda')
+                        : (Math.sin(ang) >= 0 ? 'Abajo' : 'Arriba');
+                    en.dir = dirAtaque;
+                    if (entry.tipo === 'esqueleto') {
+                        io.emit('esqueletoAttackAnim', { id: en.id, targetId: null, damage: 0, x: en.x, y: en.y, dir: dirAtaque, hitbox: { x: en.x - 20, y: en.y - 20, w: 40, h: 40 } });
+                    } else if (entry.tipo === 'elemental') {
+                        io.emit('elementalAttackAnim', { id: en.id, x: Math.round(en.x), y: Math.round(en.y), dir: dirAtaque, targetId: null });
+                    } else if (entry.tipo === 'invocador') {
+                        io.emit('invocadorAttackMelee', { id: en.id, dir: dirAtaque });
+                    }
+                    // Daño que el enemigo aplica al espejo: es lo que se le devuelve si el espejo es falso.
+                    let danoEnemigo = CONFIG.SKELETON.ATTACK_DAMAGE + (en.damageBonus || 0);
+                    if (entry.tipo === 'elemental') danoEnemigo = CONFIG.ELEMENTAL.ATTACK_DAMAGE;
+                    else if (entry.tipo === 'invocador') danoEnemigo = CONFIG.INVOCADOR.ATTACK_DAMAGE;
+                    else if (entry.tipo === 'demonlord') danoEnemigo = CONFIG.DEMONLORD.ATTACK_DAMAGE;
+                    resolverGolpeEsperjismoPropio(id, Math.max(1, Math.floor(danoEnemigo)), cursor, esp.mapa, dirAtaque);
+                }
+            }
+        }
+    }
+    // Bloquear salida de enemigos atrapados en círculo de pilares de espejismo
+    for (const [id, datos] of espejismoPilaresActivos) {
+        const esp = espejismosActivos.get(id);
+        if (!esp || !esp.atrapado) continue;
+        let obj = null;
+        const entry = obtenerEntryPorId(esp.mapa, id);
+        if (entry && entry.obj) obj = entry.obj;
+        else if (players[id]) obj = players[id];
+        if (!obj || !obj.isAlive) continue;
+        const d = Math.hypot(obj.x - datos.centro.x, obj.y - datos.centro.y);
+        if (d > datos.radio - 20) {
+            const ang = Math.atan2(obj.y - datos.centro.y, obj.x - datos.centro.x);
+            obj.x = datos.centro.x + Math.cos(ang) * (datos.radio - 25);
+            obj.y = datos.centro.y + Math.sin(ang) * (datos.radio - 25);
+            if (entry && entry.tipo === 'esqueleto') emitirMovEsqueleto(obj, true, false, 1);
+            else if (entry && entry.tipo === 'invocador') io.emit('invocadorMoved', { id: obj.id, x: Math.round(obj.x), y: Math.round(obj.y), dir: obj.dir, isMoving: false, estado: 'idle', mapa: esp.mapa });
+            else if (entry && entry.tipo === 'elemental') emitirMovElemental(obj, false);
+            else if (players[id]) io.emit('playerMoved', { id, x: Math.round(obj.x), y: Math.round(obj.y), dir: obj.dir, isMoving: false, hp: obj.hp, maxHp: obj.maxHp, mana: obj.mana, maxMana: obj.maxMana, timestamp: Date.now(), bloqueado: true });
         }
     }
 }, 200);
@@ -6349,9 +6757,10 @@ setInterval(() => {
                                         const d = getDistance(flama.x, flama.y, p.x, p.y);
                                         if (d <= radioDano) {
                                             golpeadosEsteHell.add(id);
-                                            let danoFinal = calcularDanoFinal(id, danoHechizo, 'magico', 'fuego', 'demonlord');
+                                            let danoFinal = recibirDanoPlayer(id, 'demonlord', calcularDanoFinal(id, danoHechizo, 'magico', 'fuego', 'demonlord'));
                                             let esCriticoHell = false;
-                                            if (Math.random() < 0.02) { danoFinal = Math.floor(danoFinal * 3); esCriticoHell = true; }
+                                            if (danoFinal > 0 && Math.random() < 0.02) { danoFinal = Math.floor(danoFinal * 3); esCriticoHell = true; }
+                                            if (danoFinal <= 0) continue;
                                             p.hp = Math.max(0, p.hp - danoFinal);
                                             emitirStatsJugador(id);
                                             if (esCriticoHell) io.to(id).emit('criticoDemonlord', { x: flama.x, y: flama.y, damage: danoFinal });
@@ -6618,7 +7027,8 @@ setInterval(() => {
                     if (p && p.isAlive) {
                         const d = getDistance(targetX, targetY, p.x, p.y);
                         if (d <= 80) {
-                            let danoFinal = calcularDanoFinal(id, danoHechizo, 'magico', 'fuego', 'demonlord');
+                            let danoFinal = recibirDanoPlayer(id, 'demonlord', calcularDanoFinal(id, danoHechizo, 'magico', 'fuego', 'demonlord'));
+                            if (danoFinal <= 0) continue;
                             p.hp = Math.max(0, p.hp - danoFinal);
                             emitirStatsJugador(id);
                             if (p.hp <= 0) { p.isAlive = false; io.emit('playerDeath', { id: p.id, name: p.name }); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
@@ -6697,7 +7107,8 @@ setInterval(() => {
                     if (p && p.isAlive) {
                         const d = getDistance(targetX, targetY, p.x, p.y);
                         if (d <= 80) {
-                            let danoFinal = calcularDanoFinal(id, danoHechizo, 'magico', 'fuego', 'demonlord');
+                            let danoFinal = recibirDanoPlayer(id, 'demonlord', calcularDanoFinal(id, danoHechizo, 'magico', 'fuego', 'demonlord'));
+                            if (danoFinal <= 0) continue;
                             p.hp = Math.max(0, p.hp - danoFinal);
                             emitirStatsJugador(id);
                             if (p.hp <= 0) { p.isAlive = false; io.emit('playerDeath', { id: p.id, name: p.name }); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
@@ -6748,6 +7159,8 @@ setInterval(() => {
 setInterval(() => {
     esqueletos.forEach(e => {
         if (!e.isAlive) return;
+        // ESPEJISMO SONORO: si está atrapado no puede caminar; queda encerrado en el círculo de espejos.
+        if (enemigoAtrapadoEnEspejismo(e.id)) { emitirMovEsqueleto(e, false); return; }
         // ZONA SEGURA: teletransportar esqueletos que esten dentro
         const ownerAliado = e.isAlly ? players[e.ownerId] : null;
         const acompanaOwnerEnZonaSegura = ownerAliado && ownerAliado.isAlive && estaEnZonaSegura(ownerAliado.x, ownerAliado.y);
@@ -6861,8 +7274,31 @@ setInterval(() => {
         if (!closest) { patrullarEsqueleto(e); return; }
         if (e._patrullaDestino || e._patrullaEsperaHasta) { e._patrullaDestino = null; e._patrullaEsperaHasta = 0; e._patrullaCentro = null; }
         const dx = closest.x - e.x, dy = closest.y - e.y, dist = Math.hypot(dx, dy);
-        if (dist > 35) { moverEsqueletoHaciaObjetivo(e, closest); } else { emitirMovEsqueleto(e, false); }
-        if (e.attackCooldown <= 0 && closestDist < 45) {
+        // ARPA DEL ESPEJO: si el espejo-muro del Ilusionista le corta el paso, el esqueleto se le
+        // PEGA y lo golpea a la MISMA distancia que usaría contra el jugador (35 al parar / <45 al
+        // atacar), pero medido sobre el espejo. Solo el Demonlord queda exento (tiene su propia IA).
+        const espMuroCerca = espejoMuroCercaDeEnemigo(e, 55, closest.id);
+        const espMuroDist = espMuroCerca ? Math.hypot(espMuroCerca.em.x - e.x, espMuroCerca.em.y - e.y) : Infinity;
+        if (espMuroCerca) {
+            if (espMuroDist > 35) moverEsqueletoHaciaObjetivo(e, espMuroCerca.em, 35, 1, true); else emitirMovEsqueleto(e, false);
+        } else if (dist > 35) { moverEsqueletoHaciaObjetivo(e, closest); } else { emitirMovEsqueleto(e, false); }
+        if (espMuroCerca && e.attackCooldown <= 0 && espMuroDist < 45) {
+            e.attackCooldown = CONFIG.SKELETON.ATTACK_COOLDOWN;
+            let hbEsp = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 };
+            switch(e.dir) { case 'Derecha': hbEsp = { x: e.x + 15, y: e.y - 10, w: 25, h: 20 }; break; case 'Izquierda': hbEsp = { x: e.x - 40, y: e.y - 10, w: 25, h: 20 }; break; case 'Arriba': hbEsp = { x: e.x - 15, y: e.y - 35, w: 30, h: 20 }; break; case 'Abajo': hbEsp = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 }; break; }
+            io.emit('esqueletoAttackAnim', { id: e.id, targetId: 'espejo_muro', damage: 0, x: e.x, y: e.y, dir: e.dir, hitbox: hbEsp });
+            const esqEspRef = e, jugEspejoId = espMuroCerca.jugadorId, hbEspRef = hbEsp;
+            setTimeout(() => {
+                if (!esqEspRef.isAlive) return;
+                const jEsp = players[jugEspejoId];
+                if (jEsp && jEsp.espejoMuro && jEsp.espejoMuro.activo) {
+                    intentarBloqueoEspejoMuro(jugEspejoId);
+                    io.emit('esqueletoAttackHit', { id: esqEspRef.id, targetId: 'espejo_muro', damage: 0, espadaX: hbEspRef.x + hbEspRef.w/2, espadaY: hbEspRef.y + hbEspRef.h/2 });
+                } else {
+                    io.emit('esqueletoAttackMiss', { id: esqEspRef.id, targetId: 'espejo_muro' });
+                }
+            }, 400);
+        } else if (e.attackCooldown <= 0 && closestDist < 45) {
             e.attackCooldown = CONFIG.SKELETON.ATTACK_COOLDOWN;
             let hitbox = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 };
             switch(e.dir) { case 'Derecha': hitbox = { x: e.x + 15, y: e.y - 10, w: 25, h: 20 }; break; case 'Izquierda': hitbox = { x: e.x - 40, y: e.y - 10, w: 25, h: 20 }; break; case 'Arriba': hitbox = { x: e.x - 15, y: e.y - 35, w: 30, h: 20 }; break; case 'Abajo': hitbox = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 }; break; }
@@ -7029,8 +7465,11 @@ function daniarJugadorElemental(jugadorId, danio, tipo, x, y) {
     return dmg;
 }
 
-function aplicarDanioElemental(el, atacanteId, dano, esCritico = false) {
+function aplicarDanioElemental(el, atacanteId, dano, esCritico = false, ignorarEspejo = false) {
     if (!el || !el.isAlive || !players[atacanteId]) return;
+    const espejo = ignorarEspejo ? { dano, devolver: 0, escapar: false } : verificarGolpeEspejismo(el, atacanteId, dano);
+    if (espejo.dano <= 0 && !espejo.escapar) return;
+    dano = Math.max(1, Math.floor(espejo.dano));
     let danoFinal = Math.max(0, Math.floor(dano));
     // Flecha de Debilidad: mientras dure, el elemental recibe +25% de daño (menos defensa).
     if (el.debilidadHasta && el.debilidadHasta > Date.now()) danoFinal = Math.floor(danoFinal * 1.25);
@@ -7177,6 +7616,8 @@ setInterval(() => {
     if (!hayJugadorEnNevado()) return;
     for (const el of elementales) {
         if (!el.isAlive) continue;
+        // ESPEJISMO SONORO: si está atrapado no puede caminar; queda encerrado en el círculo de espejos.
+        if (enemigoAtrapadoEnEspejismo(el.id)) { emitirMovElemental(el, false); continue; }
         const ahora = Date.now();
         if (actualizarEstadosElemental(el, ahora)) continue;
         if (el.attackCooldown > 0) el.attackCooldown -= 150;
@@ -7329,6 +7770,8 @@ setInterval(() => {
     const ahora = Date.now();
     invocadores.forEach(inv => {
         if (!inv.isAlive) return;
+        // ESPEJISMO SONORO: si está atrapado no puede caminar; queda encerrado en el círculo de espejos.
+        if (enemigoAtrapadoEnEspejismo(inv.id)) { io.emit('invocadorMoved', { id: inv.id, x: inv.x, y: inv.y, dir: inv.dir, isMoving: false, estado: 'idle' }); return; }
         if (inv.atacandoMelee || inv.atacandoHechizo) {
             io.emit('invocadorMoved', { id: inv.id, x: inv.x, y: inv.y, dir: inv.dir, isMoving: false, estado: 'atacar' });
             return;
@@ -8628,6 +9071,32 @@ socket.on('playerMovement', (data) => {
     let p = players[socket.id];
     if (!p || !p.isAlive) return;
     
+    // Bloquear salida del círculo de pilares de espejismo
+    const esp = espejismosActivos.get(socket.id);
+    if (esp && esp.atrapado) {
+        const dentro = posicionEstaDentroDelCirculoDePilares(socket.id, data.x, data.y);
+        if (!dentro) {
+            socket.emit('playerMovementBlocked', { x: p.x, y: p.y, razon: 'espejismo' });
+            socket.broadcast.emit('playerMoved', { 
+                id: socket.id, 
+                x: p.x, 
+                y: p.y, 
+                dir: p.dir || data.dir, 
+                isMoving: false, 
+                hp: p.hp, 
+                maxHp: p.maxHp,
+                mana: p.mana,
+                maxMana: p.maxMana,
+                timestamp: data.timestamp, 
+                auraVisible: data.auraVisible || false,
+                armadura: (p.equipamiento && p.equipamiento.armadura) || null,
+                farol: jugadorTieneFarolServer(socket.id),
+                bloqueado: true
+            });
+            return;
+        }
+    }
+    
     let bloqueado = false;
     const yaEstabaCerca = colisionaConObjeto(p.x, p.y, 20);
     const nuevaPosicionChoca = colisionaConObjeto(data.x, data.y, 20);
@@ -8640,6 +9109,18 @@ socket.on('playerMovement', (data) => {
         p.y = data.y; 
         p.dir = data.dir; 
         p.isMoving = data.isMoving;
+    }
+
+    // ARPA DEL ESPEJO: el espejo-muro sigue al Ilusionista mientras lo sostiene.
+    if (p.espejoMuro && p.espejoMuro.activo) {
+        const v = dirVectorEspejo(p.dir);
+        const nx = Math.round(p.x + v.x * ESPEJO_MURO_DIST);
+        const ny = Math.round(p.y + v.y * ESPEJO_MURO_DIST);
+        const em = p.espejoMuro;
+        if (em.dir !== p.dir || Math.abs(nx - em.x) > 6 || Math.abs(ny - em.y) > 6) {
+            em.x = nx; em.y = ny; em.dir = p.dir;
+            io.emit('ilusionistaEspejoMuroMover', { jugadorId: socket.id, x: nx, y: ny, dir: p.dir, mapa: em.mapa });
+        }
     }
     
     // broadcast: NO re-enviar al que se movio
@@ -8882,6 +9363,15 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
             j.contraGolpeCargado = false; j.contraGolpeBonus = 0;
         }
         let hitbox = data.hitbox || { x: j.x - 5, y: j.y - 10, w: 10, h: 22 };
+        const espejoPropio = espejismosActivos.get(socket.id);
+        if (espejoPropio && espejoPropio.tipo === 'jugador') {
+            // El atrapado golpea el espejo más cercano al punto de su ataque.
+            const hx = hitbox.x + hitbox.w / 2;
+            const hy = hitbox.y + hitbox.h / 2;
+            const pilar = pilarMasCercanoEnPunto(socket.id, hx, hy);
+            if (pilar) resolverGolpeEsperjismoPropio(socket.id, danoTotal, pilar.index, 'principal', j.dir);
+            return;
+        }
         let golpeo = false;
         // ILUSIONISTA: la onda sonora del arpa golpea hasta 3 enemigos dentro del area (mismo daño bajo).
         const esIlusionistaAtaque = j.className === 'ILUSIONISTA';
@@ -10673,10 +11163,10 @@ socket.on('solicitarJugadoresActuales', () => {
         // Leyenda estilo Diablo: cada cofre tira si suelta UN legendario, chance según rareza.
         // Cae el "recomendado" para la clase del que abre, priorizando los que no tiene.
         const chanceLegCofre = LEGENDARIO_CHANCE_COFRE[cf.tipo] || 0;
-        // El Cazador solo obtiene su Ballesta Legendaria de Cofres Legendarios (no de comunes/raros).
+        // El Cazador (Ballesta Legendaria) y el Ilusionista (Arpa del Espejismo Legendaria) solo obtienen su legendaria de Cofres Legendarios (llave dorada), no de comunes/raros.
         const jCofre = players[socket.id];
         const claseCofre = (jCofre && (jCofre.className || jCofre.class)) ? String(jCofre.className || jCofre.class).toUpperCase() : '';
-        const permiteLegendarioCofre = claseCofre !== 'CAZADOR' || cf.tipo === 'legendario';
+        const permiteLegendarioCofre = cf.tipo === 'legendario' || (claseCofre !== 'CAZADOR' && claseCofre !== 'ILUSIONISTA');
         if (permiteLegendarioCofre && chanceLegCofre > 0 && Math.random() < chanceLegCofre) {
             const legCofre = legendarioRecomendado(socket.id, legendarioPoolDeClase(socket.id));
             if (legCofre) loot.push({ tipo: 'item', id: legCofre });
@@ -11191,6 +11681,19 @@ socket.on('solicitarJugadoresActuales', () => {
         io.emit('ilusionistaMuroSpawn', { id, x: mx, y: my, radio, dir, duracion: durMs, mapa });
     });
 
+    // ═══ ARPA DEL ESPEJO: espejo-muro canalizado (mantener apretado el ataque básico) ═══
+    socket.on('ilusionistaEspejoMuroIniciar', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        if (j.espejoMuro && j.espejoMuro.activo) return;
+        crearEspejoMuro(socket.id, (data && data.dir) || j.dir);
+    });
+    socket.on('ilusionistaEspejoMuroTerminar', () => {
+        const j = players[socket.id];
+        if (!j || !j.espejoMuro) return;
+        romperEspejoMuro(socket.id, 'fin');
+    });
+
     socket.on('ilusionistaTrampaOculta', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
@@ -11226,6 +11729,58 @@ socket.on('solicitarJugadoresActuales', () => {
         }
         io.emit('ilusionistaPulsoAura', { x: pos.x, y: pos.y, radio, mapa });
     });
+
+    // ═══ ILUSIONISTA: Espejismo Sonoro (ULTI) ═══
+    // Onda expansiva de sonido que encierra a los objetivos en espejos ilusorios.
+    socket.on('ilusionistaEspejismoSonoro', () => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || j.className !== 'ILUSIONISTA') return;
+        const mapa = mapaDeJugador(socket.id);
+        const pos = posicionDeJugador(socket.id);
+        const radio = Math.floor(200 * salaDeEcosMult(socket.id));
+        const lvl = nivelEspecialidadJugador(socket.id, 'arquitectoEspejismos');
+        const durMs = 15000 + lvl * 200; // dura 15s, los últimos 5s se vuelve loco si no escapa
+        const danoBase = Math.floor(danoPsiquicoBaseIlusionista(j) * 1.8);
+        const ahora = Date.now();
+        // VFX hacia todos los clientes del mapa
+        io.emit('ilusionistaOndaEspejos', { x: pos.x, y: pos.y, radio, mapa });
+        io.emit('ilusionistaTexto', { x: pos.x, y: pos.y - 54, texto: '¡ESPEJISMO SONORO!', color: '#ff88cc', mapa });
+        // Aplicar a enemigos (hasta 15)
+        const lista = enemigosEnMapa(mapa);
+        let golpeados = 0;
+        for (const en of lista) {
+            if (golpeados >= 15) break;
+            if (getDistance(pos.x, pos.y, en.obj.x, en.obj.y) <= radio) {
+                aplicarEstadoEspejismo(en.obj, socket.id, durMs, danoBase, mapa);
+                golpeados++;
+            }
+        }
+        // Aplicar a players en PvP (mismo mapa, no el dueño)
+        for (const pid in players) {
+            if (pid === socket.id) continue;
+            const p = players[pid];
+            if (!p || !p.isAlive || mapaDeJugador(pid) !== mapa) continue;
+            if (getDistance(pos.x, pos.y, p.x, p.y) <= radio) {
+                aplicarEstadoEspejismo(p, socket.id, durMs, danoBase, mapa);
+                golpeados++;
+                if (golpeados >= 15) break;
+            }
+        }
+    });
+
+    // ═══ ILUSIONISTA: Atacar pilar de Espejismo Sonoro ═══
+    socket.on('ilusionistaEspejismoAtacarPilar', (data) => {
+        if (!data || typeof data.pilarIndex !== 'number') return;
+        const j = players[socket.id];
+        if (!j || !j.isAlive) return;
+        // Solo el objetivo atrapado puede atacar sus propios pilares
+        const esp = espejismosActivos.get(socket.id);
+        if (!esp || esp.ownerId !== socket.id) return;
+        // Calcular daño del ataque del jugador
+        const danioTotal = Math.floor(j.stats?.ataqueFisico || 0) + Math.floor(j.stats?.ataqueMagico || 0);
+        resolverGolpeEsperjismoPropio(socket.id, danioTotal, data.pilarIndex, esp.mapa, j.dir);
+    });
+
 
     // ═══ DESCONEXIÓN ═══// ═══ DESCONEXIÓN ═══
 socket.on('disconnect', () => {

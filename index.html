@@ -964,6 +964,7 @@ const COOLDOWNS_SKILLS = {
     trampa_oculta:        18000,
     pulso_vivo:           26000,
     sala_de_ecos:         0,
+    espejismo_sonoro:     60000,
 };
 // ULTIs del Cazador: multiplicador de daño de Flecha Potente (ulti).
 // Referencia otras ultis: Hell in the Earth y Golpe Brutal = x3, Meteoro/Absoluto = x2. Tiro a la Cabeza (no ulti) = x2.
@@ -2278,7 +2279,8 @@ const SKILLS_DATA = {
     muro_sonoro:        { id: 'muro_sonoro',        nombre: 'Muro Sonoro',        descripcion: 'Levanta una pared falsa que tapa la visión enemiga.',                                      costo: '32 maná', icono: 'skills/muro_sonoro.png',        soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Arquitecto de Espejismos' },
     trampa_oculta:      { id: 'trampa_oculta',      nombre: 'Trampa Oculta',      descripcion: 'Disfraza una zona de peligro como si fuera suelo normal.',                                 costo: '30 maná', icono: 'skills/trampa_oculta.png',      soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Arquitecto de Espejismos' },
     pulso_vivo:         { id: 'pulso_vivo',         nombre: 'Pulso Vivo',         descripcion: 'Acelera el ataque y el movimiento de los aliados cercanos.',                               costo: '38 maná', icono: 'skills/pulso_vivo.png',         soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Arquitecto de Espejismos' },
-    sala_de_ecos:       { id: 'sala_de_ecos',       nombre: 'Sala de Ecos',       descripcion: 'Pasiva: Agranda el radio de tus áreas ilusorias (escala con Arquitecto de Espejismos).',   costo: 'Pasiva',  icono: 'skills/sala_de_ecos.png',       soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, esPasiva: true, especialidad: 'Arquitecto de Espejismos' }
+    sala_de_ecos:       { id: 'sala_de_ecos',       nombre: 'Sala de Ecos',       descripcion: 'Pasiva: Agranda el radio de tus áreas ilusorias (escala con Arquitecto de Espejismos).',   costo: 'Pasiva',  icono: 'skills/sala_de_ecos.png',       soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, esPasiva: true, especialidad: 'Arquitecto de Espejismos' },
+    espejismo_sonoro:   { id: 'espejismo_sonoro',   nombre: 'Espejismo Sonoro',   descripcion: 'ULTI del Ilusionista. Toca el arpa y suelta una onda expansiva de sonido que construye 6 espejos idénticos en círculo alrededor de los objetivos, atrapándolos dentro sin poder salir. Para escapar deben golpear los espejos hasta encontrar la puerta correcta (1 de 6); cada golpe a un espejo falso les devuelve todo el daño de ese golpe. Si se quedan quietos 10s se vuelven locos y se autodañan cada 1s hasta morir. Golpea hasta 15 enemigos. Costo alto de maná y casteo largo.', costo: '200 maná', icono: 'skills/estallido_de_notas.png', soloIlusionista: true, clase: 'ILUSIONISTA', nivelDesbloqueo: 1, especialidad: 'Arquitecto de Espejismos' }
 };
 
 // ============================================
@@ -3234,7 +3236,7 @@ const n = document.getElementById('nombre-input').value.trim();
     else if (nombreClase === 'MAGO') skillsEquipadas = ['fireball'];
     else if (nombreClase === 'BARBARO') skillsEquipadas = ['golpe_brutal', 'grito_guerra'];
     else if (nombreClase === 'CAZADOR') skillsEquipadas = ['flechadoble', 'tiroalacabeza', 'lovo'];
-    else if (nombreClase === 'ILUSIONISTA') skillsEquipadas = ['acorde_espejo', 'nota_falsa', 'cuerda_psiquica', 'nana_profunda', 'sordina', 'requiem_oscuro'];
+    else if (nombreClase === 'ILUSIONISTA') skillsEquipadas = ['acorde_espejo', 'nota_falsa', 'cuerda_psiquica', 'nana_profunda', 'sordina', 'requiem_oscuro', 'espejismo_sonoro'];
     else skillsEquipadas = [];
     skillsAprendidas = [];
     contadorUsoFireball = 0;
@@ -4941,12 +4943,14 @@ class NevadoScene extends Phaser.Scene {
         drop.itemNombre = esLibro ? (id.includes('hell') ? 'Libro Hell' : 'Libro de Flama') : data.nombre;
         drop.itemTipo = data.tipo;
         drop.itemIcono = data.icono;
-        drop.itemStats = { ...(data.stats || {}), calidad: data.calidad || '', textoVerde: !!data.textoVerde, textoDorado: !!data.textoDorado, clasePermitida: data.clasePermitida || null };
+        const esLegendario = !!(data.textoDorado || data.calidad === 'LEGENDARIA' || data.lootIndicator === 'yellow' || /leg$/i.test(id) || /legendari/i.test(id));
+        drop.itemStats = { ...(data.stats || {}), calidad: data.calidad || (esLegendario ? 'LEGENDARIA' : ''), textoVerde: !!data.textoVerde, textoDorado: esLegendario || !!data.textoDorado, clasePermitida: data.clasePermitida || null };
         drop.recogida = false;
-        const color = drop.itemStats.textoDorado ? '#ffaa00' : (drop.itemStats.textoVerde ? '#88ff88' : '#ffffff');
+        const color = esLegendario ? '#ffaa00' : (drop.itemStats.textoVerde ? '#88ff88' : '#ffffff');
         const texto = this.add.text(data.x, data.y - 22, drop.itemNombre, { fontSize: '9px', fill: color, fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(data.y + 5);
         texto.setVisible(false);
         drop.texto = texto;
+        if (esLegendario) { const luz = this.add.image(data.x, data.y, 'loot_indicator_yellow'); luz.setScale(1.8, 6); luz.setOrigin(0.5, 1); luz.setPosition(data.x, data.y); luz.setDepth(data.y - 5); luz.setAlpha(0.8); this.tweens.add({ targets: luz, alpha: 0.4, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); drop.luz = luz; }
         drop.setInteractive({ useHandCursor: true });
         drop.on('pointerdown', () => {
             if (!this.avatar || this.avatarMuertoNevado || drop.recogida) return;
@@ -4959,6 +4963,7 @@ class NevadoScene extends Phaser.Scene {
             mostrarMensaje(`+${drop.itemNombre}`, 'exito');
             sonarRecogidaNevado('sonidoUpbag');
             if (texto && texto.active) texto.destroy();
+            if (drop.luz && drop.luz.active) drop.luz.destroy();
             this.tweens.add({ targets: drop, scale: 0, alpha: 0, duration: 200, onComplete: () => {
                 if (drop && drop.active) drop.destroy();
                 const index = this.dropsNevado.indexOf(drop);
@@ -5539,12 +5544,14 @@ function crearDropBaston(x, y, id, nom, tipo, icono, stats = {}) { if (!currentS
 function crearDropArpa(x, y, id, nom, tipo, icono, stats = {}) {
     if (!currentScene) return;
     const drop = currentScene.add.image(x, y, 'arpa_drop'); drop.setScale(0.95); drop.setDepth(y);
+    const esLegendario = !!(stats.textoDorado || stats.calidad === 'LEGENDARIA' || /leg$/i.test(id) || /legendari/i.test(id));
+    if (esLegendario && !stats.textoDorado) stats = { ...stats, textoDorado: true, calidad: stats.calidad || 'LEGENDARIA' };
     drop.itemId = id; drop.idBase = id; drop.itemNombre = nom; drop.itemTipo = tipo; drop.itemIcono = icono; drop.itemStats = stats; drop.recogida = false;
     drop.id = 'drop_' + Date.now() + '_' + Math.random(); drop.timestamp = Date.now();
-    let textoColor = '#ffffff'; if (stats.textoDorado) textoColor = '#ffaa00'; else if (stats.textoVerde) textoColor = '#88ff88';
+    let textoColor = '#ffffff'; if (esLegendario) textoColor = '#ffaa00'; else if (stats.textoVerde) textoColor = '#88ff88';
     const texto = currentScene.add.text(x, y - 22, drop.itemNombre, { fontSize: '9px', fill: textoColor, fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(y + 5);
     texto.setVisible(false); drop.texto = texto;
-    if (stats.textoDorado) { const luz = currentScene.add.image(x, y, 'loot_indicator_yellow'); luz.setScale(1.8, 6); luz.setOrigin(0.5, 1); luz.setPosition(x, y); luz.setDepth(y - 5); luz.setAlpha(0.8); currentScene.tweens.add({ targets: luz, alpha: 0.4, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); drop.luz = luz; }
+    if (esLegendario) { const luz = currentScene.add.image(x, y, 'loot_indicator_yellow'); luz.setScale(1.8, 6); luz.setOrigin(0.5, 1); luz.setPosition(x, y); luz.setDepth(y - 5); luz.setAlpha(0.8); currentScene.tweens.add({ targets: luz, alpha: 0.4, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); drop.luz = luz; }
     drop.setInteractive({ useHandCursor: true });
     drop.on('pointerdown', () => { if (!player?.isAlive || drop.recogida) return; Phaser.Math.Distance.Between(player.x, player.y, drop.x, drop.y) < 60 ? recogerDrop(drop) : mostrarMensaje(`Debes acercarte más para recoger ${drop.itemNombre}`, 'error'); });
     dropsSuelo.push(drop); return drop;
@@ -11026,6 +11033,7 @@ function preload() {
     this.load.image('llavepococomun', 'llavepococomun.png');
     this.load.image('llaveraro', 'llaveraro.png');
     this.load.image('escudo_espejo', 'escudo_espejo.png');
+    this.load.image('espejo_ilus', 'espejo.png'); // Espejos del Espejismo Sonoro (Ilusionista)
     this.load.image('templo1', 'templo1.png');
     this.load.image('azulejos', 'materialesciudad/azulejos.png');
     this.load.image('columna', 'materialesciudad/columna.png');
@@ -12952,9 +12960,114 @@ setTimeout(() => {
             }, Math.max(1200, COOLDOWN_ATAQUE_NORMAL + 400));
         }
     };
-    if (esTactil) { btnAttack.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); if (window.simularAtaque) window.simularAtaque(); }, { passive: false }); }
-    else { btnAttack.addEventListener('click', () => { if (window.simularAtaque) window.simularAtaque(); }); }
-    this.input.keyboard.on('keydown-SPACE', () => { if (window.simularAtaque) window.simularAtaque(); });
+    // ═══ ARPA DEL ESPEJO (Legendaria): mantener apretado el ataque básico = espejo-muro ═══
+    // Un toque corto ejecuta el ataque normal; mantener apretado alza un espejo delante del
+    // Ilusionista mientras toca música (cast). El servidor cobra maná por cada golpe cubierto
+    // y rompe el espejo al quedarse sin maná (window._espejoMuroActivo pasa a false).
+    const ESPEJO_MURO_HOLD_MS = 280;
+    window._espejoMuroActivo = false;
+    window._espejoMuroEsperando = false;
+    window._espejoMuroTimer = null;
+    window._espejoMuroMusicaInt = null;
+
+    const tieneArpaEspejismoLegendariaCliente = () => {
+        try {
+            const item = (typeof equipamiento !== 'undefined' && equipamiento.arma) ? encontrarItemPorId(equipamiento.arma) : null;
+            if (!item) return false;
+            return (item.idBase === 'arpaleg' || item.id === 'arpaleg' || (item.tipo === 'arpa' && /leg/i.test((item.idBase || item.id) || '')));
+        } catch (e) { return false; }
+    };
+    window.tieneArpaEspejismoLegendariaCliente = tieneArpaEspejismoLegendariaCliente;
+
+    // Costo del primer golpe cubierto (12% del maná máximo, igual que en el servidor):
+    // sin maná suficiente para absorber al menos un golpe no se puede alzar el espejo.
+    const ESPEJO_MURO_COSTO_BASE_CLIENTE = 0.12;
+    const costoEspejoMuroCliente = () => Math.max(1, Math.floor((playerMaxMana || 100) * ESPEJO_MURO_COSTO_BASE_CLIENTE));
+    const tieneManaEspejoMuro = () => (typeof playerMana === 'number' ? playerMana : 0) >= costoEspejoMuroCliente();
+    const listoParaEspejoMuro = () => !!(player && player.active && player.isAlive && pClassName === 'ILUSIONISTA' && tieneArpaEspejismoLegendariaCliente() && !casteandoActivo);
+
+    window.iniciarCanalEspejoMuro = () => {
+        if (window._espejoMuroActivo) return;
+        if (!listoParaEspejoMuro()) return;
+        if (!tieneManaEspejoMuro()) { mostrarMensaje(`Maná insuficiente (${costoEspejoMuroCliente()})`, 'error'); return; }
+        window._espejoMuroActivo = true;
+        const dir = player.lastDir || 'Abajo';
+        const castKey = 'ilusionista_cast_' + dir;
+        if (currentScene && currentScene.anims && currentScene.anims.exists(castKey)) player.play(castKey, true);
+        if (socket && socket.connected) socket.emit('ilusionistaEspejoMuroIniciar', { dir: dir });
+        const notas = [392.00, 440.00, 493.88, 523.25, 587.33, 659.25, 783.99];
+        let idx = 0;
+        const tocar = () => {
+            if (!window._espejoMuroActivo) {
+                if (window._espejoMuroMusicaInt) { clearInterval(window._espejoMuroMusicaInt); window._espejoMuroMusicaInt = null; }
+                return;
+            }
+            const f = notas[idx % notas.length]; idx++;
+            if (typeof reproducirNotaArpa === 'function') reproducirNotaArpa(f, 0.18, 0.5);
+            if (typeof emitirNotaMusicalFlotante === 'function' && player && player.active) emitirNotaMusicalFlotante(currentScene, player, '♪', '#d8b4ff');
+            // La animación de cast la mantiene el bucle principal de update() según player.lastDir.
+        };
+        if (window._espejoMuroMusicaInt) clearInterval(window._espejoMuroMusicaInt);
+        window._espejoMuroMusicaInt = setInterval(tocar, 400);
+        tocar();
+    };
+
+    window.terminarCanalEspejoMuro = () => {
+        if (window._espejoMuroMusicaInt) { clearInterval(window._espejoMuroMusicaInt); window._espejoMuroMusicaInt = null; }
+        if (!window._espejoMuroActivo) return;
+        window._espejoMuroActivo = false;
+        if (socket && socket.connected) socket.emit('ilusionistaEspejoMuroTerminar');
+        if (player && player.active && !casteandoActivo) {
+            const idleKey = 'ilusionista_idle_' + (player.lastDir || 'Abajo');
+            if (currentScene && currentScene.anims && currentScene.anims.exists(idleKey)) player.play(idleKey, true);
+        }
+    };
+
+    const puedeCanalizarEspejoMuro = () => listoParaEspejoMuro() && tieneManaEspejoMuro();
+    const presionarAtaqueBasico = () => {
+        if (listoParaEspejoMuro()) {
+            if (window._espejoMuroTimer) { clearTimeout(window._espejoMuroTimer); window._espejoMuroTimer = null; }
+            window._espejoMuroEsperando = true;
+            window._espejoMuroTimer = setTimeout(() => {
+                window._espejoMuroTimer = null;
+                if (window._espejoMuroEsperando) { window._espejoMuroEsperando = false; if (window.iniciarCanalEspejoMuro) window.iniciarCanalEspejoMuro(); }
+            }, ESPEJO_MURO_HOLD_MS);
+        } else {
+            window._espejoMuroEsperando = false;
+            if (window.simularAtaque) window.simularAtaque();
+        }
+    };
+    const soltarAtaqueBasico = () => {
+        if (window._espejoMuroTimer) {
+            clearTimeout(window._espejoMuroTimer); window._espejoMuroTimer = null;
+            window._espejoMuroEsperando = false;
+            if (window.simularAtaque) window.simularAtaque(); // fue un toque corto: ataque normal
+            return;
+        }
+        window._espejoMuroEsperando = false;
+        if (window._espejoMuroActivo && window.terminarCanalEspejoMuro) window.terminarCanalEspejoMuro();
+    };
+    window._presionarAtaqueBasico = presionarAtaqueBasico;
+    window._soltarAtaqueBasico = soltarAtaqueBasico;
+
+    if (esTactil) {
+        btnAttack.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); presionarAtaqueBasico(); }, { passive: false });
+        btnAttack.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); soltarAtaqueBasico(); }, { passive: false });
+        btnAttack.addEventListener('touchcancel', (e) => { e.preventDefault(); e.stopPropagation(); soltarAtaqueBasico(); }, { passive: false });
+    } else {
+        btnAttack.addEventListener('mousedown', (e) => { e.preventDefault(); presionarAtaqueBasico(); });
+        btnAttack.addEventListener('mouseup', (e) => { e.preventDefault(); soltarAtaqueBasico(); });
+        btnAttack.addEventListener('mouseleave', () => { soltarAtaqueBasico(); });
+    }
+    this.input.keyboard.on('keydown-SPACE', (e) => {
+        if (e && e.repeat) {
+            // Autorepetir la barra espaciadora: solo auto-ataque para clases sin espejo-muro.
+            if (!puedeCanalizarEspejoMuro() && window.simularAtaque) window.simularAtaque();
+            return;
+        }
+        presionarAtaqueBasico();
+    });
+    this.input.keyboard.on('keyup-SPACE', () => { soltarAtaqueBasico(); });
     this.input.keyboard.on('keydown-ESC', () => {
     if (modoApuntarActivo && modoApuntarTipo === 'posicion') {
         desactivarApuntadoMeteoro();
@@ -16312,12 +16425,44 @@ const ligaFocused = document.getElementById('liga-invitar-input') === document.a
             }
         } else {
             const prefijoAnim = (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER') ? 'clerigo' : (pClassName === 'ILUSIONISTA' ? 'ilusionista' : pClass);
-            if (!animacionGritoGuerraActiva(player)) player.play(prefijoAnim + (moviendo ? '_walk_' : '_idle_') + player.lastDir, true);
+            // Arpa del Espejo (Legendaria): mientras se canaliza el espejo-muro (mantener apretado
+            // el ataque), el Ilusionista toca el arpa con la animación de cast. El cast es one-shot:
+            // al terminar se queda en su ÚLTIMO frame (como en las skills) mientras siga apretado,
+            // y la música sigue sonando por el intervalo del canal.
+            if (window._espejoMuroActivo && pClassName === 'ILUSIONISTA') {
+                const castK = 'ilusionista_cast_' + player.lastDir;
+                if (currentScene.anims.exists(castK)) {
+                    const cur = player.anims.currentAnim && player.anims.currentAnim.key;
+                    if (cur !== castK) player.play(castK, true); // solo al cambiarse de dirección; si ya terminó, queda en el último frame
+                }
+            } else if (!animacionGritoGuerraActiva(player)) player.play(prefijoAnim + (moviendo ? '_walk_' : '_idle_') + player.lastDir, true);
         }
         aplicarTimeScaleCaminar(player, timeScaleCaminar(Math.min(Math.hypot(vx, vy), spd) * (playerAguante <= 0 ? 0.2 : 1)));
     } else { player.setVelocity(0, 0); }
     // Enemigos sólidos: bloquear el avance contra esqueletos, invocadores y Demonlord (permite deslizar al rodear)
     resolverColisionJugadorEnemigos(player, obtenerEnemigosSolidosPrincipales(), RADIO_JUGADOR_SOLIDO);
+    // Espejismo Sonoro: encerrar al jugador atrapado dentro del círculo de espejos (no puede escapar caminando)
+    const _ilusTrap = window._ilusPilaresEspejismo ? window._ilusPilaresEspejismo.get(socket.id) : null;
+    if (_ilusTrap && typeof _ilusTrap.fijoX === 'number') {
+        const _r = (_ilusTrap.radio || 120) - 20;
+        const _dx = player.x - _ilusTrap.fijoX, _dy = player.y - _ilusTrap.fijoY;
+        const _d = Math.hypot(_dx, _dy);
+        if (_d > _r) {
+            const _ang = Math.atan2(_dy, _dx);
+            const _nx = _ilusTrap.fijoX + Math.cos(_ang) * _r;
+            const _ny = _ilusTrap.fijoY + Math.sin(_ang) * _r;
+            if (player.body) {
+                player.body.x = _nx - (player.body.halfWidth || 0);
+                player.body.y = _ny - (player.body.halfHeight || 0);
+                const _radial = player.body.velocity.x * Math.cos(_ang) + player.body.velocity.y * Math.sin(_ang);
+                if (_radial > 0) {
+                    player.body.velocity.x -= _radial * Math.cos(_ang);
+                    player.body.velocity.y -= _radial * Math.sin(_ang);
+                }
+            }
+            player.x = _nx; player.y = _ny;
+        }
+    }
     // Minado automático: si el jugador está pegado a una mina, la pica sola (cancelable al caminar).
     actualizarMinado(currentScene, moviendo);
     actualizarMisionNpcTick(player.x, player.y);
@@ -18985,7 +19130,7 @@ _registrarHandlers();
         nana_profunda: 32, nota_falsa: 36, acorde_de_miedo: 34, eco_mental: 0,
         cuerda_psiquica: 22, bestia_nocturna: 48, requiem_oscuro: 65, herida_sonora: 0,
         sordina: 28, voz_falsa: 26, corte_velado: 22, paso_mudo: 0,
-        muro_sonoro: 32, trampa_oculta: 30, pulso_vivo: 38, sala_de_ecos: 0
+        muro_sonoro: 32, trampa_oculta: 30, pulso_vivo: 38, sala_de_ecos: 0, espejismo_sonoro: 200
     };
     // Si es una magia más potente, tarda más en castear/tocar el arpa y suelta más notas
     const CAST_ILUSIONISTA = {
@@ -19003,7 +19148,8 @@ _registrarHandlers();
         estallido_de_notas: { ms: 1600, notas: 3, color: '#fff2aa', escala: [523.25, 659.25, 783.99], glyph: ['♪', '♫', '♬'] },
         pulso_vivo:         { ms: 1400, notas: 3, color: '#ffe077', escala: [392.00, 493.88, 587.33], glyph: ['♪', '♫', '♬'] },
         bestia_nocturna:    { ms: 2100, notas: 4, color: '#c066ff', escala: [220.00, 261.63, 311.13, 293.66], glyph: ['♩', '♪', '♫', '♬'] },
-        requiem_oscuro:     { ms: 2800, notas: 5, color: '#ff55cc', escala: [220.00, 246.94, 261.63, 329.63, 440.00], glyph: ['♩', '♪', '♫', '♬', '♫'] }
+        requiem_oscuro:     { ms: 2800, notas: 5, color: '#ff55cc', escala: [220.00, 246.94, 261.63, 329.63, 440.00], glyph: ['♩', '♪', '♫', '♬', '♫'] },
+        espejismo_sonoro:   { ms: 3000, notas: 6, color: '#ff88cc', escala: [220.00, 261.63, 329.63, 415.30, 523.25, 659.25], glyph: ['♩', '♪', '♫', '♬', '♪', '♩'] }
     };
 
     let _harpCtx = null;
@@ -19053,6 +19199,42 @@ _registrarHandlers();
         } catch (e) {}
     };
 
+    // Arpa del Espejo: sonido de "espejo roto" sintetizado (no hay mp3 de vidrio en el proyecto).
+    window.reproducirSonidoEspejoRoto = function () {
+        const ctx = obtenerHarpCtx();
+        if (!ctx) return;
+        const fx = (window.volumenFX !== undefined ? window.volumenFX : 0.6);
+        const vol = Math.max(0, Math.min(0.5, 0.55 * fx));
+        if (vol <= 0.001) return;
+        const t = ctx.currentTime;
+        try {
+            // Ráfaga de ruido (cristal) filtrada en agudos con caída rápida.
+            const dur = 0.42;
+            const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < data.length; i++) {
+                const decay = Math.pow(1 - i / data.length, 2.2);
+                data[i] = (Math.random() * 2 - 1) * decay;
+            }
+            const src = ctx.createBufferSource(); src.buffer = buffer;
+            const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+            const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 4200; bp.Q.value = 0.7;
+            const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(ctx.destination);
+            src.start(t);
+            // Esquirlas agudas para dar sensación de vidrio quebrándose.
+            [2400, 3100, 3800].forEach((f, i) => {
+                const o = ctx.createOscillator(); const go = ctx.createGain();
+                o.type = 'triangle'; o.frequency.setValueAtTime(f, t + i * 0.02);
+                go.gain.setValueAtTime(0.0001, t + i * 0.02);
+                go.gain.linearRampToValueAtTime(vol * 0.5, t + i * 0.02 + 0.005);
+                go.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.02 + 0.18);
+                o.connect(go); go.connect(ctx.destination);
+                o.start(t + i * 0.02); o.stop(t + i * 0.02 + 0.2);
+            });
+        } catch (e) {}
+    };
+
     window.emitirNotaMusicalFlotante = function (escena, entidad, notaTexto = '♪', color = '#d8b4ff') {
         if (!escena || !escena.add || !entidad) return;
         const baseX = (entidad.x || 0) + (Math.random() - 0.5) * 18;
@@ -19094,6 +19276,7 @@ _registrarHandlers();
 
     let _ilusCastTimers = [];
     let _ilusCastEndTimer = null;
+    const _ilusPilaresEspejismo = window._ilusPilaresEspejismo || (window._ilusPilaresEspejismo = new Map()); // id -> { pilares: [{index, x, y, sprite}], fijoX, fijoY, radio } (global: lo usa update())
 
     window.interrumpirCasteoIlusionista = function (razon, silencioso) {
         // Si no había ningún casteo en curso, no hacer nada (evita avisos duplicados).
@@ -19160,6 +19343,7 @@ _registrarHandlers();
             case 'muro_sonoro':        socket.emit('ilusionistaMuroSonoro', { x: pos.x + offX, y: pos.y + offY, dir: d }); break;
             case 'trampa_oculta':      socket.emit('ilusionistaTrampaOculta', { x: pos.x, y: pos.y }); break;
             case 'pulso_vivo':         socket.emit('ilusionistaPulsoVivo'); break;
+            case 'espejismo_sonoro':   socket.emit('ilusionistaEspejismoSonoro'); break;
         }
     }
 
@@ -19809,6 +19993,261 @@ _registrarHandlers();
             _ilusNotas(esc, x, y - 12, 10, r * 0.62, { colores: ['#ff55cc', '#d8b4ff', '#aa66ff', '#ffd6ff', '#ffffff'], dur: 980, stagger: 28, rise: 34 });
             _ilusChispas(esc, x, y - 8, 12, r * 0.55, 0xff88dd, { dur: 720, alpha: 0.8 });
             try { if (esc.cameras && esc.cameras.main) esc.cameras.main.shake(160, 0.0018); } catch (e) {}
+        });
+
+        socket.on('ilusionistaOndaEspejos', (data) => {
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc || !data) return;
+            const x = data.x, y = data.y, r = data.radio || 200;
+            // Explosión sutil y breve: pasado el destello no queda ningún efecto, solo los espejos.
+            _ilusAnillo(esc, x, y + 4, 10, r * 0.7, ILUS.lila, { alpha: 0.35, dur: 420, grosor: 2, depth: y - 1 });
+            _ilusFlash(esc, x, y - 8, 16, 0xf3e8ff, 0.25, 280, 2.2);
+            try { if (esc.cameras && esc.cameras.main) esc.cameras.main.shake(140, 0.0012); } catch (e) {}
+        });
+
+
+        function _ilusDirJuego(dir) {
+            return { Arriba: 'up', Abajo: 'down', Izquierda: 'left', Derecha: 'right', up: 'up', down: 'down', left: 'left', right: 'right' }[dir] || 'down';
+        }
+
+        function _ilusObjetivoPorId(id) {
+            if (id === 'demonlord' && demonlord_sprite && demonlord_sprite.active) return demonlord_sprite;
+            if (window.esqueletosGrupo) {
+                const esq = window.esqueletosGrupo.getChildren().find(e => e.esqueletoId === id && e.active && !e.estaMuerto);
+                if (esq) return esq;
+            }
+            if (window.invocadoresGrupo) {
+                const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === id && i.active && !i.estaMuerto);
+                if (inv) return inv;
+            }
+            if (id === socket.id && player && player.active) return player;
+            if (otherPlayers) {
+                const o = otherPlayers.getChildren().find(o => o.id === id && o.active && !o.isDead);
+                if (o) return o;
+            }
+            return null;
+        }
+
+        function _ilusIdlePara(sp, dir) {
+            const d = dir || sp.currentDir || sp.lastDir || 'Abajo';
+            if (sp === demonlord_sprite) return `dl_idle_${d}`;
+            if (sp.esqueletoId !== undefined) return `ns_idle_${dirALetra(d)}`;
+            if (sp.invocadorId !== undefined) return `mago_enemigo_idle_${dirALetraMagoCliente(d)}`;
+            if (sp.texture && sp.texture.key && sp.texture.key.startsWith('ele_')) return `ele_idle_${_ilusDirJuego(d)}`;
+            const prefijo = (sp.pClass === 'clerigo' || sp.pClass === 'necromancer_sprite') ? 'clerigo' : (sp.pClass || pClass);
+            return `${prefijo}_idle_${_ilusDirJuego(d)}`;
+        }
+
+        function _ilusAtaquePorId(id, dir) {
+            const sp = _ilusObjetivoPorId(id);
+            if (!sp || !sp.active) return;
+            const d = dir || sp.currentDir || sp.lastDir || 'Abajo';
+            let anim = null, idle = null;
+            if (sp === demonlord_sprite) {
+                anim = `dl_ataque1_${d}`; idle = `dl_idle_${d}`;
+            } else if (sp.esqueletoId !== undefined) {
+                anim = `ns_atk_${dirALetra(d)}`; idle = `ns_idle_${dirALetra(d)}`;
+            } else if (sp.invocadorId !== undefined) {
+                const l = dirALetraMagoCliente(d);
+                anim = `mago_enemigo_attack_${l}`; idle = `mago_enemigo_idle_${l}`;
+            } else if (sp.texture && sp.texture.key && sp.texture.key.startsWith('ele_')) {
+                const l = _ilusDirJuego(d);
+                anim = `ele_atk_${l}`; idle = `ele_idle_${l}`;
+            } else {
+                const prefijo = (sp.pClass === 'clerigo' || sp.pClass === 'necromancer_sprite') ? 'clerigo' : (sp.pClass || pClass);
+                const l = _ilusDirJuego(d);
+                anim = `${prefijo}_atk_${l}`; idle = `${prefijo}_idle_${l}`;
+            }
+            if (!currentScene || !currentScene.anims) return;
+            if (!currentScene.anims.exists(anim)) {
+                const prefijo = (sp.pClass === 'clerigo' || sp.pClass === 'necromancer_sprite') ? 'clerigo' : (sp.pClass || pClass);
+                anim = `${prefijo}_atk_Abajo`; idle = `${prefijo}_idle_Abajo`;
+            }
+            if (!currentScene.anims.exists(anim)) return;
+            sp.setVelocity(0, 0);
+            sp.removeAllListeners('animationcomplete');
+            sp.once('animationcomplete', () => {
+                if (!sp.active || sp.estaMuerto || sp.isDead) return;
+                if (sp.estaAtacando !== undefined) sp.estaAtacando = false;
+                const idleFin = _ilusIdlePara(sp, d);
+                if (currentScene && currentScene.anims.exists(idleFin)) sp.play(idleFin, true);
+            });
+            if (sp.estaAtacando !== undefined) sp.estaAtacando = true;
+            sp.play(anim, true);
+        }
+
+        socket.on('ilusionistaEspejismoRodeo', (data) => {
+            const esc = escenaActivaIlus(data && data.mapa);
+            if (!esc || !esc.add || !data) return;
+            _ilusAnillo(esc, data.x, data.y + 4, 12, 46, ILUS.magenta, { alpha: 0.32, dur: 1400, scaleY: 0.5, depth: data.y - 1 });
+            _ilusAnillo(esc, data.x, data.y + 4, 8, 30, ILUS.lila, { alpha: 0.24, dur: 1200, delay: 150, scaleY: 0.5, depth: data.y - 1 });
+            const c = esc.add.container(data.x, data.y + 4).setDepth(data.y + 6).setAlpha(0.7);
+            for (let i = 0; i < 3; i++) {
+                const a = (i / 3) * Math.PI * 2;
+                c.add(esc.add.circle(Math.cos(a) * 30, Math.sin(a) * 11, 2.6, 0xd8b4ff, 0.65));
+            }
+            esc.tweens.add({ targets: c, angle: 360, duration: 3200, ease: 'Linear', onComplete: () => { try { c.destroy(); } catch (e) {} } });
+        });
+
+        // Arpa del Espejismo Legendaria: al recibir daño brota un espejo sutil delante del jugador
+        // (mirando al agresor) y refleja el golpe. Efecto breve y discreto.
+        socket.on('ilusionistaEspejoReflect', (data) => {
+            if (!data) return;
+            const esc = escenaActivaIlus(data.mapa) || currentScene;
+            if (!esc || !esc.add) return;
+            const mx = (typeof data.mx === 'number') ? data.mx : ((data.x || 0) + 24);
+            const my = (typeof data.my === 'number') ? data.my : (data.y || 0);
+            const spr = esc.add.image(mx, my, 'espejo_ilus').setOrigin(0.5, 1).setScale(0.68).setAlpha(0.7).setDepth(my + 2);
+            try { if (typeof data.ang === 'number') spr.setFlipX(Math.cos(data.ang) < 0); } catch (e) {}
+            _ilusFlash(esc, mx, my - 26, 10, 0xf3e8ff, 0.22, 260, 2.0);
+            esc.tweens.add({ targets: spr, alpha: 0, scaleY: 0.4, duration: 380, ease: 'Cubic.easeOut', onComplete: () => { try { spr.destroy(); } catch (e) {} } });
+        });
+
+        // ═══ ARPA DEL ESPEJO: espejo-muro canalizado (mantener apretado el ataque básico) ═══
+        // Alza un espejo delante del Ilusionista. Absorbe golpes a cambio de maná (cada golpe cuesta
+        // un % mayor). Si se queda sin maná, se rompe (sonido de espejo roto). Bloquea la visión enemiga.
+        const _ilosEspejosMuro = (window._ilusEspejosMuro = window._ilusEspejosMuro || new Map());
+        // El espejo-muro se dibuja unos píxeles más abajo para que quede "parado" delante del
+        // Ilusionista (origen en la base) en vez de taparle la cabeza.
+        const ESPEJO_MURO_DY = 16;
+        // De costado (derecha/izquierda) el espejo se ve de canto: más delgado que de frente.
+        const ESPEJO_MURO_ESCALA_Y = 0.96;
+        const ESPEJO_MURO_ESCALA_X_LATERAL = 0.5;
+        const escalaXEspejoMuro = (dir) => (dir === 'Derecha' || dir === 'Izquierda') ? ESPEJO_MURO_ESCALA_X_LATERAL : ESPEJO_MURO_ESCALA_Y;
+        const _ilosEspejoMuroQuitar = (jid) => {
+            const e = _ilosEspejosMuro.get(jid);
+            if (e && e.sprite && e.sprite.active) { try { e.sprite.destroy(); } catch (er) {} }
+            _ilosEspejosMuro.delete(jid);
+        };
+        socket.on('ilusionistaEspejoMuroSpawn', (data) => {
+            if (!data) return;
+            const esc = escenaActivaIlus(data.mapa) || currentScene;
+            if (!esc || !esc.add) return;
+            _ilosEspejoMuroQuitar(data.jugadorId);
+            const iy = data.y + ESPEJO_MURO_DY;
+            const spr = esc.add.image(data.x, iy, 'espejo_ilus').setOrigin(0.5, 1).setScale(escalaXEspejoMuro(data.dir), ESPEJO_MURO_ESCALA_Y).setAlpha(0.9).setDepth(iy + 3);
+            try { spr.setFlipX(data.dir === 'Izquierda'); } catch (er) {}
+            _ilusFlash(esc, data.x, iy - 30, 12, 0xf3e8ff, 0.25, 260, 2.0);
+            _ilosEspejosMuro.set(data.jugadorId, { sprite: spr, x: data.x, y: iy, dir: data.dir });
+        });
+        socket.on('ilusionistaEspejoMuroMover', (data) => {
+            if (!data) return;
+            const e = _ilosEspejosMuro.get(data.jugadorId);
+            if (!e || !e.sprite || !e.sprite.active) return;
+            const iy = data.y + ESPEJO_MURO_DY;
+            e.sprite.setPosition(data.x, iy);
+            e.sprite.setDepth(iy + 3);
+            e.sprite.setScale(escalaXEspejoMuro(data.dir), ESPEJO_MURO_ESCALA_Y);
+            try { e.sprite.setFlipX(data.dir === 'Izquierda'); } catch (er) {}
+            e.x = data.x; e.y = iy; e.dir = data.dir;
+        });
+        socket.on('ilusionistaEspejoMuroBloqueo', (data) => {
+            if (!data) return;
+            const esc = escenaActivaIlus(data.mapa) || currentScene;
+            if (!esc || !esc.add) return;
+            const iy = data.y + ESPEJO_MURO_DY;
+            _ilusFlash(esc, data.x, iy - 30, 14, 0xbfeaff, 0.3, 300, 2.4);
+            _ilusAnillo(esc, data.x, iy - 4, 8, 30, 0x88ddff, { alpha: 0.35, dur: 360, grosor: 2, depth: iy + 2 });
+            const e = _ilosEspejosMuro.get(data.jugadorId);
+            if (e && e.sprite && e.sprite.active) esc.tweens.add({ targets: e.sprite, alpha: 0.5, duration: 70, yoyo: true });
+        });
+        socket.on('ilusionistaEspejoMuroSinMana', (data) => {
+            if (data && data.jugadorId && data.jugadorId !== (socket && socket.id)) return;
+            const costo = data && data.costo ? data.costo : 0;
+            mostrarMensaje(costo ? `Maná insuficiente (${costo})` : 'Maná insuficiente', 'error');
+            if (window._espejoMuroActivo && window.terminarCanalEspejoMuro) window.terminarCanalEspejoMuro();
+        });
+        socket.on('ilusionistaEspejoMuroRoto', (data) => {
+            if (!data) return;
+            const esc = escenaActivaIlus(data.mapa) || currentScene;
+            const e = _ilosEspejosMuro.get(data.jugadorId);
+            const mx = e ? e.x : data.x, my = e ? e.y : data.y;
+            if (esc && esc.add) {
+                _ilusFlash(esc, mx, my - 30, 16, 0xffffff, 0.3, 300, 2.2);
+                _ilusChispas(esc, mx, my - 26, 6, 34, 0xbfeaff, { dur: 380 });
+            }
+            if (data.razon !== 'fin' && typeof window.reproducirSonidoEspejoRoto === 'function') window.reproducirSonidoEspejoRoto();
+            if (e && e.sprite && e.sprite.active && esc) {
+                esc.tweens.add({ targets: e.sprite, alpha: 0, scaleY: 0.4, angle: (Math.random() < 0.5 ? -12 : 12), duration: 260, ease: 'Cubic.easeOut', onComplete: () => { try { e.sprite.destroy(); } catch (er) {} } });
+            }
+            _ilosEspejosMuro.delete(data.jugadorId);
+            // Si al propio Ilusionista se le rompió el espejo, cortar la canalización (deja de tocar).
+            if (data.jugadorId === (socket && socket.id)) window._espejoMuroActivo = false;
+        });
+
+        socket.on('ilusionistaEspejismoLoco', (data) => {
+            if (!data) return;
+            const esc = escenaActivaIlus(data.mapa);
+            if (!esc) return;
+            _ilusAtaquePorId(data.id, 'Abajo');
+            if (data.inicio) {
+                _ilusAnillo(esc, data.x, data.y + 4, 12, 50, 0xff4444, { alpha: 0.5, dur: 620, grosor: 3, depth: data.y - 1 });
+                _ilusFlash(esc, data.x, data.y - 8, 14, 0xff6666, 0.35, 320, 2.2);
+            }
+            if (data.autodano) {
+                _ilusFlash(esc, data.x, data.y - 8, 12, 0xff8888, 0.3, 260, 1.8);
+                _ilusChispas(esc, data.x, data.y - 12, 4, 24, 0xff4444, { dur: 320 });
+            }
+        });
+
+        socket.on('ilusionistaEspejismoNoLoco', (data) => {
+            if (!data) return;
+            const sp = _ilusObjetivoPorId(data.id);
+            const esc = escenaActivaIlus(data.mapa);
+            if (sp && sp.active) {
+                const idle = _ilusIdlePara(sp, data.dir || sp.currentDir || sp.lastDir || 'Abajo');
+                if (currentScene && currentScene.anims.exists(idle)) sp.play(idle, true);
+            }
+            if (esc) _ilusAnillo(esc, data.x, data.y + 4, 10, 38, 0x88ffaa, { alpha: 0.4, dur: 420, scaleY: 0.5, depth: data.y - 1 });
+        });
+
+        socket.on('ilusionistaEspejismoFin', (data) => {
+            if (!data) return;
+            const sp = _ilusObjetivoPorId(data.id);
+            if (!sp || !sp.active) return;
+            const idle = _ilusIdlePara(sp, data.dir || sp.currentDir || sp.lastDir || 'Abajo');
+            if (currentScene && currentScene.anims.exists(idle)) sp.play(idle, true);
+            // Limpiar pilares
+            const pd = _ilusPilaresEspejismo.get(data.id);
+            if (pd) {
+                pd.pilares.forEach(pr => { try { if (pr.sprite && pr.sprite.active) pr.sprite.destroy(); } catch(e) {} });
+                _ilusPilaresEspejismo.delete(data.id);
+            }
+        });
+
+        socket.on('ilusionistaEspejismoPilares', (data) => {
+            if (!data || !data.pilares) return;
+            let esc = escenaActivaIlus(data.mapa);
+            if (!esc || !esc.add) esc = currentScene; // fallback: dibujar igual aunque el mapa no esté activo
+            if (!esc || !esc.add) return;
+            const pilares = [];
+            // Todos los espejos se ven idénticos: hay que golpearlos para descubrir cuál libera.
+            // Espejos finos "parados" (imagen), origen en la base y depth según su y: los de adelante
+            // (más abajo) tapan al enemigo y los de arriba quedan por debajo de él.
+            const baseY = (typeof data.y === 'number') ? data.y : null;
+            for (const p of data.pilares) {
+                const sprite = esc.add.image(p.x, p.y, 'espejo_ilus');
+                sprite.setOrigin(0.5, 1);
+                sprite.setDepth(baseY == null ? p.y : (p.y <= baseY ? p.y - 2 : p.y + 2));
+                sprite.setScale(0.86);
+                sprite.setAlpha(0.82);
+                pilares.push({ index: p.index, x: p.x, y: p.y, sprite });
+            }
+            _ilusPilaresEspejismo.set(data.id, { pilares, fijoX: data.x, fijoY: data.y, radio: data.radio || 56 });
+        });
+
+        socket.on('ilusionistaEspejismoGolpe', (data) => {
+            if (!data) return;
+            const esc = escenaActivaIlus(data.mapa);
+            const sp = _ilusObjetivoPorId(data.id);
+            if (!esc || !sp) return;
+            const color = data.correcto ? 0x00ff00 : 0xff4444;
+            _ilusFlash(esc, sp.x, sp.y - 8, 16, color, 0.4, 400, 2.6);
+            if (data.correcto) {
+                _ilusAnillo(esc, sp.x, sp.y + 4, 10, 38, 0x00ff00, { alpha: 0.5, dur: 500, scaleY: 0.5, depth: sp.y - 1 });
+            } else {
+                _ilusAnillo(esc, sp.x, sp.y + 4, 10, 38, 0xff4444, { alpha: 0.5, dur: 500, scaleY: 0.5, depth: sp.y - 1 });
+            }
         });
 
         socket.on('ilusionistaSordinaOk', (data) => {
