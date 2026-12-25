@@ -1,4 +1,177 @@
 {
-  "ultimaSemana": "2026-12-14",
-  "pendientes": {}
+  "ultimaSemana": "2026-12-21",
+  "pendientes": {
+    "pruebaclerigonevada": {
+      "nombre": "PruebaClerigoNevada",
+      "puesto": 1,
+      "oro": 5000000,
+      "gemas": {
+        "rubi": 4,
+        "jade": 4,
+        "topazio": 4,
+        "amatista": 4,
+        "zafiro": 4,
+        "diamante": 4
+      },
+      "legendarias": [
+        {
+          "idBase": "hachadehierroleg",
+          "tipo": "espada",
+          "nombre": "Hacha Legendaria",
+          "icono": "hachadehierroleg_img",
+          "stats": {
+            "ataqueFisico": 250,
+            "velocidad": -50,
+            "calidad": "LEGENDARIA",
+            "textoDorado": true,
+            "textoVerde": false,
+            "clasePermitida": null
+          }
+        }
+      ],
+      "ligas": []
+    },
+    "ayudantenevada1795715868395": {
+      "nombre": "AyudanteNevada1795715868395",
+      "puesto": 2,
+      "oro": 3000000,
+      "gemas": {
+        "rubi": 3,
+        "jade": 3,
+        "topazio": 3,
+        "amatista": 3,
+        "zafiro": 3,
+        "diamante": 3
+      },
+      "legendarias": [],
+      "ligas": []
+    },
+    "aratshor": {
+      "nombre": "Aratshor",
+      "puesto": 3,
+      "oro": 2000000,
+      "gemas": {
+        "rubi": 3,
+        "jade": 3,
+        "topazio": 3,
+        "amatista": 3,
+        "zafiro": 3,
+        "diamante": 3
+      },
+      "legendarias": [],
+      "ligas": []
+    },
+    "pruebanecromancernevada1795716508106": {
+      "nombre": "PruebaNECROMANCERNevada1795716508106",
+      "puesto": 5,
+      "oro": 1000000,
+      "gemas": {
+        "rubi": 2,
+        "jade": 2,
+        "topazio": 2,
+        "amatista": 2,
+        "zafiro": 2,
+        "diamante": 2
+      },
+      "legendarias": [],
+      "ligas": []
+    },
+    "pruebacaballeronevada1795716508104": {
+      "nombre": "PruebaCABALLERONevada1795716508104",
+      "puesto": 6,
+      "oro": 750000,
+      "gemas": {
+        "rubi": 2,
+        "jade": 2,
+        "topazio": 2,
+        "amatista": 2,
+        "zafiro": 2,
+        "diamante": 2
+      },
+      "legendarias": [],
+      "ligas": []
+    },
+    "pruebabarbaronevada1795716508105": {
+      "nombre": "PruebaBARBARONevada1795716508105",
+      "puesto": 7,
+      "oro": 500000,
+      "gemas": {
+        "rubi": 1,
+        "jade": 1,
+        "topazio": 1,
+        "amatista": 1,
+        "zafiro": 1,
+        "diamante": 1
+      },
+      "legendarias": [],
+      "ligas": []
+    },
+    "cleah": {
+      "nombre": "Cleah",
+      "puesto": 8,
+      "oro": 400000,
+      "gemas": {
+        "rubi": 1,
+        "jade": 1,
+        "topazio": 1,
+        "amatista": 1,
+        "zafiro": 1,
+        "diamante": 1
+      },
+      "legendarias": [],
+      "ligas": []
+    },
+    "testaldricarathor": {
+      "nombre": "TestAldricArathor",
+      "puesto": 9,
+      "oro": 300000,
+      "gemas": {
+        "rubi": 1,
+        "jade": 1,
+        "topazio": 1,
+        "amatista": 1,
+        "zafiro": 1,
+        "diamante": 1
+      },
+      "legendarias": [],
+      "ligas": []
+    },
+    "leo": {
+      "nombre": "leo",
+      "puesto": 10,
+      "oro": 200000,
+      "gemas": {
+        "rubi": 1,
+        "jade": 1,
+        "topazio": 1,
+        "amatista": 1,
+        "zafiro": 1,
+        "diamante": 1
+      },
+      "legendarias": [],
+      "ligas": []
+    },
+    "sarth": {
+      "nombre": "Sarth",
+      "puesto": null,
+      "oro": 0,
+      "gemas": {
+        "rubi": 4,
+        "jade": 4,
+        "topazio": 4,
+        "amatista": 4,
+        "zafiro": 4,
+        "diamante": 4
+      },
+      "legendarias": [],
+      "ligas": [
+        {
+          "id": "liga_1791494122552",
+          "nombre": "Valorianssss",
+          "puesto": 1,
+          "oroBoveda": 5000000
+        }
+      ]
+    }
+  }
 }

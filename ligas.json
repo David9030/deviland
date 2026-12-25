@@ -20,8 +20,8 @@
     "miembrosNombres": [
       "???"
     ],
-    "boveda": 0,
-    "oro": 0,
+    "boveda": 3000000,
+    "oro": 3000000,
     "sublíderes": [],
     "sublideres": []
   },
@@ -35,7 +35,7 @@
     "puntos": 0,
     "pilares": [],
     "fechaCreacion": 1791493635730,
-    "oro": 1000001,
+    "oro": 3000001,
     "exp": 0,
     "nivel": 1,
     "misionActual": {
@@ -49,42 +49,8 @@
     "miembrosNombres": [
       "???"
     ],
-    "boveda": 1000001,
+    "boveda": 3000001,
     "sublíderes": [],
-    "sublideres": []
-  },
-  "liga_1791494122552": {
-    "id": "liga_1791494122552",
-    "nombre": "Valorianssss",
-    "lider": "Kw6utfacM5MTQt4gAAAD",
-    "liderNombre": "Arathor",
-    "miembros": [
-      "Kw6utfacM5MTQt4gAAAD",
-      "GfOyV9QDp4ageV0rAAAF"
-    ],
-    "miembrosNombres": [
-      "Arathor",
-      "Sarth"
-    ],
-    "puntos": 20603,
-    "pilares": [],
-    "fechaCreacion": 1791494122552,
-    "oro": 25509199,
-    "exp": 920,
-    "nivel": 1,
-    "misionActual": {
-      "tipo": "recolectar_mithril",
-      "objetivo": 10,
-      "progreso": 9,
-      "exp": 150,
-      "oro": 1500,
-      "descripcion": "Recolectar 10 de mithril"
-    },
-    "academiaNivel": 2,
-    "boveda": 25459199,
-    "sublíderes": [
-      "EWV1fT3xE0uVdmm_AAAH"
-    ],
     "sublideres": []
   }
 }

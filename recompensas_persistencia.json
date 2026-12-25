@@ -91,17 +91,6 @@
     "totalReclamos": 1,
     "pendiente": null
   },
-  "Arathor": {
-    "racha": 0,
-    "ultimoLogin": 1796673240098,
-    "totalReclamos": 2,
-    "pendiente": {
-      "dia": 1,
-      "oro": 1000,
-      "pociones": 2,
-      "cristanite": 0
-    }
-  },
   "leo": {
     "racha": 0,
     "ultimoLogin": 0,
@@ -125,6 +114,13 @@
     }
   },
   "Lezard": {
+    "racha": 1,
+    "ultimoLogin": 1798111675052,
+    "ultimoDia": "2026-12-24",
+    "totalReclamos": 1,
+    "pendiente": null
+  },
+  "Arathor": {
     "racha": 0,
     "ultimoLogin": 0,
     "ultimoDia": "",

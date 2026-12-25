@@ -1,13 +1,4 @@
 {
-  "Arathor": {
-    "caramelos": 219,
-    "regalosAbiertos": 0,
-    "piezas": {
-      "gorro": 1,
-      "guante": 1,
-      "calcetin": 3
-    }
-  },
   "Roberth": {
     "caramelos": 17,
     "piezas": {
@@ -36,7 +27,16 @@
     "regalosAbiertos": 0
   },
   "Lezard": {
-    "caramelos": 42,
+    "caramelos": 319,
+    "piezas": {
+      "gorro": 0,
+      "guante": 1,
+      "calcetin": 1
+    },
+    "regalosAbiertos": 0
+  },
+  "Arathor": {
+    "caramelos": 0,
     "piezas": {
       "gorro": 0,
       "guante": 0,

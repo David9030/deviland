@@ -3,5 +3,10 @@
     "nombre": "Lezard",
     "slotsDesbloqueados": 18,
     "items": []
+  },
+  "arathor": {
+    "nombre": "Arathor",
+    "slotsDesbloqueados": 18,
+    "items": []
   }
 }

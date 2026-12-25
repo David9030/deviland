@@ -4479,6 +4479,7 @@ class NevadoScene extends Phaser.Scene {
 
         this.nombreAvatar = this.add.text(this.avatar.x, this.avatar.y - 75, pName || '', { fontSize: '12px', fill: '#ffe066', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3 })
             .setOrigin(0.5).setDepth(100000);
+        crearCicloDiaNoche(this);
 
         this.portalVuelta = this.add.circle(1500, 2500, 18, 0x00ff00, 0.8).setDepth(10000);
         this.portalVuelta.setInteractive({ useHandCursor: true });
@@ -5373,6 +5374,7 @@ class NevadoScene extends Phaser.Scene {
     }
 
     update(delta) {
+        actualizarCicloDiaNoche(this);
         if (!this.avatar || !this.avatar.body) return;
         // Skin de tela: se actualiza SIEMPRE y ANTES de los returns tempranos de abajo
         // (casteando / atacando / muerto), porque esos returns la dejaban congelada.
@@ -12063,7 +12065,10 @@ function create() {
 
     window.socket = socket;   // FIX: exponer socket en window para F12
     socket.on('zonasDificultad', (data) => { if (typeof actualizarZonasMinimapa === 'function') actualizarZonasMinimapa(data); });
-    socket.on('connect', () => { socket.emit('solicitarZonasDificultad'); });
+    socket.on('connect', () => {
+        socket.emit('solicitarZonasDificultad');
+        solicitarTiempoMundo();
+    });
     socket.emit('solicitarZonasDificultad');
     registrarEventosElementalesInvocados();
     registrarEventosLobos();
@@ -15437,8 +15442,7 @@ function demonlordEnCamara(margen) {
 }
 socket.on('demonlordAtkVisual', (d) => {
         if (!demonlord_sprite || !demonlord_sprite.active) return;
-        if (demonlord_sprite.estaMuerto) return;   // FIX: ignorar ataque si está muerto
-        if (demonlord_sprite.estaMuerto) return;
+        if (demonlord_sprite.estaMuerto || demonlord_sprite._estaRiendo) return;
         demonlord_sprite.atacando = true;
         demonlord_sprite._ataqueEnCurso = true;
         const ataqueNum = d.tipoAtaque || 1;
@@ -15448,7 +15452,7 @@ socket.on('demonlordAtkVisual', (d) => {
             demonlord_sprite.play(atkKey, true);
             demonlord_sprite.removeAllListeners('animationcomplete');
             demonlord_sprite.once('animationcomplete', () => {
-                if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto) {
+                if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto && !demonlord_sprite._estaRiendo) {
                     demonlord_sprite.atacando = false;
                     demonlord_sprite._ataqueEnCurso = false; demonlord_sprite._ultimoAtaqueFin = Date.now();
                     if (ataqueNum === 2) demonlord_sprite.clearTint();
@@ -15458,7 +15462,7 @@ socket.on('demonlordAtkVisual', (d) => {
             });
         }
                 currentScene.time.delayedCall(1500, () => {
-                    if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto) {
+                    if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto && !demonlord_sprite._estaRiendo) {
                         demonlord_sprite.atacando = false;
                         demonlord_sprite._ataqueEnCurso = false;
                     }
@@ -15473,7 +15477,7 @@ socket.on('demonlordAtkVisual', (d) => {
     // ═══════════════════════════════════════════════════════════════
     socket.on('demonlordStateUpdate', (data) => {
         if (!demonlord_sprite || !demonlord_sprite.active) return;
-        if (demonlord_sprite.estaMuerto) return;
+        if (demonlord_sprite.estaMuerto || demonlord_sprite._estaRiendo) return;
         if (demonlord_sprite._hellFrameCongelado) return;   // bloquear durante Hell
 
         const dir = demonlord_sprite.cDir || 'Abajo';
@@ -15496,7 +15500,7 @@ socket.on('demonlordAtkVisual', (d) => {
                 demonlord_sprite.play(atkKey, true);
                 demonlord_sprite.removeAllListeners('animationcomplete');
                 demonlord_sprite.once('animationcomplete', () => {
-                    if (!demonlord_sprite || !demonlord_sprite.active || demonlord_sprite.estaMuerto) return;
+                    if (!demonlord_sprite || !demonlord_sprite.active || demonlord_sprite.estaMuerto || demonlord_sprite._estaRiendo) return;
                     demonlord_sprite.atacando = false;
                     demonlord_sprite._ataqueEnCurso = false;
                     demonlord_sprite._ultimoAtaqueFin = Date.now();
@@ -15504,7 +15508,7 @@ socket.on('demonlordAtkVisual', (d) => {
                     if (currentScene.anims.exists(idleKey)) demonlord_sprite.play(idleKey, true);
                 });
                 currentScene.time.delayedCall(800, () => {
-                    if (!demonlord_sprite || !demonlord_sprite.active || demonlord_sprite.estaMuerto) return;
+                    if (!demonlord_sprite || !demonlord_sprite.active || demonlord_sprite.estaMuerto || demonlord_sprite._estaRiendo) return;
                     if (demonlord_sprite._ataqueEnCurso) {
                         demonlord_sprite.atacando = false;
                         demonlord_sprite._ataqueEnCurso = false;
@@ -15541,10 +15545,17 @@ socket.on('demonlordAtkVisual', (d) => {
         }
     });
     // ═══════════════════════════════════════════════════════════════
-    socket.on('demonlordState', (d) => { demonlordHP = d.hp; demonlordMaxHP = d.maxHp || 25000; actualizarDemonlordHPBar(); if (!d.isAlive) demonlord_sprite.setVisible(false); else demonlord_sprite.setVisible(true); });
-    socket.on('demonlordMoved', (data) => {
+    socket.on('demonlordState', (d) => {
+        demonlordHP = d.hp;
+        demonlordMaxHP = d.maxHp;
+        actualizarDemonlordHPBar();
         if (!demonlord_sprite) return;
-        if (demonlord_sprite._hellFrameCongelado) return;
+        if (!d.isAlive || d.hp <= 0) morirDemonlordVisual(d);
+        else if (!demonlord_sprite.estaMuerto) demonlord_sprite.setVisible(true);
+    });
+    socket.on('demonlordMoved', (data) => {
+        if (!demonlord_sprite || !demonlord_sprite.active || demonlord_sprite.estaMuerto) return;
+        if (demonlord_sprite._hellFrameCongelado || demonlord_sprite._estaRiendo) return;
         
         // FIX ANTI-CONGELAMIENTO: si quedó "atacando" colgado > 3s, liberar
         if (demonlord_sprite.atacando) {
@@ -15587,7 +15598,7 @@ socket.on('demonlordAtkVisual', (d) => {
     socket.on('demonlordAttackMiss', (data) => { if (!currentScene) return; if (data.targetId === socket.id && player && player.isAlive) { crearTextoDmg(currentScene, player.x, player.y - 30, "MISS", "#ffff00", "14px"); } });
 
     socket.on('demonlordLanzaFlama', (data) => {
-        if (!currentScene || !demonlord_sprite) return;
+        if (!currentScene || !demonlord_sprite || demonlord_sprite.estaMuerto || demonlord_sprite._estaRiendo) return;
         if (currentScene.anims.exists('dl_ataque1_' + data.dir)) { demonlord_sprite.play('dl_ataque1_' + data.dir, true); }
         const flama = currentScene.add.sprite(data.origenX, data.origenY, 'flama_1');
         flama.setScale(2.5);
@@ -15602,7 +15613,7 @@ socket.on('demonlordAtkVisual', (d) => {
     // HECHIZO DEL DEMONLORD: casteo (marca en el suelo)
     socket.on('demonlordHechizoCasteo', (data) => {
         if (!currentScene) return;
-        if (demonlord_sprite && demonlord_sprite.estaMuerto) return;
+        if (!demonlord_sprite || demonlord_sprite.estaMuerto || demonlord_sprite._estaRiendo) return;
         // FIX: marcar que está casteando (para que la risa no lo corte)
         demonlord_sprite._demonlordCasteando = true;
         window._demonlordCasteando = true;
@@ -15615,7 +15626,7 @@ socket.on('demonlordAtkVisual', (d) => {
                 demonlord_sprite.play(castKey, true);
                 demonlord_sprite.removeAllListeners('animationcomplete');
                 demonlord_sprite.once('animationcomplete', () => {
-                    if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto) {
+                    if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto && !demonlord_sprite._estaRiendo) {
                         demonlord_sprite.atacando = false;
                         demonlord_sprite._ataqueEnCurso = false;
                         const idleKey = `dl_idle_${demonlord_sprite.cDir || 'Abajo'}`;
@@ -15624,7 +15635,7 @@ socket.on('demonlordAtkVisual', (d) => {
                 });
                 // Fallback: si animationcomplete no se dispara, forzar a los 1.5s
                 currentScene.time.delayedCall(1500, () => {
-                    if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto && demonlord_sprite._ataqueEnCurso) {
+                    if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto && !demonlord_sprite._estaRiendo && demonlord_sprite._ataqueEnCurso) {
                         demonlord_sprite.atacando = false;
                         demonlord_sprite._ataqueEnCurso = false;
                         const idleKey = `dl_idle_${demonlord_sprite.cDir || 'Abajo'}`;
@@ -15633,7 +15644,7 @@ socket.on('demonlordAtkVisual', (d) => {
                 });
             }
                 currentScene.time.delayedCall(1500, () => {
-                    if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto) {
+                    if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto && !demonlord_sprite._estaRiendo) {
                         demonlord_sprite.atacando = false;
                         demonlord_sprite._ataqueEnCurso = false;
                     }
@@ -15662,7 +15673,7 @@ socket.on('demonlordAtkVisual', (d) => {
 
     // HECHIZO DEL DEMONLORD: explosión (fuego + daño)
     socket.on('demonlordHechizoExplosion', (data) => {
-        if (!currentScene) return;
+        if (!currentScene || !demonlord_sprite || demonlord_sprite.estaMuerto) return;
         const { x, y, radio } = data;
         // FIX: limpiar flags de casteo
         if (demonlord_sprite) {
@@ -15729,83 +15740,51 @@ socket.on('demonlordAtkVisual', (d) => {
 // RISADEMONLORD: cuando mata a un jugador
     // RISADEMONLORD: el Demonlord se ríe, queda quieto y vuelve a idle
     socket.on('demonlordRisa', (data) => {
-        if (!currentScene || !demonlord_sprite || !demonlord_sprite.active) return;
-
-        // Si ya está riendo, no reiniciar
-        if (demonlord_sprite._estaRiendo) return;
-
-        // Solo reírse si NO está ocupado
-        if (demonlord_sprite.atacando && !demonlord_sprite._estaRiendo) {
-            // Si está atacando, ignorar la risa (para no cortar el ataque)
-            if (!demonlord_sprite._ataqueEnCurso) return;
-        }
-        if (window._demonlordCasteando || demonlord_sprite._demonlordCasteando) return;
-
-        // Verificar si hay otros jugadores cerca (si hay, no se ríe)
-        if (window.otherPlayers) {
-            const jugadoresCerca = window.otherPlayers.getChildren().filter(o => {
-                if (!o.active || o.isDead) return false;
-                const dist = Phaser.Math.Distance.Between(data.x, data.y, o.x, o.y);
-                return dist < 400;
-            });
-            if (jugadoresCerca.length > 0) return;
-        }
-
-        // Sonido de risa (solo si el Demonlord está cerca)
-        reproducirSonidoPosicional('risademonlord', data.x, data.y, window.volumenFX * 1.2);
-
-        // Animación de risa (dl_laugh_*)
-        demonlord_sprite._estaRiendo = true;
-        demonlord_sprite._ultimoAtaqueFin = Date.now() + 3000;
-        demonlord_sprite._estabaAtacando = demonlord_sprite.atacando;
-        demonlord_sprite.atacando = true;   // bloquear movimiento
-
-        // Detener movimiento físico
-        if (demonlord_sprite.body) {
-            demonlord_sprite.body.setVelocity(0, 0);
-        }
-
-        const dirRisa = demonlord_sprite.cDir || 'Abajo';
+        const sprite = demonlord_sprite;
+        if (!currentScene || !sprite || !sprite.active || sprite.estaMuerto || sprite._estaRiendo) return;
+        sprite.removeAllListeners('animationcomplete');
+        sprite._estaRiendo = true;
+        sprite.atacando = true;
+        sprite._ataqueEnCurso = false;
+        sprite._demonlordCasteando = false;
+        sprite._hellFrameCongelado = false;
+        window._demonlordCasteando = false;
+        if (window._hellDescongelarTimer) clearTimeout(window._hellDescongelarTimer);
+        window._hellDescongelarTimer = null;
+        if (sprite.body) sprite.body.setVelocity(0, 0);
+        sprite.anims.timeScale = 1;
+        sprite.anims.resume();
+        const dirRisa = data.dir || sprite.cDir || 'Abajo';
         const laughKey = `dl_laugh_${dirRisa}`;
-
-        if (currentScene.anims.exists(laughKey)) {
-            demonlord_sprite.play(laughKey, true);
-
-            // Al terminar la risa (dura ~2s), volver a idle
-            demonlord_sprite.once('animationcomplete', () => {
-                if (!demonlord_sprite || !demonlord_sprite.active) return;
-                demonlord_sprite._estaRiendo = false;
-                demonlord_sprite.atacando = false;
-                const idleKey = `dl_idle_${dirRisa}`;
-                if (currentScene.anims.exists(idleKey)) {
-                    demonlord_sprite.play(idleKey, true);
-                }
-            });
-
-            // Fallback: si algo falla con animationcomplete, cortar a los 3s
-            currentScene.time.delayedCall(3000, () => {
-                if (!demonlord_sprite || !demonlord_sprite.active) return;
-                if (demonlord_sprite._estaRiendo) {
-                    demonlord_sprite._estaRiendo = false;
-                    demonlord_sprite.atacando = false;
-                    const idleKey = `dl_idle_${dirRisa}`;
-                    if (currentScene.anims.exists(idleKey)) {
-                        demonlord_sprite.play(idleKey, true);
-                    }
-                }
-            });
+        if (currentScene.anims.exists(laughKey)) sprite.play(laughKey, true);
+        const terminar = () => {
+            if (sprite !== demonlord_sprite || !sprite.active || sprite.estaMuerto || sprite._finRisa !== terminar) return;
+            if (sprite._sonidoRisa) {
+                sprite._sonidoRisa.off('complete', terminar);
+                sprite._sonidoRisa.off('stop', terminar);
+                sprite._sonidoRisa = null;
+            }
+            sprite._finRisa = null;
+            sprite._estaRiendo = false;
+            sprite.atacando = false;
+            sprite._ataqueEnCurso = false;
+            sprite._ultimoAtaqueFin = Date.now();
+            const idleKey = `dl_idle_${dirRisa}`;
+            if (currentScene.anims.exists(idleKey)) sprite.play(idleKey, true);
+        };
+        sprite._finRisa = terminar;
+        const sonido = reproducirSonidoPosicional('risademonlord', data.x, data.y, window.volumenFX * 1.2);
+        sprite._sonidoRisa = sonido;
+        if (sonido && sonido.isPlaying) {
+            sonido.once('complete', terminar);
+            sonido.once('stop', terminar);
         } else {
-            // Fallback: si no existe la animación, solo bloquear por 2s
-            currentScene.time.delayedCall(2000, () => {
-                if (!demonlord_sprite || !demonlord_sprite.active) return;
-                demonlord_sprite._estaRiendo = false;
-                demonlord_sprite.atacando = false;
-            });
+            currentScene.time.delayedCall(data.duracion, terminar);
         }
     });
 // HELL IN THE EARTH: marcas (10 círculos aleatorios)
     socket.on('demonlordHellInTheEarthMarcas', (data) => {
-    if (!currentScene) return;
+    if (!currentScene || !demonlord_sprite || demonlord_sprite.estaMuerto || demonlord_sprite._estaRiendo) return;
 
     // FIX: congelar Demonlord en ultimo frame de dl_ataque2_* (pose de casteo)
     if (demonlord_sprite) {
@@ -15829,7 +15808,7 @@ socket.on('demonlordAtkVisual', (d) => {
             // Descongelar 0.5s ANTES de que termine la última flama
             if (window._hellDescongelarTimer) clearTimeout(window._hellDescongelarTimer);
             window._hellDescongelarTimer = setTimeout(() => {
-                if (demonlord_sprite && demonlord_sprite.active && demonlord_sprite._hellFrameCongelado) {
+                if (demonlord_sprite && demonlord_sprite.active && !demonlord_sprite.estaMuerto && !demonlord_sprite._estaRiendo && demonlord_sprite._hellFrameCongelado) {
                     demonlord_sprite._hellFrameCongelado = false;
                     demonlord_sprite.atacando = false;
                     demonlord_sprite._ataqueEnCurso = false;
@@ -15904,7 +15883,7 @@ socket.on('demonlordAtkVisual', (d) => {
 
     // HELL IN THE EARTH: explosión (15 flamas)
     socket.on('demonlordHellInTheEarthExplosion', (data) => {
-    if (!currentScene) return;
+    if (!currentScene || !demonlord_sprite || demonlord_sprite.estaMuerto) return;
     const { flamas, radio } = data;
 
     // FIX: NO descongelar acá. El timer del cliente (creado en marcas) lo hace a los 2600ms
@@ -15969,86 +15948,81 @@ socket.on('demonlordAtkVisual', (d) => {
         currentScene.cameras.main.flash(300, 255, 100, 0, false);
         mostrarMensaje(data.hipnotizado ? '¡Las 15 flamas del Demonlord hipnotizado arrasaron a tus enemigos!' : '¡LAS 15 flamas EXPLOTARON!', data.hipnotizado ? 'info' : 'error');
     });
-socket.on('demonlordDeath', (data) => {
-        if (data && Array.isArray(data.attackers) && data.attackers.includes(socket.id)) progresoNpcMision(tipoProgresoMision('demonlord'), 1);
-        // FIX: limpiar TODOS los flags al morir
-        if (demonlord_sprite) {
-            demonlord_sprite.atacando = false;
-            demonlord_sprite._ataqueEnCurso = false;
-            demonlord_sprite._estaRiendo = false;
-            demonlord_sprite._demonlordCasteando = false;
-            demonlord_sprite._hellFrameCongelado = false;
-            demonlord_sprite.estaMuerto = true;   // FIX: marca de muerto para que nada vuelva a idle
+    function limpiarEfectosDemonlord() {
+        if (window._hellDescongelarTimer) clearTimeout(window._hellDescongelarTimer);
+        window._hellDescongelarTimer = null;
+        const efectos = [...(window._hellMarcas || []), ...(window._marcasHechizoActivas || []).map(item => item.sprite), ...(window._flamasHellActivas || []).map(item => item.sprite), window._marcaHechizoDemonlord];
+        efectos.forEach(sprite => {
+            if (!sprite || !sprite.active) return;
+            currentScene.tweens.killTweensOf(sprite);
+            sprite.destroy();
+        });
+        window._hellMarcas = [];
+        window._hellMarcasExpira = 0;
+        window._hellMarcasCreadas = 0;
+        window._marcasHechizoActivas = [];
+        window._flamasHellActivas = [];
+        window._marcaHechizoDemonlord = null;
+    }
+    function morirDemonlordVisual(data) {
+        const sprite = demonlord_sprite;
+        if (!currentScene || !sprite || !sprite.active || sprite.estaMuerto) return;
+        sprite.estaMuerto = true;
+        sprite.atacando = false;
+        sprite._ataqueEnCurso = false;
+        sprite._estaRiendo = false;
+        if (sprite._sonidoRisa && sprite._finRisa) {
+            sprite._sonidoRisa.off('complete', sprite._finRisa);
+            sprite._sonidoRisa.off('stop', sprite._finRisa);
         }
+        sprite._finRisa = null;
+        if (sprite._sonidoRisa && sprite._sonidoRisa.isPlaying) sprite._sonidoRisa.stop();
+        sprite._sonidoRisa = null;
+        sprite._demonlordCasteando = false;
+        sprite._hellFrameCongelado = false;
+        sprite._hellActivo = false;
+        sprite.estaCongelado = false;
         window._demonlordCasteando = false;
-        // Sonido de muerte del Demonlord (solo si está cerca)
-        if (demonlord_sprite && demonlord_sprite.active) {
-            reproducirSonidoPosicional('demonlordmuere', demonlord_sprite.x, demonlord_sprite.y, window.volumenFX);
+        if (window.estadosCongelados) delete window.estadosCongelados.demonlord;
+        limpiarEfectosDemonlord();
+        demonlordHP = 0;
+        actualizarDemonlordHPBar();
+        sprite.setPosition(data.x, data.y).setVisible(true).clearTint();
+        sprite.cDir = data.dir || sprite.cDir || 'Abajo';
+        if (sprite.body) { sprite.body.setVelocity(0, 0); sprite.body.enable = false; }
+        sprite.removeAllListeners('animationcomplete');
+        sprite.anims.timeScale = 1;
+        sprite.anims.resume();
+        reproducirSonidoPosicional('demonlordmuere', sprite.x, sprite.y, window.volumenFX);
+        const deathKey = `dl_death_${sprite.cDir}`;
+        if (currentScene.anims.exists(deathKey)) {
+            sprite.play(deathKey, true);
+            sprite.once('animationcomplete', () => {
+                if (sprite.active && sprite.estaMuerto) sprite.anims.pause();
+            });
         }
- 
-        if (demonlord_sprite && demonlord_sprite.active) {
-            demonlord_sprite.atacando = true;
-            if (demonlord_sprite.body) { demonlord_sprite.body.setVelocity(0, 0); demonlord_sprite.body.enable = false; }
-            // FIX: limpiar listeners viejos (risa/ataques) para que no vuelvan a idle sobre el cadáver
-            demonlord_sprite.removeAllListeners('animationcomplete');
-            const deathKey = `dl_death_${demonlord_sprite.cDir || 'Abajo'}`;
-            if (currentScene.anims.exists(deathKey)) {
-                demonlord_sprite.play(deathKey, true);
-                demonlord_sprite.once('animationcomplete', () => {
-                    if (demonlord_sprite && demonlord_sprite.active) {
-                        if (currentScene) {
-                            currentScene.time.delayedCall(3000, () => {
-                                if (demonlord_sprite && demonlord_sprite.active) {
-                                    demonlord_sprite.setVisible(false);
-                                    demonlord_sprite.atacando = false;
-                                    if (demonlord_sprite.body) demonlord_sprite.body.enable = true;
-                                }
-                            });
-                        }
-                    }
-                });
-            } else {
-                if (currentScene) {
-                    currentScene.time.delayedCall(3000, () => {
-                        if (demonlord_sprite && demonlord_sprite.active) {
-                            demonlord_sprite.setVisible(false);
-                            demonlord_sprite.atacando = false;
-                            if (demonlord_sprite.body) demonlord_sprite.body.enable = true;
-                        }
-                    });
-                }
-            }
-        }
-        crearTextoDmg(this, data.x, data.y, "VENCIDO", "#fff", "22px"); 
+        crearTextoDmg(currentScene, data.x, data.y, 'VENCIDO', '#fff', '22px');
+    }
+    socket.on('demonlordDeath', (data) => {
+        if (data && Array.isArray(data.attackers) && data.attackers.includes(socket.id)) progresoNpcMision(tipoProgresoMision('demonlord'), 1);
+        morirDemonlordVisual(data);
     });
     socket.on('demonlordRespawn', (data) => {
         if (!demonlord_sprite) return;
-        // FIX: limpiar marcas huérfanas al respawnear
-        if (window._hellMarcas && window._hellMarcas.length > 0) {
-            window._hellMarcas.forEach(m => {
-                if (m && m.active) {
-                    if (currentScene) currentScene.tweens.killTweensOf(m);
-                    m.destroy();
-                }
-            });
-            window._hellMarcas = [];
-            window._hellMarcasExpira = 0;
-            window._hellMarcasCreadas = 0;
+        limpiarEfectosDemonlord();
+        demonlord_sprite.removeAllListeners('animationcomplete');
+        if (demonlord_sprite._sonidoRisa && demonlord_sprite._finRisa) {
+            demonlord_sprite._sonidoRisa.off('complete', demonlord_sprite._finRisa);
+            demonlord_sprite._sonidoRisa.off('stop', demonlord_sprite._finRisa);
         }
-        if (window._marcaHechizoDemonlord && window._marcaHechizoDemonlord.active) {
-            if (currentScene) currentScene.tweens.killTweensOf(window._marcaHechizoDemonlord);
-            window._marcaHechizoDemonlord.destroy();
-            window._marcaHechizoDemonlord = null;
-        }
-        if (window._marcasHechizoActivas) {
-            window._marcasHechizoActivas.forEach(item => {
-                if (item && item.sprite && item.sprite.active) {
-                    if (currentScene) currentScene.tweens.killTweensOf(item.sprite);
-                    item.sprite.destroy();
-                }
-            });
-            window._marcasHechizoActivas = [];
-        }
+        demonlord_sprite._finRisa = null;
+        if (demonlord_sprite._sonidoRisa && demonlord_sprite._sonidoRisa.isPlaying) demonlord_sprite._sonidoRisa.stop();
+        demonlord_sprite._sonidoRisa = null;
+        demonlord_sprite.anims.timeScale = 1;
+        demonlord_sprite.anims.resume();
+        demonlord_sprite.cDir = data.dir;
+        demonlord_sprite._hellFrameCongelado = false;
+        demonlord_sprite._hellActivo = false;
         demonlord_sprite.setPosition(data.x, data.y);
         demonlord_sprite.setVisible(true);
         demonlord_sprite.clearTint();
@@ -16838,6 +16812,24 @@ const CICLO_NOCHE_MS    = 10 * 60 * 1000; // 10 min de noche plena
 const CICLO_TRANS_MS    = 60 * 1000;      // 1 min de atardecer y 1 min de amanecer
 const CICLO_OSCURIDAD   = 0.96;           // opacidad máxima del velo nocturno (noche casi total)
 const CICLO_COLOR_NOCHE = 0x070b1e;       // azul muy oscuro
+const relojMundo = { servidor: null, local: 0 };
+
+function solicitarTiempoMundo() {
+    if (typeof socket === 'undefined' || !socket || !socket.connected) return;
+    const conexion = socket;
+    const enviado = performance.now();
+    conexion.emit('sincronizarTiempoMundo', (tiempoServidor) => {
+        if (conexion !== socket || !conexion.connected || !Number.isFinite(tiempoServidor)) return;
+        const recibido = performance.now();
+        relojMundo.servidor = tiempoServidor + (recibido - enviado) / 2;
+        relojMundo.local = recibido;
+    });
+}
+
+setInterval(solicitarTiempoMundo, 30000);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) solicitarTiempoMundo();
+});
 
 // Farol: texturas generadas (hueco de luz + brillo cálido).
 const DN_HALO_TEX = 'dn_halo_noche';
@@ -16881,7 +16873,7 @@ function crearTexturasFarol(escena) {
 }
 
 function crearCicloDiaNoche(escena) {
-    if (!escena || escena._dnOverlay) return;
+    if (!escena || escena._dnOverlay?.active) return;
     const w = escena.scale.width, h = escena.scale.height;
     // Velo oscuro (SIN farol): cubre toda la pantalla.
     escena._dnOverlay = escena.add.rectangle(w / 2, h / 2, w * 3, h * 3, CICLO_COLOR_NOCHE, 1)
@@ -16903,18 +16895,18 @@ function crearCicloDiaNoche(escena) {
         .setAlpha(0)
         .setVisible(false);
 
-    escena._dnMs = 0;
+    escena._dnRemotos = [];
     escena._dnFase = null;
-    actualizarCicloDiaNoche(escena, 0);
+    actualizarCicloDiaNoche(escena);
 }
 
-function actualizarCicloDiaNoche(escena, delta) {
+function actualizarCicloDiaNoche(escena) {
     const velo = escena._dnOverlay;
-    if (!velo || !velo.active) return;
-    escena._dnMs = (escena._dnMs || 0) + (delta || 0);
+    if (!velo || !velo.active || relojMundo.servidor === null) return;
 
     const TOTAL = CICLO_DIA_MS + CICLO_TRANS_MS + CICLO_NOCHE_MS + CICLO_TRANS_MS;
-    let t = escena._dnMs % TOTAL;
+    const tiempoMundo = relojMundo.servidor + performance.now() - relojMundo.local;
+    let t = tiempoMundo % TOTAL;
     let oscuridad, fase;
     if (t < CICLO_DIA_MS) {                       // día pleno
         oscuridad = 0; fase = 'dia';
@@ -16928,7 +16920,8 @@ function actualizarCicloDiaNoche(escena, delta) {
     }
 
     const noche = oscuridad * CICLO_OSCURIDAD;
-    const conFarol = (typeof player !== 'undefined' && player && player.active) ? jugadorTieneFarol() : false;
+    const personaje = escena.avatar || player;
+    const conFarol = personaje && personaje.active ? jugadorTieneFarol() : false;
 
     // Sin farol → velo plano (noche total). Con farol → el halo hace de velo con hueco.
     velo.setAlpha(conFarol ? 0 : noche);
@@ -16940,10 +16933,10 @@ function actualizarCicloDiaNoche(escena, delta) {
         // El halo debe cubrir la pantalla desde donde esté el jugador; el tamaño
         // se compensa con el zoom para que la luz no cambie de tamaño al hacer zoom.
         const size = (2.2 * diag) / cam.zoom;
-        luz.setVisible(true).setPosition(player.x, player.y).setDisplaySize(size, size).setAlpha(noche);
+        luz.setVisible(true).setPosition(personaje.x, personaje.y).setDisplaySize(size, size).setAlpha(noche);
         if (glow) {
             const d = (cam.width * 0.34) / cam.zoom;   // brillo cálido ≈ 1/3 del ancho de pantalla
-            glow.setVisible(true).setPosition(player.x, player.y).setDisplaySize(d, d).setAlpha(noche);
+            glow.setVisible(true).setPosition(personaje.x, personaje.y).setDisplaySize(d, d).setAlpha(noche);
         }
     } else {
         if (luz) luz.setVisible(false);
@@ -16955,10 +16948,11 @@ function actualizarCicloDiaNoche(escena, delta) {
     // aunque el otro no sea de tu team, y combina bien con el velo/halo propio.
     const remotos = escena._dnRemotos || (escena._dnRemotos = []);
     let nRemotos = 0;
-    if (noche > 0.004 && typeof otherPlayers !== 'undefined' && otherPlayers && otherPlayers.getChildren) {
+    const jugadoresRemotos = escena.jugadoresNevado ? Object.values(escena.jugadoresNevado) : (otherPlayers ? otherPlayers.getChildren() : []);
+    if (noche > 0.004) {
         const cam = escena.cameras.main;
         const dR = (cam.width * 0.34) / cam.zoom;   // mismo brillo cálido que el farol local
-        otherPlayers.getChildren().forEach(o => {
+        jugadoresRemotos.forEach(o => {
             if (!o || !o.active || !o.farol || o.isDead) return;
             let g = remotos[nRemotos];
             if (!g) {
@@ -16989,7 +16983,7 @@ function update(time, delta) {
 
     // Ciclo día/noche: el velo oscuro avanza SIEMPRE (aunque estés muerto,
     // atacando o casteando), por eso va antes de los returns tempranos de abajo.
-    actualizarCicloDiaNoche(currentScene, delta);
+    actualizarCicloDiaNoche(currentScene);
 
     actualizarVisualGritoGuerra(currentScene);
     if (window._nombreLocal && window._nombreLocal.active && player && player.active) {
@@ -19813,9 +19807,9 @@ const MINIMAPA_COLORES = {
     amarillo: { r: 255, g: 220, b: 92 }
 };
 const MINIMAPA_NOMBRES_ZONA = {
-    rojo:     { nombre: 'ZONA ROJA',     pct: 1000 },
-    naranja:  { nombre: 'ZONA NARANJA',  pct: 500 },
-    amarillo: { nombre: 'ZONA AMARILLA', pct: 250 }
+    rojo:     { nombre: 'ZONA ROJA',     pct: 50 },
+    naranja:  { nombre: 'ZONA NARANJA',  pct: 25 },
+    amarillo: { nombre: 'ZONA AMARILLA', pct: 10 }
 };
 const minimapa = { abierto: false, zoom: 1, zonas: { principal: [], nevado: [] }, canvas: null, ctx: null, zonaActual: null, zonaActualMapa: null, ultimoChequeoAlerta: 0, ultimaAlerta: -99999 };
 

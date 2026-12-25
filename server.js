@@ -122,7 +122,7 @@ function calcularCostoTech(nivelActual) {
 
 const CONFIG = {
     PORT: 10000,
-    DEMONLORD: { MAX_HP: 25000, RESPAWN_TIME: 50000, SPEED: 6, SPEED_RUN: 12, ATTACK_COOLDOWN: 2000, ATTACK_DAMAGE: 420, SPELL_DAMAGE: 520, VISION_RANGE: 450, EXP: 500 },
+    DEMONLORD: { MAX_HP: 25000, RESPAWN_TIME: 50000, SPEED: 6, SPEED_RUN: 12, ATTACK_COOLDOWN: 2000, ATTACK_DAMAGE: 420, SPELL_DAMAGE: 520, VISION_RANGE: 450, EXP: 500, RISA_MS: 3344 },
     SKELETON: { MAX_HP: 200, RESPAWN_TIME: 5000, SPEED: 6, ATTACK_COOLDOWN: 1000, ATTACK_DAMAGE: 30, VISION_RANGE: 400, EXP: 50, DEFENSE: 0, ALLY_CHASE_RANGE: 500, ALLY_LEASH_RANGE: 650, ALLY_RETURN_DISTANCE: 100, ALLY_RETURN_SPEED_MULTIPLIER: 3 },
     NECROMANCER: { FURIA_DURATION: 2000, FURIA_MULTIPLIER: 2 },
     ELEMENTAL: { MAX_HP: 3900, RESPAWN_TIME: 14000, SPEED: 8, ATTACK_COOLDOWN: 1100, ATTACK_DAMAGE: 210, VISION_RANGE: 650, EXP: 260, CANTIDAD: 14, STAKE_COOLDOWN: 4200, STAKE_MIN_RANGE: 130, STAKE_DAMAGE: 180, STAKE_TRAVEL_MS: 520, STAKE_HIT_RADIUS: 28, ORO_MIN: 40, ORO_MAX: 95 },
@@ -271,13 +271,13 @@ function posicionSpawnEnemigo() {
 }
 
 // ═══ ZONAS DE DIFICULTAD NÓMADAS (círculos que se pasean por cada mapa) ═══
-// rojo: +1000% stats enemigos (área grande) | naranja: +500% | amarillo: +250%
+// rojo: +50% stats enemigos (área grande) | naranja: +25% | amarillo: +10%
 const CONFIG_ZONAS_DIFICULTAD = {
     tam: 3000,
     tipos: {
-        rojo:     { bonus: 10.00, radio: 500, velocidad: 10 },
-        naranja:  { bonus: 5.00, radio: 360, velocidad: 14 },
-        amarillo: { bonus: 2.50, radio: 250, velocidad: 18 }
+        rojo:     { bonus: 0.50, radio: 500, velocidad: 10 },
+        naranja:  { bonus: 0.25, radio: 360, velocidad: 14 },
+        amarillo: { bonus: 0.10, radio: 250, velocidad: 18 }
     },
     cantidad: { rojo: 1, naranja: 2, amarillo: 2 }
 };
@@ -382,6 +382,7 @@ setInterval(() => {
 // Daño de salida y defensa se aplican en el momento del golpe; aquí se reescala
 // maxHp/hp al entrar/salir de una zona (los clientes ven la barra de vida más larga).
 function escalaZonaStatsEnemigo(e, mapa) {
+    if (!e.isAlive || !(e.hp > 0)) return;
     const m = multZonaDificultad(e.x, e.y, mapa);
     if (!e._baseZona) e._baseZona = { maxHp: e.maxHp };
     if (m === e._multZona) return;
@@ -390,14 +391,15 @@ function escalaZonaStatsEnemigo(e, mapa) {
     if (!e._baseZona.maxHp) return;
     const nuevoMax = Math.floor(e._baseZona.maxHp * m);
     const ratio = m / prev;
-    e.hp = Math.max(1, Math.min(nuevoMax, Math.floor((e.hp || nuevoMax) * ratio)));
+    e.hp = Math.max(1, Math.min(nuevoMax, Math.floor(e.hp * ratio)));
     e.maxHp = nuevoMax;
 }
 setInterval(() => {
     esqueletos.forEach(e => { if (e.isAlive && !e.isAlly) escalaZonaStatsEnemigo(e, e.mapa || 'principal'); });
     invocadores.forEach(i => { if (i.isAlive) escalaZonaStatsEnemigo(i, 'principal'); });
     elementales.forEach(el => { if (el.isAlive) escalaZonaStatsEnemigo(el, 'nevado'); });
-    if (demonlord.isAlive) escalaZonaStatsEnemigo(demonlord, 'principal');
+    if (!(demonlord.hp > 0)) morirDemonlord();
+    if (demonlord.isAlive && demonlord.hp > 0) escalaZonaStatsEnemigo(demonlord, 'principal');
 }, 500);
 
 let players = {};
@@ -1620,7 +1622,7 @@ function aplicarDanoReflejado(atacanteId, dano, victimaId) {
     dano = Math.floor(dano);
     if (dano <= 0 || !atacanteId) return;
     if (atacanteId === 'demonlord') {
-        if (demonlord && demonlord.isAlive) { demonlord.hp = Math.max(0, demonlord.hp - dano); io.emit('enemyDamaged', { id: 'demonlord', x: Math.round(demonlord.x), y: Math.round(demonlord.y), dmg: dano, hp: demonlord.hp }); }
+        if (demonlord && demonlord.isAlive) { demonlord.hp = Math.max(0, demonlord.hp - dano); io.emit('enemyDamaged', { id: 'demonlord', x: Math.round(demonlord.x), y: Math.round(demonlord.y), dmg: dano, hp: demonlord.hp, maxHp: demonlord.maxHp }); morirDemonlord(victimaId); }
         return;
     }
     const esq = esqueletos.find(e => e.id === atacanteId && e.isAlive);
@@ -4406,7 +4408,8 @@ function aplicarMaldicionAEnemigo(objetivo, ownerId) {
     if (perdida > 0) {
         if (objetivo.id === 'demonlord') {
             demonlord.hp = Math.max(0, demonlord.hp - perdida);
-            io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: perdida, tipo: 'maldicion' });
+            io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: perdida, hp: demonlord.hp, maxHp: demonlord.maxHp, tipo: 'maldicion' });
+            morirDemonlord(ownerId);
         } else if (invocadores.some(i => i.id === objetivo.id)) {
             daniarInvocador(objetivo.id, perdida, ownerId);
         } else {
@@ -4911,9 +4914,53 @@ function posicionEnemigoLobo(o) {
     return null;
 }
 
-// Daño del lobo al Demonlord: aplica daño, registra al Cazador como atacante y maneja muerte/respawn.
+function morirDemonlord(atacanteId) {
+    if (!demonlord.isAlive || demonlord.hp > 0) return;
+    if (atacanteId && !demonlord.attackers.includes(atacanteId)) demonlord.attackers.push(atacanteId);
+    demonlord.hp = 0;
+    demonlord.isAlive = false;
+    demonlord.muerteTimestamp = Date.now();
+    demonlord.casteandoHechizo = false;
+    demonlord._atacandoServer = false;
+    demonlord._estaRiendoServer = false;
+    demonlord._risaHasta = 0;
+    demonlord._hellActivo = false;
+    demonlord._corriendoHasta = 0;
+    demonlord.currentTarget = null;
+    delete estadosAlterados.demonlord;
+    const attackers = demonlord.attackers.slice();
+    io.emit('demonlordDeath', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, attackers });
+    registrarMuerteDemonlord();
+    attackers.forEach(a => darExpAJugadorYEquipo(a, expZonaDemonlord()));
+    setTimeout(() => {
+        Object.assign(demonlord, {
+            hp: CONFIG.DEMONLORD.MAX_HP, maxHp: CONFIG.DEMONLORD.MAX_HP,
+            _multZona: 1, _baseZona: null, isAlive: true, x: 2000, y: 2600,
+            dir: 'Abajo', attackers: [], currentTarget: null, attackCooldown: 0,
+            isAttacking: false, casteandoHechizo: false, _atacandoServer: false,
+            _estaRiendoServer: false, _risaHasta: 0, _hellActivo: false,
+            _corriendoHasta: 0, _runCooldown: 0, hechizoCooldown: 0,
+            flamaCooldown: 0, flamaExtCooldown: 0, debilidadHasta: 0,
+            aturdido: false, congelado: false, hipnotizadoHasta: 0,
+            hipnotizadoOwnerId: null, suenoHasta: 0, cegueraHasta: 0,
+            buffs: {}, muerteTimestamp: null
+        });
+        escalaZonaStatsEnemigo(demonlord, 'principal');
+        io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, hp: demonlord.hp, maxHp: demonlord.maxHp });
+    }, CONFIG.DEMONLORD.RESPAWN_TIME);
+}
+
+function reirDemonlord() {
+    if (!demonlord.isAlive || !(demonlord.hp > 0) || demonlord._estaRiendoServer) return;
+    demonlord._estaRiendoServer = true;
+    demonlord._risaHasta = Date.now() + CONFIG.DEMONLORD.RISA_MS;
+    demonlord._corriendoHasta = 0;
+    io.emit('demonlordRisa', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, duracion: CONFIG.DEMONLORD.RISA_MS });
+}
+
 function daniarDemonlord(dano, atacanteId, tipoDanio = null, esCritico = false) {
     if (!demonlord || !demonlord.isAlive) return 0;
+    if (!Number.isFinite(dano)) return 0;
     if (demonlord.debilidadHasta && demonlord.debilidadHasta > Date.now()) dano = Math.floor(dano * 1.25);
     const mzDefDL = multZonaDificultad(demonlord.x, demonlord.y, 'principal');
     if (mzDefDL > 1) dano = Math.max(1, Math.floor(dano / mzDefDL));
@@ -4921,14 +4968,7 @@ function daniarDemonlord(dano, atacanteId, tipoDanio = null, esCritico = false) 
     if (atacanteId && !demonlord.attackers.includes(atacanteId)) demonlord.attackers.push(atacanteId);
     demonlord.hp = Math.max(0, demonlord.hp - dano);
     io.emit('enemyDamaged', { id: 'demonlord', x: Math.round(demonlord.x), y: Math.round(demonlord.y), dmg: dano, hp: demonlord.hp, maxHp: demonlord.maxHp, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' });
-    if (demonlord.hp <= 0) {
-        demonlord.isAlive = false; demonlord.hp = 0; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false;
-        registrarMuerteDemonlord();
-        if (demonlord.attackers && demonlord.attackers.length > 0) demonlord.attackers.forEach(a => darExpAJugadorYEquipo(a, expZonaDemonlord()));
-        else if (atacanteId) darExpAJugadorYEquipo(atacanteId, expZonaDemonlord());
-        io.emit('demonlordDeath', { x: demonlord.x, y: demonlord.y, attackers: demonlord.attackers || [] });
-        setTimeout(() => { demonlord.hp = CONFIG.DEMONLORD.MAX_HP; demonlord.maxHp = CONFIG.DEMONLORD.MAX_HP; demonlord._multZona = 1; demonlord._baseZona = null; demonlord.isAlive = true; demonlord.x = 2000; demonlord.y = 2600; demonlord.attackers = []; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; demonlord.hechizoCooldown = 0; demonlord.flamaCooldown = 0; demonlord.flamaExtCooldown = 0; demonlord.debilidadHasta = 0; demonlord.aturdido = false; io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, maxHp: demonlord.maxHp }); }, CONFIG.DEMONLORD.RESPAWN_TIME);
-    }
+    if (!(demonlord.hp > 0)) morirDemonlord(atacanteId);
     return dano;
 }
 
@@ -5770,15 +5810,8 @@ function procesarTickDoT(objetivoId, danio, tipo, atacanteId) {
         if (mzDefDLt > 1) danio = Math.max(1, Math.floor(danio / mzDefDLt));
         demonlord.hp = Math.max(0, demonlord.hp - danio);
         io.emit('enemyDamaged', { id: 'demonlord', x: Math.round(demonlord.x), y: Math.round(demonlord.y), dmg: danio, hp: demonlord.hp, tipo: tipo });
-        if (demonlord.hp <= 0) {
-            demonlord.isAlive = false; demonlord.hp = 0; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; registrarMuerteDemonlord();
-            if (demonlord.attackers && demonlord.attackers.length > 0) demonlord.attackers.forEach(a => darExpAJugadorYEquipo(a, expZonaDemonlord()));
-            else if (atacanteId) darExpAJugadorYEquipo(atacanteId, expZonaDemonlord());
-            io.emit('demonlordDeath', { x: demonlord.x, y: demonlord.y, attackers: demonlord.attackers || [] });
-            setTimeout(() => { demonlord.hp = CONFIG.DEMONLORD.MAX_HP; demonlord.maxHp = CONFIG.DEMONLORD.MAX_HP; demonlord._multZona = 1; demonlord._baseZona = null; demonlord.isAlive = true; demonlord.x = 2000; demonlord.y = 2600; demonlord.attackers = []; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; demonlord.hechizoCooldown = 0; demonlord.flamaCooldown = 0; demonlord.flamaExtCooldown = 0; demonlord.debilidadHasta = 0; demonlord.aturdido = false; io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, maxHp: demonlord.maxHp }); }, CONFIG.DEMONLORD.RESPAWN_TIME);
-            return true;
-        }
-        return false;
+        morirDemonlord(atacanteId);
+        return !demonlord.isAlive;
     }
     const esq = esqueletos.find(e => e.id === objetivoId && e.isAlive);
     if (esq) { daniarEsqueleto(esq, atacanteId, danio); return !esq.isAlive; }
@@ -6032,7 +6065,8 @@ if (entry.tipo === 'esqueleto') {
         e.hp = Math.max(0, e.hp - d);
         if (!e.attackers) e.attackers = [];
         if (!e.attackers.includes(ownerId)) e.attackers.push(ownerId);
-        io.emit('enemyDamaged', { id: 'demonlord', x: e.x, y: e.y, dmg: d, hp: e.hp, tipo: etiqueta, esCritico: esCrit });
+        io.emit('enemyDamaged', { id: 'demonlord', x: e.x, y: e.y, dmg: d, hp: e.hp, maxHp: e.maxHp, tipo: etiqueta, esCritico: esCrit });
+        morirDemonlord(ownerId);
     } else if (entry.tipo === 'elemental') {
         aplicarDanioElemental(e, ownerId, d, esCrit, ignorarEspejo);
     }
@@ -6658,16 +6692,7 @@ setInterval(() => {
                 io.emit('enemyDamaged', { id: id, x: objetivo.x, y: objetivo.y, dmg: estados.quemadura.danio, tipo: 'quemadura' });
                 if (objetivo.hp <= 0) {
                     if (esDemonlord) {
-                        demonlord.isAlive = false; demonlord.hp = 0; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; registrarMuerteDemonlord();
-
-                        io.emit('demonlordDeath', { x: demonlord.x, y: demonlord.y, attackers: demonlord.attackers || [] });
-                        setTimeout(() => {
-                            demonlord.hp = CONFIG.DEMONLORD.MAX_HP; demonlord.maxHp = CONFIG.DEMONLORD.MAX_HP; demonlord._multZona = 1; demonlord._baseZona = null;
-                            demonlord.isAlive = true;
-                            demonlord.x = 2000; demonlord.y = 2600;
-                            demonlord.attackers = [];
-                            io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, maxHp: demonlord.maxHp });
-                        }, CONFIG.DEMONLORD.RESPAWN_TIME);
+                        morirDemonlord(estados.quemadura.atacanteId);
                     } else {
                         objetivo.isAlive = false; objetivo.aturdido = false;
                         const muertePorGuardiaQuem = guardiasNPC.guardias.some(g => g.id === objetivo.ultimoAtacanteId);
@@ -6836,6 +6861,7 @@ setInterval(() => {
 // ═══ IA DEL DEMONLORD (sin cambios) ═══
 // ═══════════════════════════════════════════════════════════════
 setInterval(() => {
+    if (!(demonlord.hp > 0)) morirDemonlord();
     if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord.hipnotizadoHasta = 0; demonlord.hipnotizadoOwnerId = null; return; }
     if (demonlord.aturdido) { io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false }); return; }
     if (estaCongelado('demonlord')) { io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false, congelado: true }); return; }
@@ -6844,7 +6870,34 @@ setInterval(() => {
         demonlord.hipnotizadoOwnerId = null;
         io.emit('ilusionistaTexto', { x: demonlord.x, y: demonlord.y - 62, texto: '¡SE LIBERÓ DE LA ILUSIÓN!', color: '#ff99ff', mapa: 'principal' });
     }
+    if (demonlord._estaRiendoServer && Date.now() >= demonlord._risaHasta) demonlord._estaRiendoServer = false;
+    if (demonlord.casteandoHechizo || demonlord._estaRiendoServer || demonlord._atacandoServer || demonlord._hellActivo) {
+        io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false });
+        if (demonlord.attackCooldown > 0) demonlord.attackCooldown -= 100;
+        if (demonlord.hechizoCooldown > 0) demonlord.hechizoCooldown -= 100;
+        return;
+    }
     const hipnotizadoDL = demonlordHipnotizado();
+
+    // Si el jugador que mató yace muerto a sus pies: no atacar ni perseguir,
+    // quedarse calmado en idle (no inquieto) hasta que reviva.
+    if (!hipnotizadoDL) {
+        let cadaverCerca = false, jugadorVivoCerca = false;
+        for (const id in players) {
+            const p = players[id];
+            if (!p || (jugadoresEnMapa[id] || 'principal') !== 'principal' || estaEnZonaSegura(p.x, p.y)) continue;
+            const d = getDistance(demonlord.x, demonlord.y, p.x, p.y);
+            if (p.isAlive && p.hp > 0) { if (d < CONFIG.DEMONLORD.VISION_RANGE) jugadorVivoCerca = true; }
+            else if (d < 150) cadaverCerca = true;
+        }
+        if (cadaverCerca && !jugadorVivoCerca) {
+            demonlord._corriendoHasta = 0;
+            demonlord.casteandoHechizo = false;
+            if (demonlord.attackCooldown > 0) demonlord.attackCooldown -= 100;
+            io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false, corriendo: false });
+            return;
+        }
+    }
 
     // HECHIZO DE FUEGO
     if (!demonlord.hechizoCooldown) demonlord.hechizoCooldown = 0;
@@ -6854,7 +6907,7 @@ setInterval(() => {
         // ═══ FIX: primero contar acorraladores (esqueletos + jugadores en 250px) ═══
         let acorraladores = [];
         for (let e of esqueletos) {
-            if (e.isAlive && (!hipnotizadoDL || !e.isAlly) && !estaEnZonaSegura(e.x, e.y) && getDistance(demonlord.x, demonlord.y, e.x, e.y) < 250) {
+            if (e.isAlive && e.hp > 0 && (e.mapa || 'principal') === 'principal' && (!hipnotizadoDL || !e.isAlly) && !estaEnZonaSegura(e.x, e.y) && getDistance(demonlord.x, demonlord.y, e.x, e.y) < 250) {
                 acorraladores.push({ obj: e, dist: getDistance(demonlord.x, demonlord.y, e.x, e.y), tipo: 'esqueleto' });
             }
         }
@@ -6862,7 +6915,7 @@ setInterval(() => {
         if (!hipnotizadoDL) {
             for (let id in players) {
                 const p = players[id];
-                if (p && p.isAlive && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal' && getDistance(demonlord.x, demonlord.y, p.x, p.y) < 250) {
+                if (p && p.isAlive && p.hp > 0 && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal' && getDistance(demonlord.x, demonlord.y, p.x, p.y) < 250) {
                     acorraladores.push({ obj: p, dist: getDistance(demonlord.x, demonlord.y, p.x, p.y), tipo: 'jugador' });
                 }
             }
@@ -6895,7 +6948,7 @@ setInterval(() => {
             // Comportamiento normal: buscar jugador mas cercano en 400px
             for (let id in players) {
                 const p = players[id];
-                if (p && p.isAlive && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') {
+                if (p && p.isAlive && p.hp > 0 && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') {
                     const d = getDistance(demonlord.x, demonlord.y, p.x, p.y);
                     if (d < menorDistHechizo) { menorDistHechizo = d; objetivoHechizo = p; }
                 }
@@ -6906,12 +6959,12 @@ setInterval(() => {
             // ═══ FIX: contar enemigos que acorralan al Demonlord (esqueletos + jugadores) ═══
             let cantidadCerca = 0;
             for (let e of esqueletos) {
-                if (e.isAlive && (!hipnotizadoDL || !e.isAlly) && getDistance(demonlord.x, demonlord.y, e.x, e.y) < 250) cantidadCerca++;
+                if (e.isAlive && e.hp > 0 && (e.mapa || 'principal') === 'principal' && (!hipnotizadoDL || !e.isAlly) && getDistance(demonlord.x, demonlord.y, e.x, e.y) < 250) cantidadCerca++;
             }
             if (!hipnotizadoDL) {
                 for (let idJ in players) {
                     const pJ = players[idJ];
-                    if (pJ && pJ.isAlive && getDistance(demonlord.x, demonlord.y, pJ.x, pJ.y) < 250) cantidadCerca++;
+                    if (pJ && pJ.isAlive && pJ.hp > 0 && (jugadoresEnMapa[idJ] || 'principal') === 'principal' && getDistance(demonlord.x, demonlord.y, pJ.x, pJ.y) < 250) cantidadCerca++;
                 }
             } else {
                 for (const inv of invocadores) {
@@ -6997,7 +7050,7 @@ setInterval(() => {
                                 // ─── JUGADORES ───
                                 if (!hipnotizadoDL) for (let id in players) {
                                     const p = players[id];
-                                    if (p && p.isAlive && !golpeadosEsteHell.has(id)) {
+                                    if (p && p.isAlive && p.hp > 0 && mapaDeJugador(id) === 'principal' && !golpeadosEsteHell.has(id)) {
                                         const d = getDistance(flama.x, flama.y, p.x, p.y);
                                         if (d <= radioDano) {
                                             golpeadosEsteHell.add(id);
@@ -7012,9 +7065,7 @@ setInterval(() => {
                                             if (p.hp <= 0) {
                                                 p.isAlive = false; if (p.muerteTimestamp === undefined || p.muerteTimestamp === null) p.muerteTimestamp = Date.now();
                                                 io.emit('playerDeath', { id: p.id, name: p.name, asesinoDemonlord: true });
-                                                demonlord._estaRiendoServer = true;
-                                                // [FIX RISA] io.emit('demonlordRisa', { x: demonlord.x, y: demonlord.y, asesinoDemonlord: true });  — Risa SOLO en melee directo, no en Hell
-                                                setTimeout(() => { demonlord._estaRiendoServer = false; }, 2500);
+                                                reirDemonlord();
                                                 setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME);
                                             }
                                         }
@@ -7059,7 +7110,8 @@ setInterval(() => {
                                         let esCritDl = false;
                                         if (Math.random() < 0.01) { danoDl = Math.floor(danoDl * 3); esCritDl = true; }
                                         demonlord.hp = Math.max(0, demonlord.hp - danoDl);
-                                        io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoDl, tipo: 'fuego', esCritico: esCritDl, esSuperCritico: esCritDl });
+                                        io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoDl, hp: demonlord.hp, maxHp: demonlord.maxHp, tipo: 'fuego', esCritico: esCritDl, esSuperCritico: esCritDl });
+                                        morirDemonlord();
                                     }
                                 }
                             });
@@ -7074,7 +7126,7 @@ setInterval(() => {
 
                 if (!hipnotizadoDL) for (let id in players) {
                     const p = players[id];
-                    if (p && p.isAlive) {
+                    if (p && p.isAlive && p.hp > 0 && mapaDeJugador(id) === 'principal') {
                         const d = getDistance(targetX, targetY, p.x, p.y);
                         if (d <= 80) {
                             let danoFinal = calcularDanoFinal(id, danoHechizo, 'magico', 'fuego', 'demonlord');
@@ -7091,6 +7143,7 @@ setInterval(() => {
                             if (p.hp <= 0) {
                                 p.isAlive = false; if (p.muerteTimestamp === undefined || p.muerteTimestamp === null) p.muerteTimestamp = Date.now();
                                 io.emit('playerDeath', { id: p.id, name: p.name });
+                                reirDemonlord();
                                 setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME);
                             }
                         }
@@ -7111,7 +7164,8 @@ setInterval(() => {
                     const d = getDistance(targetX, targetY, demonlord.x, demonlord.y);
                     if (d <= 130) {
                         demonlord.hp = Math.max(0, demonlord.hp - danoHechizo);
-                        io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoHechizo, tipo: 'fuego' });
+                        io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoHechizo, hp: demonlord.hp, maxHp: demonlord.maxHp, tipo: 'fuego' });
+                        morirDemonlord();
                     }
                 }
                 
@@ -7184,7 +7238,7 @@ setInterval(() => {
         const d = getDistance(demonlord.x, demonlord.y, cl.x, cl.y);
         if (d < CONFIG.DEMONLORD.VISION_RANGE * 1.25 && d < closestDist) { closestDist = d; closest = cl; }
     }
-    if (!closest) { for (let id in players) { let p = players[id]; if (p && p.isAlive && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { let d = getDistance(demonlord.x, demonlord.y, p.x, p.y); let rangoVisDL = CONFIG.DEMONLORD.VISION_RANGE * pasoMudoFactor(id); if (d < closestDist && d < rangoVisDL && !bloqueadoPorMuroSonoro(demonlord.x, demonlord.y, p.x, p.y, 'principal')) { closestDist = d; closest = p; } } } }
+    if (!closest) { for (let id in players) { let p = players[id]; if (p && p.isAlive && p.hp > 0 && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { let d = getDistance(demonlord.x, demonlord.y, p.x, p.y); let rangoVisDL = CONFIG.DEMONLORD.VISION_RANGE * pasoMudoFactor(id); if (d < closestDist && d < rangoVisDL && !bloqueadoPorMuroSonoro(demonlord.x, demonlord.y, p.x, p.y, 'principal')) { closestDist = d; closest = p; } } } }
     for (const el of elementalesInvocados.values()) {
         if (!el.isAlive || el.mapa !== 'principal' || estaEnZonaSegura(el.x, el.y)) continue;
         const d = getDistance(demonlord.x, demonlord.y, el.x, el.y);
@@ -7196,8 +7250,13 @@ setInterval(() => {
         const d = getDistance(demonlord.x, demonlord.y, lb.x, lb.y);
         if (d < closestDist) { closestDist = d; closest = lb; }
     }
-    if (!closest) { for (let e of esqueletos) { if (e.isAlive && e.mapa === 'principal') { let d = getDistance(demonlord.x, demonlord.y, e.x, e.y); if (d < closestDist) { closestDist = d; closest = e; } } } }
-    if (!closest) return;
+    if (!closest) { for (let e of esqueletos) { if (e.isAlive && e.hp > 0 && e.mapa === 'principal') { let d = getDistance(demonlord.x, demonlord.y, e.x, e.y); if (d < closestDist && d < CONFIG.DEMONLORD.VISION_RANGE) { closestDist = d; closest = e; } } } }
+    if (!closest) {
+        demonlord._corriendoHasta = 0;
+        io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false, corriendo: false });
+        if (demonlord.attackCooldown > 0) demonlord.attackCooldown -= 100;
+        return;
+    }
     }
     const dx = closest.x - demonlord.x, dy = closest.y - demonlord.y, dist = Math.hypot(dx, dy);
     if (Math.abs(dx) > Math.abs(dy)) demonlord.dir = dx > 0 ? 'Derecha' : 'Izquierda'; else demonlord.dir = dy > 0 ? 'Abajo' : 'Arriba';
@@ -7238,8 +7297,8 @@ setInterval(() => {
             const closestRef = closest, hitboxRef = hitbox;
             setTimeout(() => {
                 if (!demonlord.isAlive || !closestRef) { demonlord._atacandoServer = false; return; }
-                if (players[closestRef.id] && closestRef.hp <= 0) { demonlord._atacandoServer = false; return; }
-                if (!players[closestRef.id] && !closestRef.isAlive) { demonlord._atacandoServer = false; return; }
+                if (!closestRef.isAlive || closestRef.hp <= 0) { demonlord._atacandoServer = false; return; }
+                if (players[closestRef.id] && (players[closestRef.id] !== closestRef || mapaDeJugador(closestRef.id) !== 'principal')) { demonlord._atacandoServer = false; return; }
                 let objetivoBody;
                 if (players[closestRef.id]) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; } else { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 if (rectanguloColisiona(hitboxRef, objetivoBody)) {
@@ -7264,15 +7323,13 @@ setInterval(() => {
                         const j = players[closestRef.id];
                         if (j && tieneHachaLegendaria(j)) { j.contraGolpeContador = (j.contraGolpeContador||0)+1; j.contraGolpeDanioAcumulado = (j.contraGolpeDanioAcumulado||0)+damage; if (j.contraGolpeContador >= 10) { j.contraGolpeBonus = Math.floor(j.contraGolpeDanioAcumulado*0.15); j.contraGolpeCargado = true; io.emit('contraGolpeCargado', { playerId: j.id }); j.contraGolpeContador = 0; j.contraGolpeDanioAcumulado = 0; /* [SPAM] io.to(j.id).emit('chatMessage', { type:'system', name:'Sistema', msg:`Contra-golpe listo! +${j.contraGolpeBonus} de dano.` }); */ } }
                         let danoReflejado = false;
-                        if (j && j.className === 'CABALLERO') { const inv = inventariosJugadores[closestRef.id]; const escId = j.equipamiento?.escudo; if (escId && inv && inv.items) { const esc = inv.items.find(i => i.id === escId); if (esc && esc.nombre && esc.nombre.includes('Escudo Espejo')) { const prob = esc.nombre.includes('+++') ? 0.30 : (esc.nombre.includes('++') ? 0.20 : 0.15); if (Math.random() < prob) { demonlord.hp = Math.max(0, demonlord.hp - damage); io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: damage }); danoReflejado = true; } } } }
+                        if (j && j.className === 'CABALLERO') { const inv = inventariosJugadores[closestRef.id]; const escId = j.equipamiento?.escudo; if (escId && inv && inv.items) { const esc = inv.items.find(i => i.id === escId); if (esc && esc.nombre && esc.nombre.includes('Escudo Espejo')) { const prob = esc.nombre.includes('+++') ? 0.30 : (esc.nombre.includes('++') ? 0.20 : 0.15); if (Math.random() < prob) { demonlord.hp = Math.max(0, demonlord.hp - damage); io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: damage, hp: demonlord.hp, maxHp: demonlord.maxHp }); morirDemonlord(closestRef.id); danoReflejado = true; } } } }
                         if (!danoReflejado) { if (angelBloqueaDano(closestRef.id)) { io.emit('angelAbsorbe', { jugadorId: closestRef.id, x: closestRef.x, y: closestRef.y }); demonlord._atacandoServer = false; return; } closestRef.hp = Math.max(0, closestRef.hp - damage); emitirStatsJugador(closestRef.id); intentarMaldicionDesdeEnemigo(closestRef.id, 'demonlord'); }
                         io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: danoReflejado ? 0 : Math.max(0, Math.floor(damage)), golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                         if (closestRef.hp <= 0) {
                             closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now();
                             io.emit('playerDeath', { id: closestRef.id, name: closestRef.name });
-                            demonlord._estaRiendoServer = true;
-                            io.emit('demonlordRisa', { x: demonlord.x, y: demonlord.y });
-                            setTimeout(() => { demonlord._estaRiendoServer = false; }, 2500);
+                            reirDemonlord();
                             setTimeout(() => revivirJugador(closestRef.id), CONFIG.PLAYER.RESPAWN_TIME);
                         }
                     } else if (hipnotizadoDL && esqueletos.find(s => s.id === closestRef.id && s.isAlive && !s.isAlly)) {
@@ -7314,7 +7371,7 @@ setInterval(() => {
             }
         } else for (let id in players) {
             const p = players[id];
-            if (p && p.isAlive && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') {
+            if (p && p.isAlive && p.hp > 0 && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') {
                 const d = getDistance(demonlord.x, demonlord.y, p.x, p.y);
                 if (d >= 400 && d < menorDistFlamaExt) {
                     menorDistFlamaExt = d;
@@ -7339,14 +7396,14 @@ setInterval(() => {
                 const targetY = demonlord.hechizoY;
                 if (!hipnotizadoDL) for (let id in players) {
                     const p = players[id];
-                    if (p && p.isAlive) {
+                    if (p && p.isAlive && p.hp > 0 && mapaDeJugador(id) === 'principal') {
                         const d = getDistance(targetX, targetY, p.x, p.y);
                         if (d <= 80) {
                             let danoFinal = recibirDanoPlayer(id, 'demonlord', calcularDanoFinal(id, danoHechizo, 'magico', 'fuego', 'demonlord'));
                             if (danoFinal <= 0) continue;
                             p.hp = Math.max(0, p.hp - danoFinal);
                             emitirStatsJugador(id);
-                            if (p.hp <= 0) { p.isAlive = false; io.emit('playerDeath', { id: p.id, name: p.name }); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
+                            if (p.hp <= 0) { p.isAlive = false; if (p.muerteTimestamp == null) p.muerteTimestamp = Date.now(); io.emit('playerDeath', { id: p.id, name: p.name }); reirDemonlord(); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
                         }
                     }
                 }
@@ -7360,21 +7417,12 @@ setInterval(() => {
                     const d = getDistance(targetX, targetY, inv.x, inv.y);
                     if (d <= 80) { daniarInvocador(inv.id, danoHechizo, atacanteDL); }
                 });
-                                esqueletos.forEach(e => {
-                    if (!e.isAlive || e.isAlly || e.mapa !== 'principal') return;
-                    const d = getDistance(targetX, targetY, e.x, e.y);
-                    if (d <= 80) { daniarEsqueleto(e, atacanteDL, danoHechizo, 'fuego'); }
-                });
-                invocadores.forEach(inv => {
-                    if (!inv.isAlive) return;
-                    const d = getDistance(targetX, targetY, inv.x, inv.y);
-                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, atacanteDL); }
-                });
                 if (!hipnotizadoDL && demonlord.isAlive && demonlord.hp > 0) {
                     const d = getDistance(targetX, targetY, demonlord.x, demonlord.y);
                     if (d <= 130) {
                         demonlord.hp = Math.max(0, demonlord.hp - danoHechizo);
-                        io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoHechizo, tipo: 'fuego' });
+                        io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoHechizo, hp: demonlord.hp, maxHp: demonlord.maxHp, tipo: 'fuego' });
+                        morirDemonlord();
                     }
                 }
                 
@@ -7396,7 +7444,7 @@ setInterval(() => {
             }
         } else for (let id in players) {
             const p = players[id];
-            if (p && p.isAlive && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') {
+            if (p && p.isAlive && p.hp > 0 && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') {
                 const d = getDistance(demonlord.x, demonlord.y, p.x, p.y);
                 if (d >= 150 && d < menorDistFlama) { menorDistFlama = d; objetivoFlama = p; }
             }
@@ -7426,14 +7474,14 @@ setInterval(() => {
                 const targetY = demonlord.hechizoY;
                 if (!hipnotizadoDL) for (let id in players) {
                     const p = players[id];
-                    if (p && p.isAlive) {
+                    if (p && p.isAlive && p.hp > 0 && mapaDeJugador(id) === 'principal') {
                         const d = getDistance(targetX, targetY, p.x, p.y);
                         if (d <= 80) {
                             let danoFinal = recibirDanoPlayer(id, 'demonlord', calcularDanoFinal(id, danoHechizo, 'magico', 'fuego', 'demonlord'));
                             if (danoFinal <= 0) continue;
                             p.hp = Math.max(0, p.hp - danoFinal);
                             emitirStatsJugador(id);
-                            if (p.hp <= 0) { p.isAlive = false; io.emit('playerDeath', { id: p.id, name: p.name }); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
+                            if (p.hp <= 0) { p.isAlive = false; if (p.muerteTimestamp == null) p.muerteTimestamp = Date.now(); io.emit('playerDeath', { id: p.id, name: p.name }); reirDemonlord(); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
                         }
                     }
                 }
@@ -7447,21 +7495,12 @@ setInterval(() => {
                     const d = getDistance(targetX, targetY, inv.x, inv.y);
                     if (d <= 80) { daniarInvocador(inv.id, danoHechizo, atacanteDL); }
                 });
-                                esqueletos.forEach(e => {
-                    if (!e.isAlive || e.isAlly || e.mapa !== 'principal') return;
-                    const d = getDistance(targetX, targetY, e.x, e.y);
-                    if (d <= 80) { daniarEsqueleto(e, atacanteDL, danoHechizo, 'fuego'); }
-                });
-                invocadores.forEach(inv => {
-                    if (!inv.isAlive) return;
-                    const d = getDistance(targetX, targetY, inv.x, inv.y);
-                    if (d <= 80) { daniarInvocador(inv.id, danoHechizo, atacanteDL); }
-                });
                 if (!hipnotizadoDL && demonlord.isAlive && demonlord.hp > 0) {
                     const d = getDistance(targetX, targetY, demonlord.x, demonlord.y);
                     if (d <= 130) {
                         demonlord.hp = Math.max(0, demonlord.hp - danoHechizo);
-                        io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoHechizo, tipo: 'fuego' });
+                        io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoHechizo, hp: demonlord.hp, maxHp: demonlord.maxHp, tipo: 'fuego' });
+                        morirDemonlord();
                     }
                 }
                 
@@ -7661,7 +7700,7 @@ setInterval(() => {
                     io.emit('esqueletoAttackHit', { id: esqueletoRef.id, targetId: closestRef.id, damage: Math.max(0, Math.floor(damage)), espadaX: hitboxRef.x + hitboxRef.w/2, espadaY: hitboxRef.y + hitboxRef.h/2 });
                     if (closestRef.hp <= 0) {
 
-                        if (closestRef.id === 'demonlord') { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); io.emit('demonlordDeath', { x: closestRef.x, y: closestRef.y }); setTimeout(() => { demonlord.hp = CONFIG.DEMONLORD.MAX_HP; demonlord.maxHp = CONFIG.DEMONLORD.MAX_HP; demonlord._multZona = 1; demonlord._baseZona = null; demonlord.isAlive = true; demonlord.x = 2000; demonlord.y = 2600; io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, maxHp: demonlord.maxHp }); }, CONFIG.DEMONLORD.RESPAWN_TIME); }
+                        if (closestRef.id === 'demonlord') { morirDemonlord(esqueletoRef.ownerId || esqueletoRef.confusionOwnerId); }
                         else if (players[closestRef.id]) { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); io.emit('playerDeath', { id: closestRef.id, name: closestRef.name });
                             demonlord._estaRiendoServer = true;
                             // [FIX RISA] io.emit('demonlordRisa', { x: demonlord.x, y: demonlord.y });
@@ -8051,7 +8090,8 @@ setInterval(() => {
 j.hp = Math.min(j.maxHp, j.hp + drenaje);
 j.ultimoDrenajeSangre = ahora;
 const idObjetivo = objetivoDrenaje.id || 'demonlord';
-io.emit('enemyDamaged', { id: idObjetivo, x: objetivoDrenaje.x, y: objetivoDrenaje.y, dmg: drenaje, tipo: 'sangre' });
+io.emit('enemyDamaged', { id: idObjetivo, x: objetivoDrenaje.x, y: objetivoDrenaje.y, dmg: drenaje, hp: objetivoDrenaje.hp, tipo: 'sangre' });
+if (idObjetivo === 'demonlord') morirDemonlord(socketId);
 emitirStatsJugador(socketId);
 // [SPAM-ELIMINADO]         io.to(socketId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Drenaste ${drenaje} HP (${porcentajeDrenaje}%)` });
         if (objetivoDrenaje.hp <= 0 && idObjetivo !== 'demonlord') {
@@ -8271,6 +8311,9 @@ setInterval(() => {
 
 io.on('connection', (socket) => {
     console.log('Cliente conectado:', socket.id);
+    socket.on('sincronizarTiempoMundo', (responder) => {
+        if (typeof responder === 'function') responder(Date.now());
+    });
     socket.emit('zonasDificultad', { zonas: resumenZonasDificultad() });
     socket.on('solicitarZonasDificultad', () => socket.emit('zonasDificultad', { zonas: resumenZonasDificultad() }));
     socket.on('solicitarElementalesInvocados', () => {
@@ -9736,19 +9779,15 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
                 io.emit('playerAttackHit', { playerId: socket.id, targetId: 'demonlord', hitbox: hitbox, damage: dmg });
                 golpeo = true;
                 if (esIlusionistaAtaque) hitsIlusionista++;
-                if (demonlord.hp <= 0) {
-                    demonlord.isAlive = false; demonlord.hp = 0; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; registrarMuerteDemonlord();
+                if (!(demonlord.hp > 0)) {
                     { const partDL = new Set(demonlord.attackers || []); partDL.add(socket.id); partDL.forEach(a => dropLegendario(a, demonlord.x, demonlord.y, 'demonlord', multZonaDificultad(demonlord.x, demonlord.y, 'principal'))); }
-                    if (demonlord.attackers && demonlord.attackers.length > 0) demonlord.attackers.forEach(a => darExpAJugadorYEquipo(a, expZonaDemonlord()));
-                    else darExpAJugadorYEquipo(socket.id, expZonaDemonlord());
                     for (let i = 0; i < 20; i++) { const ang = (i/20)*Math.PI*2; const dist = 60 + Math.random()*80; io.emit('crearMonedaServidor', { x: demonlord.x + Math.cos(ang)*dist, y: demonlord.y + Math.sin(ang)*dist, cantidad: aplicarOroExtra(socket.id, Math.floor((Math.floor(Math.random()*50)+20) * multZonaDificultad(demonlord.x, demonlord.y, 'principal'))) }); }
                     if (Math.random() < Math.min(0.9, 0.3 * multZonaDificultad(demonlord.x, demonlord.y, 'principal'))) { const rand = Math.random(); if (rand < 0.03) dropearItem(demonlord.x+(Math.random()-0.5)*80, demonlord.y+(Math.random()-0.5)*80, 'hachadehierro_3'); else if (rand < 0.15) dropearItem(demonlord.x+(Math.random()-0.5)*80, demonlord.y+(Math.random()-0.5)*80, 'hachadehierro_2'); else dropearItem(demonlord.x+(Math.random()-0.5)*80, demonlord.y+(Math.random()-0.5)*80, 'hachadehierro_1'); }
                     // LIBROS DE HABILIDAD (chance baja): Libro de Flama y Libro Hell
                     if (Math.random() < Math.min(0.9, 0.03 * multZonaDificultad(demonlord.x, demonlord.y, 'principal'))) dropearItem(demonlord.x+(Math.random()-0.5)*100, demonlord.y+(Math.random()-0.5)*100, 'librodeflama_drop');
                     if (Math.random() < Math.min(0.9, 0.015 * multZonaDificultad(demonlord.x, demonlord.y, 'principal'))) dropearItem(demonlord.x+(Math.random()-0.5)*100, demonlord.y+(Math.random()-0.5)*100, 'librohell_drop');
 
-                    io.emit('demonlordDeath', { x: demonlord.x, y: demonlord.y, attackers: demonlord.attackers || [] });
-                    setTimeout(() => { demonlord.hp = CONFIG.DEMONLORD.MAX_HP; demonlord.maxHp = CONFIG.DEMONLORD.MAX_HP; demonlord._multZona = 1; demonlord._baseZona = null; demonlord.isAlive = true; demonlord.x = 2000; demonlord.y = 2600; demonlord.attackers = []; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; demonlord.hechizoCooldown = 0; demonlord.flamaCooldown = 0; demonlord.flamaExtCooldown = 0; demonlord.aturdido = false; io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, maxHp: demonlord.maxHp }); }, CONFIG.DEMONLORD.RESPAWN_TIME);
+                    morirDemonlord(socket.id);
                 }
             }
         }
@@ -9905,7 +9944,8 @@ socket.on('playerMurio', (data) => {
         if (!j || !j.isAlive || mapaDeJugador(socket.id) !== 'principal') return;
         if (!demonlord.attackers) demonlord.attackers = [];
         if (!demonlord.attackers.includes(socket.id)) demonlord.attackers.push(socket.id);
-        let dmg = Math.floor(data.damageBonus || j.ataqueFisico);
+        let dmg = Math.floor(Number(data.damageBonus) || Number(j.ataqueFisico) || 1);
+        if (!Number.isFinite(dmg) || dmg < 1) dmg = 1;
         // CAZADOR - Artemisa: +1% dano fisico por nivel
         dmg = aplicarDanoArtemisa(socket.id, dmg);
         const esCrit = !!(data.esCritico || data.criticoTexto || data.esSuperCritico);
@@ -9931,19 +9971,15 @@ socket.on('playerMurio', (data) => {
             const armaId = j.equipamiento?.arma;
             if (armaId) { const inv = inventariosJugadores[socket.id]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento('demonlord', 5); io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${j.name} aplico ATURDIMIENTO al Demonlord!` }); } } } }
         }
-        if (demonlord.hp <= 0) {
-            demonlord.isAlive = false; demonlord.hp = 0; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; registrarMuerteDemonlord();
+        if (!(demonlord.hp > 0)) {
             { const partDL = new Set(demonlord.attackers || []); partDL.add(socket.id); partDL.forEach(a => dropLegendario(a, demonlord.x, demonlord.y, 'demonlord', multZonaDificultad(demonlord.x, demonlord.y, 'principal'))); }
-            if (demonlord.attackers && demonlord.attackers.length > 0) demonlord.attackers.forEach(a => darExpAJugadorYEquipo(a, expZonaDemonlord()));
-            else darExpAJugadorYEquipo(socket.id, expZonaDemonlord());
             for (let i = 0; i < 20; i++) { const ang = (i/20)*Math.PI*2; const dist = 60 + Math.random()*80; io.emit('crearMonedaServidor', { x: demonlord.x + Math.cos(ang)*dist, y: demonlord.y + Math.sin(ang)*dist, cantidad: aplicarOroExtra(socket.id, Math.floor((Math.floor(Math.random()*50)+20) * multZonaDificultad(demonlord.x, demonlord.y, 'principal'))) }); }
             if (Math.random() < Math.min(0.9, 0.3 * multZonaDificultad(demonlord.x, demonlord.y, 'principal'))) { const rand = Math.random(); if (rand < 0.03) dropearItem(demonlord.x+(Math.random()-0.5)*80, demonlord.y+(Math.random()-0.5)*80, 'hachadehierro_3'); else if (rand < 0.15) dropearItem(demonlord.x+(Math.random()-0.5)*80, demonlord.y+(Math.random()-0.5)*80, 'hachadehierro_2'); else dropearItem(demonlord.x+(Math.random()-0.5)*80, demonlord.y+(Math.random()-0.5)*80, 'hachadehierro_1'); }
             // LIBROS DE HABILIDAD (chance baja): Libro de Flama y Libro Hell
             if (Math.random() < Math.min(0.9, 0.03 * multZonaDificultad(demonlord.x, demonlord.y, 'principal'))) dropearItem(demonlord.x+(Math.random()-0.5)*100, demonlord.y+(Math.random()-0.5)*100, 'librodeflama_drop');
             if (Math.random() < Math.min(0.9, 0.015 * multZonaDificultad(demonlord.x, demonlord.y, 'principal'))) dropearItem(demonlord.x+(Math.random()-0.5)*100, demonlord.y+(Math.random()-0.5)*100, 'librohell_drop');
 
-            io.emit('demonlordDeath', { x: demonlord.x, y: demonlord.y, attackers: demonlord.attackers || [] });
-            setTimeout(() => { demonlord.hp = CONFIG.DEMONLORD.MAX_HP; demonlord.maxHp = CONFIG.DEMONLORD.MAX_HP; demonlord._multZona = 1; demonlord._baseZona = null; demonlord.isAlive = true; demonlord.x = 2000; demonlord.y = 2600; demonlord.attackers = []; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; demonlord.hechizoCooldown = 0; demonlord.flamaCooldown = 0; demonlord.flamaExtCooldown = 0; demonlord.aturdido = false; io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, maxHp: demonlord.maxHp }); }, CONFIG.DEMONLORD.RESPAWN_TIME);
+            morirDemonlord(socket.id);
         }
     });
 
@@ -9951,7 +9987,7 @@ socket.on('playerMurio', (data) => {
         const j = players[socket.id];
         if (!j) return;
         const dist = getDistance(demonlord.x, demonlord.y, j.x, j.y);
-        if (dist < CONFIG.DEMONLORD.VISION_RANGE + 100) socket.emit('demonlordHPResponse', { hp: demonlord.hp, maxHp: demonlord.maxHp, visible: true });
+        if (dist < CONFIG.DEMONLORD.VISION_RANGE + 100 && demonlord.isAlive && demonlord.hp > 0) socket.emit('demonlordHPResponse', { hp: demonlord.hp, maxHp: demonlord.maxHp, visible: true });
         else socket.emit('demonlordHPResponse', { visible: false });
     });
 
@@ -10751,12 +10787,7 @@ socket.on('absolutoHit', (data) => {
             if (!demonlord.attackers.includes(socket.id)) demonlord.attackers.push(socket.id);
             io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoBase, hp: demonlord.hp, tipo: 'hielo', esCritico: esCriticoAbsoluto });
             aplicarCongelamiento('demonlord', 5000, socket.id, 'absoluto');
-            if (demonlord.hp <= 0) {
-                demonlord.isAlive = false; demonlord.hp = 0; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; registrarMuerteDemonlord();
-
-                io.emit('demonlordDeath', { x: demonlord.x, y: demonlord.y, attackers: demonlord.attackers || [] });
-                setTimeout(() => { demonlord.hp = CONFIG.DEMONLORD.MAX_HP; demonlord.maxHp = CONFIG.DEMONLORD.MAX_HP; demonlord._multZona = 1; demonlord._baseZona = null; demonlord.isAlive = true; demonlord.x = 2000; demonlord.y = 2600; demonlord.attackers = []; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; demonlord.hechizoCooldown = 0; demonlord.flamaCooldown = 0; demonlord.flamaExtCooldown = 0; demonlord.congelado = false; io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, maxHp: demonlord.maxHp }); }, CONFIG.DEMONLORD.RESPAWN_TIME);
-            }
+            morirDemonlord(socket.id);
         } else if (a.tipo === 'invocador') {
             daniarInvocador(a.obj.id, danoBase, socket.id, null, esCriticoAbsoluto);
             aplicarCongelamiento(a.obj.id, 5000, socket.id, 'absoluto');
@@ -10820,12 +10851,7 @@ socket.on('meteoroHit', (data) => {
             if (!demonlord.attackers.includes(socket.id)) demonlord.attackers.push(socket.id);
             io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoFinal, hp: demonlord.hp, tipo: 'fuego', esCritico: esCriticoMeteoro });
             aplicarQuemadura('demonlord', quemaduraBase, 5);
-            if (demonlord.hp <= 0) {
-                demonlord.isAlive = false; demonlord.hp = 0; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; registrarMuerteDemonlord();
-
-                io.emit('demonlordDeath', { x: demonlord.x, y: demonlord.y, attackers: demonlord.attackers || [] });
-                setTimeout(() => { demonlord.hp = CONFIG.DEMONLORD.MAX_HP; demonlord.maxHp = CONFIG.DEMONLORD.MAX_HP; demonlord._multZona = 1; demonlord._baseZona = null; demonlord.isAlive = true; demonlord.x = 2000; demonlord.y = 2600; demonlord.attackers = []; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; demonlord.hechizoCooldown = 0; demonlord.flamaCooldown = 0; demonlord.flamaExtCooldown = 0; io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, maxHp: demonlord.maxHp }); }, CONFIG.DEMONLORD.RESPAWN_TIME);
-            }
+            morirDemonlord(socket.id);
         }
         else if (a.tipo === 'invocador') { daniarInvocador(a.obj.id, danoFinal, socket.id, null, esCriticoMeteoro); aplicarQuemadura(a.obj.id, quemaduraBase, 5); }
     });
@@ -10940,18 +10966,7 @@ socket.on('meteoroHit', (data) => {
                 if (!demonlord.attackers.includes(socket.id)) demonlord.attackers.push(socket.id);
                 io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoBase, hp: demonlord.hp, esCritico: esCriticoPhoton });
                 impactos++;
-                if (demonlord.hp <= 0) {
-                    demonlord.isAlive = false; demonlord.hp = 0; demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; demonlord._hellActivo = false; registrarMuerteDemonlord();
-
-                    io.emit('demonlordDeath', { x: demonlord.x, y: demonlord.y, attackers: demonlord.attackers || [] });
-                    setTimeout(() => {
-                        demonlord.hp = CONFIG.DEMONLORD.MAX_HP; demonlord.maxHp = CONFIG.DEMONLORD.MAX_HP; demonlord._multZona = 1; demonlord._baseZona = null;
-                        demonlord.isAlive = true;
-                        demonlord.x = 2000; demonlord.y = 2600;
-                        demonlord.attackers = []; demonlord.aturdido = false;
-                        io.emit('demonlordRespawn', { x: demonlord.x, y: demonlord.y, maxHp: demonlord.maxHp });
-                    }, CONFIG.DEMONLORD.RESPAWN_TIME);
-                }
+                morirDemonlord(socket.id);
             }
         }
 
