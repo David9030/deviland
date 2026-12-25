@@ -271,13 +271,13 @@ function posicionSpawnEnemigo() {
 }
 
 // ═══ ZONAS DE DIFICULTAD NÓMADAS (círculos que se pasean por cada mapa) ═══
-// rojo: +50% stats enemigos (área grande) | naranja: +25% | amarillo: +10%
+// rojo: +1000% stats enemigos (área grande) | naranja: +500% | amarillo: +250%
 const CONFIG_ZONAS_DIFICULTAD = {
     tam: 3000,
     tipos: {
-        rojo:     { bonus: 0.50, radio: 500, velocidad: 10 },
-        naranja:  { bonus: 0.25, radio: 360, velocidad: 14 },
-        amarillo: { bonus: 0.10, radio: 250, velocidad: 18 }
+        rojo:     { bonus: 10.00, radio: 500, velocidad: 10 },
+        naranja:  { bonus: 5.00, radio: 360, velocidad: 14 },
+        amarillo: { bonus: 2.50, radio: 250, velocidad: 18 }
     },
     cantidad: { rojo: 1, naranja: 2, amarillo: 2 }
 };
