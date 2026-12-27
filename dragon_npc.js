@@ -32,16 +32,22 @@ const CONFIG_DRAGON = {
     RESPAWN: 45000,
     // ═══ CRECIMIENTO POR NIVEL ═══
     ESCALA_BASE: 0.30,     // dragón chiquito al nacer (~77px)
-    ESCALA_POR_NIVEL: 0.012, // +1.2% de sprite por nivel (suave, no brusco)
-    ESCALA_MAX: 0.92,
+    ESCALA_POR_NIVEL: 0.024, // +2.4% de sprite por nivel — crece notable con los niveles
+    ESCALA_MAX: 1.35,
     STAT_POR_NIVEL: 0.10,  // +5% stats por nivel (tope x3)
     STAT_MAX_MULT: 5,
+    HP_POR_NIVEL: 50,      // +50 de vida máxima por cada nivel
     // Stats propios del dragón (independientes del jugador): base de recién nacido
     STATS_BASE: { maxHp: 500, ataqueFisico: 18, ataqueMagico: 12, defensaFisica: 9, defensaMagica: 7 },
     // ═══ Habilidades por nivel ═══
     NIVEL_ATTACK2: 5,      // aprende el segundo ataque cuerpo a cuerpo
     NIVEL_FIREBALL: 10,    // aprende fireball (proyectil de fuego)
     NIVEL_FLAMA: 20,       // aprende el aliento de fuego en área
+    // ═══ GRAND FIREBALL: fireball mejorado (nivel 20+, de vez en cuando, daño x2 en área) ═══
+    NIVEL_GRANDFIREBALL: 20,
+    GRANDFIREBALL_CHANCE: 0.35,  // probabilidad de que un fireball salga grand
+    GRANDFIREBALL_RADIO: 90,     // radio de la explosión (no muy grande)
+    GRANDFIREBALL_DELAY_MS: 750, // el proyectil grand vuela más lento
     // ═══ LANZA DE LLAMAS: lluvia de fuego en área (se aprende en nivel 30) ═══
     NIVEL_LANZA: 30,
     LANZA_COOLDOWN: 16000,
@@ -49,7 +55,8 @@ const CONFIG_DRAGON = {
     LANZA_RANGO: 430,
     LANZA_PROYECTILES: 14,  // cuántos dardos de fuego lanza (cono lleno)
     LANZA_RADIO: 140,      // radio de la explosión en área
-    LANZA_DELAY_MS: 550,
+    LANZA_DELAY_MS: 4400,  // la lluvia y el rugido (~5s) terminan juntos: impacto casi al final
+    LANZA_DURACION_MS: 5000, // el casteo dura lo que dura el sonido dragonreturn (~5.06s)
     COOLDOWN_FIREBALL: 3000,  // mas activo
     FIREBALL_DELAY_MS: 420,
     // ═══ PARABOLA: maniobra de flanqueo con daño doble ═══
@@ -118,11 +125,11 @@ function actualizarStatsDragon(d) {
     // Ya no dependen de los stats del jugador.
     const C = CONFIG_DRAGON;
     const base = C.STATS_BASE;
-    const multHp = multNivelDragon(d, 'hp');
     const multAtk = multNivelDragon(d, 'ataque');
     const multDef = multNivelDragon(d, 'defensa');
     const anteriorMaxHp = d.maxHp;
-    d.maxHp = Math.max(50, Math.floor(base.maxHp * multHp));
+    // Vida: +50 plana por nivel (independiente del multiplicador porcentual)
+    d.maxHp = Math.max(50, base.maxHp + Math.max(0, (d.nivel || 1) - 1) * C.HP_POR_NIVEL);
     if (!d.stats) d.stats = {};
     Object.assign(d.stats, {
         ataqueFisico: Math.max(1, Math.floor(base.ataqueFisico * multAtk)),
@@ -360,6 +367,7 @@ function daniarDragon(id, dano, tipo = 'fisico', elemento = null, atacanteId = n
             d.x = pos.x; d.y = pos.y + 70; d.mapa = _ctx.mapaDeJugador(d.ownerId);
             d.isAlive = true; d.isMoving = false; d.buffs = {}; d.targetId = null;
             d.attackCooldown = 0; d.fireCooldown = 3000; d.anim = 'idle';
+            d.casteandoFireball = false; // por si murió a mitad de una habilidad
             actualizarStatsDragon(d);
             d.hp = d.maxHp;
             emitirDragon(d);
@@ -476,7 +484,12 @@ function empujarEnemigoDragon(d, objetivo) {
     const nx = Math.min(Math.max(pos.x + dx / dd * CONFIG_DRAGON.KNOCKBACK_DIST, 45), 2955);
     const maxY = d.mapa === 'nevado' ? (_ctx.CONFIG && _ctx.CONFIG.MAPAS && _ctx.CONFIG.MAPAS.NEVADO ? _ctx.CONFIG.MAPAS.NEVADO.height : 2955) - 45 : 2955;
     const ny = Math.min(Math.max(pos.y + dy / dd * CONFIG_DRAGON.KNOCKBACK_DIST, 45), maxY);
-    objetivo.x = nx; objetivo.y = ny;
+    // Esqueletos: CAMINAN hasta el punto de expulsión (el tick de IA los mueve, ~240px/s)
+    if (_ctx.getEsqueletos && _ctx.getEsqueletos().includes(objetivo)) {
+        objetivo.empuje = { tx: nx, ty: ny, hasta: Date.now() + 1600 };
+    } else {
+        objetivo.x = nx; objetivo.y = ny;
+    }
     return { x: nx, y: ny, dirX: dx / dd, dirY: dy / dd };
 }
 
@@ -622,6 +635,7 @@ function respirarFuegoDragon(d, objetivo) {
     const objetivoId = objetivo.id;
     const tx = pos.x, ty = pos.y;
     setTimeout(() => {
+        d.casteandoFireball = false; // liberar siempre, aunque haya muerto a mitad del casteo
         if (!d.isAlive || dragones.get(d.id) !== d) return;
         // Impacto visual siempre (aunque el objetivo se haya movido)
         _ctx.io.emit('dragonFireImpact', { x: Math.round(tx), y: Math.round(ty), mapa: d.mapa });
@@ -641,28 +655,47 @@ function respirarFuegoDragon(d, objetivo) {
 }
 
 // ── Fireball (proyectil de fuego, se aprende en nivel 10) ──
-function lanzarFireballDragon(d, objetivo) {
+// A partir del nivel 20, ~35% de los fireballs salen como GRAND FIREBALL:
+// proyectil más grande y lento, explota en área y hace daño x2 a todos en el radio.
+function lanzarFireballDragon(d, objetivo, extra = {}) {
     if (!d.isAlive || !objetivo || objetivo.isAlive === false) return;
     const pos = posicionEnemigoDragon(objetivo);
     if (!pos) return;
+    const esGrand = (d.nivel || 1) >= CONFIG_DRAGON.NIVEL_GRANDFIREBALL && Math.random() < CONFIG_DRAGON.GRANDFIREBALL_CHANCE;
     d.dir = dirEspanol(pos.x - d.x, pos.y - d.y);
-    d.casteandoFireball = true; d.anim = 'fire'; emitirMovimientoDragon(d, true); _ctx.io.emit('dragonFireball', {
+    d.casteandoFireball = true; d.anim = 'fire'; emitirMovimientoDragon(d, true); _ctx.io.emit('dragonFireball', Object.assign({
         id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y),
-        targetX: Math.round(pos.x), targetY: Math.round(pos.y), dir: d.dir, mapa: d.mapa
-    }); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true);  }, 600);
+        targetX: Math.round(pos.x), targetY: Math.round(pos.y), dir: d.dir, mapa: d.mapa,
+        grand: esGrand
+    }, extra)); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true);  }, esGrand ? 750 : 600);
     emitirMovimientoDragon(d, true);
     const objetivoId = objetivo.id;
+    const delayImpacto = esGrand ? CONFIG_DRAGON.GRANDFIREBALL_DELAY_MS : CONFIG_DRAGON.FIREBALL_DELAY_MS;
     setTimeout(() => {
         if (!d.isAlive || dragones.get(d.id) !== d) return;
         const objetivoActual = enemigosParaDragon(d).find(e => e.id === objetivoId);
         if (!objetivoActual || objetivoActual.isAlive === false) return;
         const posActual = posicionEnemigoDragon(objetivoActual);
-        if (!posActual || getDist(d.x, d.y, posActual.x, posActual.y) > CONFIG_DRAGON.RANGO_FUEGO + 140) {
+        const yRef = extra.sueloY != null ? extra.sueloY : d.y; // en vuelo la distancia se mide proyectada al suelo
+        if (!posActual || getDist(d.x, yRef, posActual.x, posActual.y) > CONFIG_DRAGON.RANGO_FUEGO + 140) {
             _ctx.io.emit('dragonFireballMiss', { id: d.id, targetId: objetivoId, x: Math.round(posActual ? posActual.x : d.x), y: Math.round(posActual ? posActual.y : d.y), mapa: d.mapa });
             return;
         }
-        aplicarDanioDragonAEnemigo(d, objetivoActual, 'fuego', true);
-        _ctx.io.emit('dragonFireballHit', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa })
+        if (esGrand) {
+            // GRAN FIREBALL: explota en área — daño x2 a todos los enemigos en el radio
+            _ctx.io.emit('dragonFireballHit', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa, grand: true, radio: CONFIG_DRAGON.GRANDFIREBALL_RADIO });
+            for (const e of enemigosParaDragon(d)) {
+                if (!esEnemigoDragonValido(e)) continue;
+                const p = posicionEnemigoDragon(e);
+                if (!p) continue;
+                if (dist(posActual.x, posActual.y, p.x, p.y) <= CONFIG_DRAGON.GRANDFIREBALL_RADIO) {
+                    aplicarDanioDragonAEnemigo(d, e, 'fuego', true, 2);
+                }
+            }
+        } else {
+            aplicarDanioDragonAEnemigo(d, objetivoActual, 'fuego', true);
+            _ctx.io.emit('dragonFireballHit', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa });
+        }
         // FLAMA en impacto (25% chance): explosion area + 50% quemar
         if (Math.random() < 0.25) {
             console.log('[DRAGON] ' + d.nombre + ' FLAMA en impacto del fireball');
@@ -680,7 +713,7 @@ function lanzarFireballDragon(d, objetivo) {
                 }
             }
         }
-    }, CONFIG_DRAGON.FIREBALL_DELAY_MS);
+    }, delayImpacto);
 }
 
 // ── Lanza de Llamas: lluvia de proyectiles de fuego que explotan en área ═══
@@ -702,7 +735,7 @@ function lanzarLlamasDragon(d, objetivo) {
         desdeCielo: enCielo, altura: d.volando ? d.volando.altura : 0,
         escala: escalaDragonPorNivel(d.nivel)
     });
-    setTimeout(() => { if (d.isAlive) { d.casteandoFireball = false; if (!d.volando) d.anim = 'idle'; emitirMovimientoDragon(d, true); } }, 750);
+    setTimeout(() => { d.casteandoFireball = false; if (d.isAlive) { if (!d.volando) d.anim = 'idle'; emitirMovimientoDragon(d, true); } }, CONFIG_DRAGON.LANZA_DURACION_MS);
     const objetivoId = objetivo.id;
     setTimeout(() => {
         if (!d.isAlive || dragones.get(d.id) !== d) return;
@@ -911,14 +944,17 @@ function actualizarVueloDragon(d, ahora, delta) {
     const v = d.volando;
     const t = ahora - v.inicio;
     let animVuelo = 'walk'; // walk por defecto; 'idle' cuando planea quieto en la cima
-    const tSubir = C.VUELO_DUR_SUBIR, tAlto = tSubir + (v.durAlto || C.VUELO_DUR_ALTO), tTotal = tAlto + C.VUELO_DUR_BAJAR;
+    // Los dragones grandes vuelan más lento y majestuosos (sutil: hasta ~+35% duración, velocidad ÷factor)
+    const escalaActual = escalaDragonPorNivel(d.nivel);
+    const factorTam = Math.min(1.35, 1 + Math.max(0, escalaActual - 0.30) * 0.28);
+    const tSubir = C.VUELO_DUR_SUBIR * factorTam, tAlto = tSubir + (v.durAlto || C.VUELO_DUR_ALTO) * factorTam, tTotal = tAlto + C.VUELO_DUR_BAJAR * factorTam;
     if (t <= tSubir) {
         const p = t / tSubir;
         const e = p * p * (3 - 2 * p); // smoothstep
         v.altura = e;
         d.y = v.y0 + (v.apexY - v.y0) * e;
         // Deriva suave hacia el rumbo de exploración mientras sube
-        d.x += (v.tx - v.x0) * 0.0004 * delta * Math.sign(v.tx - v.x0 || 1);
+        d.x += (v.tx - v.x0) * 0.0004 * delta * Math.sign(v.tx - v.x0 || 1) / factorTam;
         d.oculto = false;
         d.velocidadAnim = 1;
     } else if (t <= tAlto) {
@@ -941,7 +977,7 @@ function actualizarVueloDragon(d, ahora, delta) {
                 const dirX = Math.random() < 0.5 ? -1 : 1;
                 v.tx = Math.min(Math.max(v.x0 + dirX * (50 + Math.random() * 100), 60), 2940);  // anclado a x0
             }
-            const pasoX = C.VELOCIDAD_BASE * sc.velMult * (delta / 1000);
+            const pasoX = C.VELOCIDAD_BASE * sc.velMult * (delta / 1000) / factorTam;
             const restX = v.tx - d.x;
             d.x += Math.sign(restX) * Math.min(Math.abs(restX), pasoX);
             d.velocidadAnim = sc.velMult > 0.95 ? 1.5 : 0.85; // walk rápido o lento
@@ -970,22 +1006,7 @@ function actualizarVueloDragon(d, ahora, delta) {
                         if (intentarLanzaDragon(d, objetivoCielo, ddCielo)) { /* lanza de llamas desde el cielo */ }
                         else if (ddCielo <= C.RANGO_FUEGO) {
                         d.fireballCooldown = (d.volando ? 2000 : CONFIG_DRAGON.COOLDOWN_FIREBALL);  // mas rapido en vuelo
-                        d.casteandoFireball = true; d.anim = 'fire'; emitirMovimientoDragon(d, true); _ctx.io.emit('dragonFireball', {
-                            id: d.id, ownerId: d.ownerId,
-                            x: Math.round(d.x), y: Math.round(d.y),
-                            targetX: Math.round(posCielo.x), targetY: Math.round(posCielo.y),
-                            dir: d.dir, mapa: d.mapa,
-                            desdeCielo: true, altura: v.altura, escala: d.escala
-                        }); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true);  }, 600);
-                        setTimeout(() => {
-                            if (objetivoCielo && objetivoCielo.isAlive !== false) {
-                                aplicarDanioDragonAEnemigo(d, objetivoCielo, 'fuego', true);
-                                _ctx.io.emit('dragonFireballHit', {
-                                    id: d.id, targetId: objetivoCielo.id,
-                                    x: Math.round(posCielo.x), y: Math.round(posCielo.y), mapa: d.mapa
-                                });
-                            }
-                        }, C.FIREBALL_DELAY_MS);
+                        lanzarFireballDragon(d, objetivoCielo, { desdeCielo: true, altura: v.altura, escala: d.escala, sueloY: v.y0 });
                         }
                     }
                 }
@@ -1003,22 +1024,7 @@ function actualizarVueloDragon(d, ahora, delta) {
                     if (intentarLanzaDragon(d, e, dd)) { v.visto = e.id; continue; }
                     if (dd > C.RANGO_FUEGO) continue;
                     d.fireballCooldown = d.volando ? 2000 : C.COOLDOWN_FIREBALL;
-                    d.casteandoFireball = true; d.anim = 'fire'; emitirMovimientoDragon(d, true); _ctx.io.emit('dragonFireball', {
-                        id: d.id, ownerId: d.ownerId,
-                        x: Math.round(d.x), y: Math.round(d.y),
-                        targetX: Math.round(p.x), targetY: Math.round(p.y),
-                        dir: d.dir, mapa: d.mapa,
-                        desdeCielo: true, altura: v.altura, escala: d.escala
-                    }); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true);  }, 600);
-                    setTimeout(() => {
-                        if (e && e.isAlive !== false) {
-                            aplicarDanioDragonAEnemigo(d, e, 'fuego', true);
-                            _ctx.io.emit('dragonFireballHit', {
-                                id: d.id, targetId: e.id,
-                                x: Math.round(p.x), y: Math.round(p.y), mapa: d.mapa
-                            });
-                        }
-                    }, C.FIREBALL_DELAY_MS);
+                    lanzarFireballDragon(d, e, { desdeCielo: true, altura: v.altura, escala: d.escala, sueloY: v.y0 });
                     v.visto = e.id;
                     break;
                 }

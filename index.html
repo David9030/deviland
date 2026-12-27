@@ -2149,14 +2149,18 @@ function manejarClickMercado(item, index, tipo) {
         }
 
         const precio = item.precioVenta;
-        agregarItemAlInventario('oro', 'moneda', 'Oro', '', precio);
+        // Items apilados (pociones, frascos, materiales): vender TODA la pila de una vez
+        const slotVendido = inventarioSlots[item.slotIndex];
+        const unidades = Math.max(1, slotVendido ? (slotVendido.cantidad || 1) : 1);
+        const totalPrecio = precio * unidades;
+        agregarItemAlInventario('oro', 'moneda', 'Oro', '', totalPrecio);
         MERCADO_ITEMS_RECOMPRA.push({
             id: item.idBase || item.id,
             tipo: item.tipo,
             nombre: item.nombre,
             icono: item.icono,
             precio: Math.floor(precio * 1.5),
-            cantidad: 1,
+            cantidad: unidades,
             stats: {
                 ataqueFisico: item.ataqueFisico || 0,
                 ataqueMagico: item.ataqueMagico || 0,
@@ -2170,18 +2174,13 @@ function manejarClickMercado(item, index, tipo) {
             }
         });
 
-        const slotVendido = inventarioSlots[item.slotIndex];
-        const unidadesRestantes = slotVendido ? Math.max(0, (slotVendido.cantidad || 1) - 1) : 0;
-        if (slotVendido && unidadesRestantes > 0) {
-            slotVendido.cantidad = unidadesRestantes;
-        } else {
-            inventarioSlots[item.slotIndex] = null;
-        }
-        mostrarMensaje('VENDISTE ' + item.nombre + ' POR ' + precio + ' ORO', 'exito');
+        // Se vendió la pila completa → el slot queda vacío
+        inventarioSlots[item.slotIndex] = null;
+        mostrarMensaje('VENDISTE ' + item.nombre + (unidades > 1 ? ' x' + unidades : '') + ' POR ' + totalPrecio + ' ORO', 'exito');
         guardarPartida();
         renderizarInventario();
         renderizarMercado();
-        if (info) info.textContent = 'VENDIDO: ' + item.nombre + ' (+' + precio + ' ORO)';
+        if (info) info.textContent = 'VENDIDO: ' + item.nombre + (unidades > 1 ? ' x' + unidades : '') + ' (+' + totalPrecio + ' ORO)';
     }
 
     // ═══════════════════════════════════════════
@@ -4107,10 +4106,10 @@ function asegurarTexturaResplandorFuego(escena) {
 }
 
 // Resplandor de fuego para PROYECTILES: sigue al sprite y se apaga con él
-function agregarGlowProyectil(escena, sprite, escalaGlow = 1) {
+function agregarGlowProyectil(escena, sprite, escalaGlow = 1, alpha = 0.55) {
     asegurarTexturaResplandorFuego(escena);
     const g = escena.add.sprite(sprite.x, sprite.y, 'dragon_fuego_glow')
-        .setDepth((sprite.depth || 0) - 1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.55)
+        .setDepth((sprite.depth || 0) - 1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(alpha)
         .setScale(escalaGlow);
     sprite._glowFuego = g;
     return g;
@@ -4120,10 +4119,10 @@ function moverGlowConSprite(sprite) {
     if (g && g.active) g.setPosition(sprite.x, sprite.y);
 }
 // Pulso de luz en el impacto: más grande que el del proyectil pero se apaga rápido
-function pulsoLuzImpactoFuego(escena, x, y, escala = 1) {
+function pulsoLuzImpactoFuego(escena, x, y, escala = 1, alpha = 0.7) {
     asegurarTexturaResplandorFuego(escena);
     const g = escena.add.sprite(x, y, 'dragon_fuego_glow').setDepth(8997)
-        .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.7).setScale(escala * 0.35);
+        .setBlendMode(Phaser.BlendModes.ADD).setAlpha(alpha).setScale(escala * 0.35);
     escena.tweens.add({ targets: g, scale: escala, alpha: 0, duration: 300, ease: 'Quad.easeOut', onComplete: () => { if (g.active) g.destroy(); } });
 }
 
@@ -4354,10 +4353,33 @@ function enemigoBajoCursorDragon(px, py) {
     return null;
 }
 
-// Tono según edad: cría bien aguda → adulto bien grave (×1.6 → ×0.65)
+// Tono según edad: cría bien aguda → adulto bien grave.
+// Sigue graveando conforme crece: lvl 26 ≈ ×0.65, lvl ~60 ≈ ×0.45 (voz de dragón grande)
 function rateDragon(data, base = 1) {
-    const t = Math.min(1, Math.max(0, ((data?.nivel || 1) - 1) / 25));
-    return base * (1.6 - t * 0.95);
+    const n = data?.nivel || 1;
+    const t = Math.min(1, Math.max(0, (n - 1) / 25));
+    const extra = Math.min(1, Math.max(0, (n - 26) / 34)) * 0.2;
+    return base * (1.6 - t * 0.95 - extra);
+}
+
+// Posición aproximada de la BOCA del dragón según dirección y tamaño real en pantalla.
+// Todos los poderes de fuego deben nacer aquí, no del centro del cuerpo.
+function bocaDragon(data) {
+    const v = data?._visual;
+    const sp = v?.sprite;
+    const alturaVuelo = Math.max(0, Math.min(1, data?.vueloAltura || 0));
+    const escala = (data?.escala || 0.3) * (1 + alturaVuelo * 1.2);
+    const cx = data?.x ?? 0;
+    const cy = (data?.y ?? 0) - escala * 30; // centro del sprite
+    const w = (sp && sp.active) ? sp.displayWidth : 256 * escala;
+    const h = (sp && sp.active) ? sp.displayHeight : 256 * escala;
+    const dir = data?.dir || 'Abajo';
+    const fx = dir === 'Derecha' ? 1 : dir === 'Izquierda' ? -1 : 0;
+    const fy = dir === 'Arriba' ? -1 : dir === 'Abajo' ? 1 : 0;
+    return {
+        x: cx + fx * w * 0.30,
+        y: cy + fy * h * 0.16 - h * 0.06
+    };
 }
 
 function sonidoDragon(key, datos, volMul = 1.2, rate = 0.8) {
@@ -4415,8 +4437,10 @@ function animarFuegoDragon(datos) {
     sonidoDragon('fireballsound', data, 1.1, rateDragon(data, 0.7));
     const escena = resolverEscenaEfecto(data.mapa);
     if (!escena) return;
-    // ═══ RAYO DE FUEGO: sprites de llama desde el dragón al objetivo ═══
-    const x1 = datos.x, y1 = datos.y - 30, x2 = datos.targetX, y2 = datos.targetY - 20;
+    // ═══ RAYO DE FUEGO: sprites de llama desde la BOCA del dragón al objetivo ═══
+    const boca = bocaDragon(data);
+    pulsoLuzImpactoFuego(escena, boca.x, boca.y, 0.7, 0.55); // fogonazo de origen
+    const x1 = boca.x, y1 = boca.y, x2 = datos.targetX, y2 = datos.targetY - 20;
     const distF = Phaser.Math.Distance.Between(x1, y1, x2, y2);
     const pasos = Math.max(3, Math.min(8, Math.floor(distF / 45)));
     for (let i = 1; i <= pasos; i++) {
@@ -4515,15 +4539,22 @@ function registrarEventosDragon() {
         sonidoDragon('fireballsound', dFb || datos, 1.0, rateDragon(dFb || datos, 1.1));
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
-        // Proyectil de fuego del dragón hacia el objetivo
-        const x1 = datos.x, y1 = datos.y - 40, x2 = datos.targetX, y2 = datos.targetY - 20;
-        const _escalaBase = (datos.desdeCielo) ? (0.6 + (datos.escala || 0.5) * 0.8) : 0.5;
-        const _escalaFin = (datos.desdeCielo) ? 0.3 : 0.5;
+        // Proyectil de fuego del dragón: nace en su BOCA
+        const bocaFb = bocaDragon(dFb || datos);
+        pulsoLuzImpactoFuego(escena, bocaFb.x, bocaFb.y, 0.8, 0.6);
+        const x1 = bocaFb.x, y1 = bocaFb.y, x2 = datos.targetX, y2 = datos.targetY - 20;
+        const esGrand = !!datos.grand;
+        const _escalaBase = esGrand
+            ? ((datos.desdeCielo) ? (0.95 + (datos.escala || 0.5) * 1.1) : 0.85)
+            : ((datos.desdeCielo) ? (0.6 + (datos.escala || 0.5) * 0.8) : 0.5);
+        const _escalaFin = esGrand ? ((datos.desdeCielo) ? 0.5 : 0.7) : ((datos.desdeCielo) ? 0.3 : 0.5);
+        const _durVuelo = esGrand ? 780 : 380;
         const proj = escena.add.sprite(x1, y1, 'flame_sprite').setScale(_escalaBase).setDepth(8999);
         proj.play('fireball_anim');
-        agregarGlowProyectil(escena, proj, _escalaBase * 2.4);
+        // Glow: grand se ilumina bien; el fireball normal es super sutil
+        agregarGlowProyectil(escena, proj, esGrand ? _escalaBase * 3.0 : _escalaBase * 1.1, esGrand ? 0.7 : 0.22);
         escena.tweens.add({
-            targets: proj, x: x2, y: y2, scale: _escalaFin, duration: 380, ease: 'Linear',
+            targets: proj, x: x2, y: y2, scale: _escalaFin, duration: _durVuelo, ease: 'Linear',
             onUpdate: function () {
                 moverGlowConSprite(proj);
                 // Estela de llamas
@@ -4536,8 +4567,8 @@ function registrarEventosDragon() {
             onComplete: () => {
                 if (proj._glowFuego?.active) proj._glowFuego.destroy();
                 proj.destroy();
-                pulsoLuzImpactoFuego(escena, x2, y2, 1.5);
-                for (let i = 0; i < 5; i++) {
+                pulsoLuzImpactoFuego(escena, x2, y2, esGrand ? 2.8 : 0.9, esGrand ? 0.85 : 0.35);
+                for (let i = 0; i < (esGrand ? 10 : 5); i++) {
                     const p = escena.add.sprite(x2 + (Math.random() - 0.5) * 40, y2 + (Math.random() - 0.5) * 30, 'flame_sprite').setScale(0.28).setDepth(8998);
                     p.play('fireball_anim');
                     escena.tweens.add({ targets: p, alpha: 0, scale: 0.06, duration: 320, delay: Math.random() * 80, onComplete: () => p.destroy() });
@@ -4553,7 +4584,7 @@ function registrarEventosDragon() {
         const nucleo = escena.add.circle(datos.x, datos.y - 8, radioImp * 0.9, 0xff5500, 0.5).setDepth(8997).setScale(0.12);
         escena.tweens.add({ targets: nucleo, scale: 1, alpha: 0.28, duration: 320, ease: 'Quad.easeOut' });
         escena.tweens.add({ targets: nucleo, alpha: 0, duration: 800, delay: 350, ease: 'Quad.easeIn', onComplete: () => { if (nucleo.active) nucleo.destroy(); } });
-        pulsoLuzImpactoFuego(escena, datos.x, datos.y - 8, radioImp / 55);
+        pulsoLuzImpactoFuego(escena, datos.x, datos.y - 8, radioImp / 80, 0.45);
         for (let i = 0; i < 12; i++) {
             const p = escena.add.sprite(datos.x + (Math.random() - 0.5) * radioImp * 0.9, datos.y - 12 + (Math.random() - 0.5) * 45, 'flame_sprite')
                 .setScale(0.4 + Math.random() * 0.35).setDepth(8998).setAlpha(0.95);
@@ -4573,22 +4604,26 @@ function registrarEventosDragon() {
                 sp.play(fireKey, true);
             }
         }
-        sonidoDragon('fireballsound', dLz || datos, 1.1, rateDragon(dLz || datos, 0.9));
+        // Lanza de Llamas: rugido de dragón (dura ~5s — el casteo dura lo mismo)
+        sonidoDragon('dragonreturn', dLz || datos, 1.35, rateDragon(dLz || datos, 0.85));
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
-        // Cono de fuego lleno: muchos dardos saturados concentrados en la zona
+        // Cono de fuego lleno: muchos dardos saturados concentrados en la zona, nacen en la BOCA
         const n = datos.proyectiles || 14;
-        const x1 = datos.x, y1 = datos.y - (datos.desdeCielo ? 60 : 40);
+        const bocaLz = bocaDragon(dLz || datos);
+        pulsoLuzImpactoFuego(escena, bocaLz.x, bocaLz.y - (datos.desdeCielo ? 60 : 0), 1.0, 0.65);
+        const x1 = bocaLz.x, y1 = bocaLz.y - (datos.desdeCielo ? 60 : 0);
         const cx = datos.targetX, cy = datos.targetY - 15;
         const _escBase = datos.desdeCielo ? (0.7 + (datos.escala || 0.5) * 1.0) : 0.75;
         for (let i = 0; i < n; i++) {
             const dardo = escena.add.sprite(x1 + (Math.random() - 0.5) * 30, y1 + (Math.random() - 0.5) * 22, 'flame_sprite').setScale(_escBase * (0.9 + Math.random() * 0.5)).setDepth(8999).setAlpha(0.95);
             dardo.play('fireball_anim');
-            agregarGlowProyectil(escena, dardo, _escBase * 2.0);
+            agregarGlowProyectil(escena, dardo, _escBase * 0.9, 0.28);
             const tx = cx + (Math.random() - 0.5) * 55;
             const ty = cy + (Math.random() - 0.5) * 35 - (datos.desdeCielo ? Math.random() * 60 : 0);
             const dur = 300 + Math.random() * 220 + i * 18;
-            escena.time.delayedCall(i * 55, () => {
+            // Escalonados a lo largo del rugido (~4.2s) — la lluvia dura lo que el sonido
+            escena.time.delayedCall(i * (4200 / n), () => {
                 if (!dardo.active) return;
                 escena.tweens.add({
                     targets: dardo, x: tx, y: ty, scale: _escBase * 0.35, duration: dur, ease: 'Quad.easeIn',
@@ -4604,7 +4639,7 @@ function registrarEventosDragon() {
                         if (!dardo.active) return;
                         if (dardo._glowFuego?.active) dardo._glowFuego.destroy();
                         dardo.destroy();
-                        pulsoLuzImpactoFuego(escena, tx, ty, 1.1);
+                        pulsoLuzImpactoFuego(escena, tx, ty, 0.6, 0.4);
                         for (let j = 0; j < 4; j++) {
                             const p = escena.add.sprite(tx + (Math.random() - 0.5) * 34, ty + (Math.random() - 0.5) * 24, 'flame_sprite').setScale(0.3).setDepth(8998).setAlpha(0.95);
                             p.play('fireball_anim');
@@ -4617,7 +4652,24 @@ function registrarEventosDragon() {
     });
     socket.on('dragonFireballHit', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
-        if (escena && datos.x !== undefined) crearTextoDmg(escena, datos.x, datos.y - 30, '¡Fuego!', '#ff8844', '13px');
+        if (!escena || datos.x === undefined) return;
+        if (datos.grand) {
+            // GRAN FIREBALL: explosión en área — fuego que se expande + luz + texto
+            const radio = datos.radio || 90;
+            crearTextoDmg(escena, datos.x, datos.y - 50, '¡GRAN FUEGO!', '#ff6622', '16px', 2);
+            const nucleoG = escena.add.circle(datos.x, datos.y - 10, radio * 0.85, 0xff5500, 0.45).setDepth(8997).setScale(0.1);
+            escena.tweens.add({ targets: nucleoG, scale: 1, alpha: 0.25, duration: 380, ease: 'Quad.easeOut' });
+            escena.tweens.add({ targets: nucleoG, alpha: 0, duration: 900, delay: 400, ease: 'Quad.easeIn', onComplete: () => { if (nucleoG.active) nucleoG.destroy(); } });
+            pulsoLuzImpactoFuego(escena, datos.x, datos.y - 10, radio / 38, 0.9);
+            for (let i = 0; i < 14; i++) {
+                const p = escena.add.sprite(datos.x + (Math.random() - 0.5) * radio, datos.y - 14 + (Math.random() - 0.5) * 50, 'flame_sprite')
+                    .setScale(0.35 + Math.random() * 0.3).setDepth(8998).setAlpha(0.95);
+                p.play('fireball_anim');
+                escena.tweens.add({ targets: p, alpha: 0, scale: 0.08, y: p.y - 30, duration: 600 + Math.random() * 350, delay: Math.random() * 220, onComplete: () => p.destroy() });
+            }
+            return;
+        }
+        crearTextoDmg(escena, datos.x, datos.y - 30, '¡Fuego!', '#ff8844', '13px');
     });
     socket.on('dragonFireballMiss', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
