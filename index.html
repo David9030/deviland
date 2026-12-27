@@ -6,6 +6,7 @@
     <title>DEVILAND</title>
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="vfx/flamethrower.bundle.js"></script>
     <style>
         * { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation; }
 img { -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none; }
@@ -3409,7 +3410,7 @@ function iniciarJuego() {
     juegoIniciado = true;
     setInterval(() => regenerarMana(), 5000);
     setInterval(() => regenerarAguante(), 800);
-    new Phaser.Game({ type: Phaser.AUTO, width: window.innerWidth, height: window.innerHeight, render: { antialias: false, roundPixels: true, powerPreference: 'high-performance' }, physics: { default: 'arcade' }, input: { windowEvents: false }, scene: [{ key: 'default', preload: preload, create: create, update: update }, NevadoScene] });
+    window._juegoPhaser = new Phaser.Game({ type: Phaser.AUTO, width: window.innerWidth, height: window.innerHeight, render: { antialias: false, roundPixels: true, powerPreference: 'high-performance' }, physics: { default: 'arcade' }, input: { windowEvents: false }, scene: [{ key: 'default', preload: preload, create: create, update: update }, NevadoScene] });
 }
 
 function iniciarJuegoConCarga(g) {
@@ -3417,7 +3418,7 @@ function iniciarJuegoConCarga(g) {
     window.guardadoPendiente = g;
     setInterval(() => regenerarMana(), 5000);
     setInterval(() => regenerarAguante(), 800);
-    new Phaser.Game({ type: Phaser.AUTO, width: window.innerWidth, height: window.innerHeight, render: { antialias: false, roundPixels: true, powerPreference: 'high-performance' }, physics: { default: 'arcade' }, input: { windowEvents: false }, scene: [{ key: 'default', preload: preload, create: create, update: update }, NevadoScene] });
+    window._juegoPhaser = new Phaser.Game({ type: Phaser.AUTO, width: window.innerWidth, height: window.innerHeight, render: { antialias: false, roundPixels: true, powerPreference: 'high-performance' }, physics: { default: 'arcade' }, input: { windowEvents: false }, scene: [{ key: 'default', preload: preload, create: create, update: update }, NevadoScene] });
 }
 
 // ============================================
@@ -4677,26 +4678,44 @@ function registrarEventosDragon() {
         }
         sonidoDragon('fireballsound', d || datos, 1.3, rateDragon(d || datos, 0.55));
         const escena = resolverEscenaEfecto(datos.mapa);
-        if (!escena || datos.x === undefined || !escena.textures.exists('flamethrower_toon')) return;
+        if (!escena || datos.x === undefined) return;
         const boca = bocaDragon(d || datos);
         const tx = datos.targetX, ty = datos.targetY - 15;
-        const ang = Math.atan2(ty - boca.y, tx - boca.x);
         const dur = datos.duracion || 2600;
-        // Chorros de fuego: el sheet está pensado para apuntar +x desde el pivot (34,109)/192
-        const jet = escena.add.sprite(boca.x, boca.y, 'flamethrower_toon', 0)
-            .setOrigin(34 / 192, 109 / 192)
-            .setRotation(ang)
-            .setScale(2.1)
-            .setDepth(9000);
-        jet.play('flamethrower_cono');
+        // ═══ ALIENTO REAL OpenVFX: fire.flamethrower variante dragon, apuntado a la boca ═══
+        let handleVfx = null;
+        if (window._openVfxHost && window.OpenVFX && OpenVFX.EFFECTS) {
+            try {
+                const fireEl = (OpenVFX.ELEMENTS || []).find(t => t.id === 'fire') || null;
+                handleVfx = window._openVfxHost.vfx.play('fire.flamethrower', {
+                    x: boca.x, y: boca.y,
+                    target: [tx, ty],
+                    variant: 'dragon',
+                    element: fireEl,
+                    scale: 2.1
+                });
+            } catch (errVfx) { console.warn('[OpenVFX] play falló:', errVfx); handleVfx = null; }
+        }
+        // Fallback: sprite sheet toon si OpenVFX no está disponible
+        let jet = null;
+        if (!handleVfx && escena.textures.exists('flamethrower_toon')) {
+            const ang = Math.atan2(ty - boca.y, tx - boca.x);
+            jet = escena.add.sprite(boca.x, boca.y, 'flamethrower_toon', 0)
+                .setOrigin(34 / 192, 109 / 192)
+                .setRotation(ang)
+                .setScale(2.1)
+                .setDepth(9000);
+            jet.play('flamethrower_cono');
+        }
         // Glow persistente en la boca durante todo el aliento
         asegurarTexturaResplandorFuego(escena);
         const glowCono = escena.add.sprite(boca.x, boca.y, 'dragon_fuego_glow')
             .setDepth(8999).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.8).setScale(1.8);
         escena.tweens.add({ targets: glowCono, alpha: 0, scale: 0.3, duration: 450, delay: dur - 450, onComplete: () => { if (glowCono.active) glowCono.destroy(); } });
-        // Al terminar: el jet se desvanece y hay un pulso de impacto en la zona
+        // Al terminar: corta el aliento y hay un pulso de impacto en la zona
         escena.time.delayedCall(dur, () => {
-            if (jet.active) {
+            if (handleVfx) { try { handleVfx.stop(); } catch (e) {} }
+            if (jet && jet.active) {
                 escena.tweens.add({ targets: jet, alpha: 0, scale: 2.1 * 0.7, duration: 350, onComplete: () => { if (jet.active) jet.destroy(); } });
             }
             pulsoLuzImpactoFuego(escena, tx, ty, 1.4, 0.55);
@@ -13187,6 +13206,19 @@ function create() {
     setTimeout(() => { ocultarPantallaCarga(); document.body.classList.add('juego-activo'); actualizarBotonNavidad(); }, 1000);
     currentScene = this;
     window.currentScene = this;
+    // ═══ OPENVFX: overlay WebGL2 sobre el canvas del juego (cono de fuego del dragón) ═══
+    if (!window._openVfxHost && window.OpenVFX && this.game) {
+        try {
+            window._openVfxHost = OpenVFX.mountPhaser(this.game, {
+                camera: () => (window.currentScene && window.currentScene.cameras) ? window.currentScene.cameras.main : this.cameras.main,
+                theme: OpenVFX.toon,
+                effects: OpenVFX.EFFECTS,
+                elements: OpenVFX.ELEMENTS,
+                sounds: false
+            });
+            console.log('[OpenVFX] host montado');
+        } catch (errVfx) { console.warn('[OpenVFX] mount fallo:', errVfx); }
+    }
     window._hellMarcas = [];
     window._hellMarcasExpira = 0;
     window._hellMarcasCreadas = 0;
