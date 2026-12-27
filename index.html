@@ -4608,27 +4608,37 @@ function registrarEventosDragon() {
         sonidoDragon('dragonreturn', dLz || datos, 1.35, rateDragon(dLz || datos, 0.85));
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
-        // Cono de fuego lleno: muchos dardos saturados concentrados en la zona, nacen en la BOCA
+        // Lluvia de fuego desde ARRIBA de la pantalla: cada dardo nace fuera del borde
+        // superior de la cámara y vuela en LÍNEA RECTA (dirección de bala) hasta su punto.
         const n = datos.proyectiles || 14;
         const bocaLz = bocaDragon(dLz || datos);
         pulsoLuzImpactoFuego(escena, bocaLz.x, bocaLz.y - (datos.desdeCielo ? 60 : 0), 1.0, 0.65);
-        const x1 = bocaLz.x, y1 = bocaLz.y - (datos.desdeCielo ? 60 : 0);
         const cx = datos.targetX, cy = datos.targetY - 15;
         const _escBase = datos.desdeCielo ? (0.7 + (datos.escala || 0.5) * 1.0) : 0.75;
+        const camLz = escena.cameras && escena.cameras.main;
+        const bordeSup = camLz ? camLz.scrollY - 90 : cy - 650; // fuera de la pantalla por arriba
         for (let i = 0; i < n; i++) {
-            const dardo = escena.add.sprite(x1 + (Math.random() - 0.5) * 30, y1 + (Math.random() - 0.5) * 22, 'flame_sprite').setScale(_escBase * (0.9 + Math.random() * 0.5)).setDepth(8999).setAlpha(0.95);
-            dardo.play('fireball_anim');
-            agregarGlowProyectil(escena, dardo, _escBase * 0.9, 0.28);
+            // Punto de impacto en el cono (zona objetivo)
             const tx = cx + (Math.random() - 0.5) * 55;
             const ty = cy + (Math.random() - 0.5) * 35 - (datos.desdeCielo ? Math.random() * 60 : 0);
-            const dur = 300 + Math.random() * 220 + i * 18;
-            // Escalonados a lo largo del rugido (~4.2s) — la lluvia dura lo que el sonido
+            // Origen: arriba de la pantalla, repartido sobre la zona (cae en picada)
+            const sx = cx + (Math.random() - 0.5) * 240;
+            const sy = bordeSup + (Math.random() - 0.5) * 70;
+            const distVuelo = Phaser.Math.Distance.Between(sx, sy, tx, ty);
+            const dur = Phaser.Math.Clamp(distVuelo / 1.5, 480, 950); // ~velocidad de bala constante
+            // Escalonados a lo largo del rugido (~4.2s) — la lluvia dura lo que el sonido.
+            // El dardo se crea recién al lanzarse (no queda quieto arriba de la pantalla)
             escena.time.delayedCall(i * (4200 / n), () => {
-                if (!dardo.active) return;
+                // Grandes arriba (como el dragón en el cielo) → se achican al llegar al suelo
+                const dardo = escena.add.sprite(sx, sy, 'flame_sprite').setScale(_escBase * (1.7 + Math.random() * 0.5)).setDepth(8999).setAlpha(0.95);
+                dardo.play('fireball_anim');
+                agregarGlowProyectil(escena, dardo, _escBase * 0.9, 0.28);
                 escena.tweens.add({
-                    targets: dardo, x: tx, y: ty, scale: _escBase * 0.35, duration: dur, ease: 'Quad.easeIn',
+                    targets: dardo, x: tx, y: ty, scale: _escBase * 0.35, duration: dur, ease: 'Linear',
                     onUpdate: function () {
                         moverGlowConSprite(dardo);
+                        const g = dardo._glowFuego;
+                        if (g && g.active) g.setScale(dardo.scaleX * 1.8); // el glow crece/achica con el dardo
                         if (Math.random() < 0.85) {
                             const l = escena.add.sprite(dardo.x + (Math.random() - 0.5) * 14, dardo.y + (Math.random() - 0.5) * 14, 'flame_sprite').setScale(0.26).setDepth(8998).setAlpha(0.95);
                             l.play('fireball_anim');
