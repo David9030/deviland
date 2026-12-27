@@ -12422,9 +12422,11 @@ function reproducirEfectoMeteoro(targetX, targetY, opts) {
         g.destroy();
     }
 
-    // El meteoro
+    // El meteoro: arranca GRANDE arriba y se achica a su tamaño original al llegar al suelo
+    const escalaInicioMeteoro = escalaCaer * 1.7;
+    const escalaFinalMeteoro = Math.max(1, escalaCaer * 0.65);
     const meteoro = currentScene.add.sprite(startX, startY, 'meteoro_caer_frame_3');
-    meteoro.setScale(escalaCaer);
+    meteoro.setScale(escalaInicioMeteoro);
     meteoro.setDepth(99999);
     meteoro.play('meteoro_caer_anim');
 
@@ -12450,7 +12452,9 @@ function reproducirEfectoMeteoro(targetX, targetY, opts) {
         duration: duracionCaida,
         ease: 'Quad.easeIn',
         onUpdate: () => {
-            const progreso = (meteoro.y - startY) / (targetY - startY);
+            const progreso = Math.min(1, Math.max(0, (meteoro.y - startY) / (targetY - startY)));
+            // Se achica suave de grande (cielo) a tamaño original (suelo)
+            meteoro.setScale(escalaInicioMeteoro + (escalaFinalMeteoro - escalaInicioMeteoro) * progreso);
             const tamano = 10 + progreso * 50;
             if (sombra && sombra.active) {
                 sombra.setSize(tamano, tamano * 0.4);

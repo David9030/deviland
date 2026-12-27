@@ -847,6 +847,7 @@ function actualizarVueloDragon(d, ahora, delta) {
     const C = CONFIG_DRAGON;
     const v = d.volando;
     const t = ahora - v.inicio;
+    let animVuelo = 'walk'; // walk por defecto; 'idle' cuando planea quieto en la cima
     const tSubir = C.VUELO_DUR_SUBIR, tAlto = tSubir + (v.durAlto || C.VUELO_DUR_ALTO), tTotal = tAlto + C.VUELO_DUR_BAJAR;
     if (t <= tSubir) {
         const p = t / tSubir;
@@ -882,7 +883,7 @@ function actualizarVueloDragon(d, ahora, delta) {
             d.x += Math.sign(restX) * Math.min(Math.abs(restX), pasoX);
             d.velocidadAnim = sc.velMult > 0.95 ? 1.5 : 0.85; // walk rápido o lento
         } else {
-            d.velocidadAnim = 0.55; d.isMoving = false; // planeando quieto (idle en el cielo)
+            d.velocidadAnim = 0.55; animVuelo = 'idle'; // planeando quieto → idle en el cielo
         }
         // ═══ Explorar: busca enemigos cerca para ir a atacarlos al bajar ═══
         if (!v.visto && ahora >= sc.proxScan) {
@@ -970,8 +971,11 @@ function actualizarVueloDragon(d, ahora, delta) {
     const fdx = d.x - (v._prevX ?? d.x), fdy = d.y - (v._prevY ?? d.y);
     if (Math.abs(fdx) > 1.5 || Math.abs(fdy) > 1.5) d.dir = dirEspanol(fdx, fdy);
     v._prevX = d.x; v._prevY = d.y;
-    d.isMoving = true;
-    d.anim = 'walk'; // en vuelo usa las animaciones de walk por dirección
+    // Animación en el cielo (mismos comportamientos que en el suelo):
+    // fireball > idle (planeando en pausa) > walk (volando, rápido o lento según velocidadAnim)
+    if (d.casteandoFireball) d.anim = 'fire';
+    else d.anim = animVuelo;
+    d.isMoving = d.anim !== 'idle';
     if (t >= tTotal) {
         // Si avistó un enemigo en el cielo, va directo a atacarlo al aterrizar
         if (v.visto) { d.ordenAtacarId = v.visto; d.targetId = v.visto; }
