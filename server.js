@@ -5003,6 +5003,8 @@ function reirDemonlord() {
     if (!demonlord.isAlive || !(demonlord.hp > 0) || demonlord._estaRiendoServer) return;
     demonlord._estaRiendoServer = true;
     demonlord._risaHasta = Date.now() + CONFIG.DEMONLORD.RISA_MS;
+    // Tras reir no vuelve a patrullar: sigue descargando el ataque basico un rato
+    demonlord._ataquesPostRisa = demonlord._risaHasta + 8000;
     demonlord._corriendoHasta = 0;
     io.emit('demonlordRisa', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, duracion: CONFIG.DEMONLORD.RISA_MS });
 }
@@ -7043,6 +7045,19 @@ setInterval(() => {
         io.emit('ilusionistaTexto', { x: demonlord.x, y: demonlord.y - 62, texto: '¡SE LIBERÓ DE LA ILUSIÓN!', color: '#ff99ff', mapa: 'principal' });
     }
     if (demonlord._estaRiendoServer && Date.now() >= demonlord._risaHasta) demonlord._estaRiendoServer = false;
+    // Post-risa: celebration — se queda golpeando con el ataque basico, sin moverse
+    if (!demonlord._estaRiendoServer && demonlord._ataquesPostRisa && Date.now() < demonlord._ataquesPostRisa) {
+        const ahoraR = Date.now();
+        if (ahoraR >= (demonlord._proxAtkRisa || 0)) {
+            demonlord._proxAtkRisa = ahoraR + 850 + Math.random() * 450;
+            const dirsRisa = ['Derecha', 'Abajo', 'Izquierda', 'Arriba'];
+            io.emit('demonlordAtkVisual', { dir: dirsRisa[Math.floor(Math.random() * 4)], tipoAtaque: 1 });
+        }
+        io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false });
+        if (demonlord.attackCooldown > 0) demonlord.attackCooldown -= 100;
+        if (demonlord.hechizoCooldown > 0) demonlord.hechizoCooldown -= 100;
+        return;
+    }
     if (demonlord.casteandoHechizo || demonlord._estaRiendoServer || demonlord._atacandoServer || demonlord._hellActivo) {
         io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false });
         if (demonlord.attackCooldown > 0) demonlord.attackCooldown -= 100;
@@ -7900,6 +7915,7 @@ setInterval(() => {
                         if (closestRef.id === 'demonlord') { morirDemonlord(esqueletoRef.ownerId || esqueletoRef.confusionOwnerId); }
                         else if (players[closestRef.id]) { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); io.emit('playerDeath', { id: closestRef.id, name: closestRef.name });
                             demonlord._estaRiendoServer = true;
+                            demonlord._ataquesPostRisa = Date.now() + 2500 + 8000;
                             // [FIX RISA] io.emit('demonlordRisa', { x: demonlord.x, y: demonlord.y });
                             setTimeout(() => { demonlord._estaRiendoServer = false; }, 2500);
                         }

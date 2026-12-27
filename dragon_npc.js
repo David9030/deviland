@@ -47,7 +47,7 @@ const CONFIG_DRAGON = {
     LANZA_COOLDOWN: 16000,
     LANZA_CHANCE: 0.15,    // probabilidad por ventana de ataque (de vez en cuando)
     LANZA_RANGO: 430,
-    LANZA_PROYECTILES: 9,  // cuántos dardos de fuego lanza
+    LANZA_PROYECTILES: 14,  // cuántos dardos de fuego lanza (cono lleno)
     LANZA_RADIO: 140,      // radio de la explosión en área
     LANZA_DELAY_MS: 550,
     COOLDOWN_FIREBALL: 3000,  // mas activo
