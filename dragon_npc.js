@@ -22,8 +22,8 @@ const CONFIG_DRAGON = {
     RANGO_FUEGO: 300,
     RANGO_FUEGO_MIN: 130,
     RADIO_FUEGO: 85,
-    COOLDOWN_ATAQUE: 950,
-    COOLDOWN_FUEGO: 8000,
+    COOLDOWN_ATAQUE: 750,  // mas activo
+    COOLDOWN_FUEGO: 6000,  // mas activo
     FUEGO_DELAY_MS: 450,
     ATAQUE_DELAY_MS: 300,
     SEGUIMIENTO: 74,       // distancia a la que flanquea al dueño
@@ -42,7 +42,7 @@ const CONFIG_DRAGON = {
     NIVEL_ATTACK2: 5,      // aprende el segundo ataque cuerpo a cuerpo
     NIVEL_FIREBALL: 10,    // aprende fireball (proyectil de fuego)
     NIVEL_FLAMA: 20,       // aprende el aliento de fuego en área
-    COOLDOWN_FIREBALL: 4000,
+    COOLDOWN_FIREBALL: 3000,  // mas activo
     FIREBALL_DELAY_MS: 420,
     // ═══ PARABOLA: maniobra de flanqueo con daño doble ═══
     PARABOLA_CHANCE: 0.05,        // probabilidad al estar en rango de ataque
@@ -826,7 +826,7 @@ function iniciarVueloDragon(d, ahora) {
     const C = CONFIG_DRAGON;
     // La cima es una exploración: vuela LEJOS por el cielo, no solo encima del dueño
     const dirVuelo = Math.random() < 0.5 ? -1 : 1;
-    const alcance = 500 + Math.random() * 900;
+    const alcance = 50 + Math.random() * 100;  // escape cerca
     d.volando = {
         inicio: ahora,
         x0: d.x, y0: d.y,
@@ -874,7 +874,7 @@ function actualizarVueloDragon(d, ahora, delta) {
             // Avanza hacia tx; al llegar elige otro rumbo lejano (recorre el cielo)
             if (Math.abs(v.tx - d.x) < 40) {
                 const dirX = Math.random() < 0.5 ? -1 : 1;
-                v.tx = Math.min(Math.max(d.x + dirX * (400 + Math.random() * 800), 60), 2940);
+                v.tx = Math.min(Math.max(v.x0 + dirX * (50 + Math.random() * 100), 60), 2940);  // anclado a x0
             }
             const pasoX = C.VELOCIDAD_BASE * sc.velMult * (delta / 1000);
             const restX = v.tx - d.x;
@@ -902,7 +902,7 @@ function actualizarVueloDragon(d, ahora, delta) {
                 if (posCielo) {
                     const ddCielo = dist(d.x, v.y0, posCielo.x, posCielo.y);
                     if (ddCielo >= C.RANGO_FUEGO_MIN && ddCielo <= C.RANGO_FUEGO) {
-                        d.fireballCooldown = C.COOLDOWN_FIREBALL;
+                        d.fireballCooldown = (d.volando ? 2000 : CONFIG_DRAGON.COOLDOWN_FIREBALL);  // mas rapido en vuelo
                         _ctx.io.emit('dragonFireball', {
                             id: d.id, ownerId: d.ownerId,
                             x: Math.round(d.x), y: Math.round(d.y),
@@ -923,7 +923,37 @@ function actualizarVueloDragon(d, ahora, delta) {
                 }
             }
         }
-    } else {
+    
+        // FALLBACK: si v.visto no estaba en rango, buscar cualquier enemigo en rango
+        if ((d.nivel || 1) >= C.NIVEL_FIREBALL && d.fireballCooldown <= 0) {
+            for (const e of enemigosParaDragon(d)) {
+                if (!esEnemigoDragonValido(e)) continue;
+                const p = posicionEnemigoDragon(e);
+                if (!p) continue;
+                const dd = dist(d.x, v.y0, p.x, p.y);
+                if (dd >= C.RANGO_FUEGO_MIN && dd <= C.RANGO_FUEGO) {
+                    d.fireballCooldown = d.volando ? 2000 : C.COOLDOWN_FIREBALL;
+                    _ctx.io.emit('dragonFireball', {
+                        id: d.id, ownerId: d.ownerId,
+                        x: Math.round(d.x), y: Math.round(d.y),
+                        targetX: Math.round(p.x), targetY: Math.round(p.y),
+                        dir: d.dir, mapa: d.mapa,
+                        desdeCielo: true, altura: v.altura, escala: d.escala
+                    });
+                    setTimeout(() => {
+                        if (e && e.isAlive !== false) {
+                            aplicarDanioDragonAEnemigo(d, e, 'fuego', true);
+                            _ctx.io.emit('dragonFireballHit', {
+                                id: d.id, targetId: e.id,
+                                x: Math.round(p.x), y: Math.round(p.y), mapa: d.mapa
+                            });
+                        }
+                    }, C.FIREBALL_DELAY_MS);
+                    v.visto = e.id;
+                    break;
+                }
+            }
+        }} else {
         const p = Math.min(1, (t - tAlto) / C.VUELO_DUR_BAJAR);
         const e = p * p * (3 - 2 * p);
         v.altura = 1 - e;
@@ -1082,7 +1112,7 @@ function actualizarDragones(delta) {
                 if (!p || !esEnemigoDragonValido(e)) continue;
                 if (dist(d.x, d.y, p.x, p.y) < 150) esqueletosCerca++;
             }
-            if (esqueletosCerca >= 5 && Math.random() < 0.35) {
+            if (esqueletosCerca >= 5 && Math.random() < ((d.hp < (d.maxHp * 0.4)) ? 0.65 : 0.35)) {
                 d.escapeCooldown = 45000;
                 iniciarVueloDragon(d, ahora);
                 return;
@@ -1099,7 +1129,7 @@ function actualizarDragones(delta) {
                     d.anim = 'idle';
                     d.dir = dirEspanol(p.x - d.x, p.y - d.y);
                     if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd >= CONFIG_DRAGON.RANGO_FUEGO_MIN && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
-                        d.fireballCooldown = CONFIG_DRAGON.COOLDOWN_FIREBALL;
+                        d.fireballCooldown = (d.volando ? 2000 : CONFIG_DRAGON.COOLDOWN_FIREBALL);  // mas rapido en vuelo
                         lanzarFireballDragon(d, objetivo);
                     } else if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FLAMA && d.fireCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
                         d.fireCooldown = CONFIG_DRAGON.COOLDOWN_FUEGO;
@@ -1111,7 +1141,7 @@ function actualizarDragones(delta) {
                     d.anim = 'idle';
                     d.dir = dirEspanol(p.x - d.x, p.y - d.y);
                     if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd >= CONFIG_DRAGON.RANGO_FUEGO_MIN && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
-                        d.fireballCooldown = CONFIG_DRAGON.COOLDOWN_FIREBALL;
+                        d.fireballCooldown = (d.volando ? 2000 : CONFIG_DRAGON.COOLDOWN_FIREBALL);  // mas rapido en vuelo
                         lanzarFireballDragon(d, objetivo);
                     } else if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FLAMA && d.fireCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
                         d.fireCooldown = CONFIG_DRAGON.COOLDOWN_FUEGO;
@@ -1144,7 +1174,7 @@ function actualizarDragones(delta) {
                     atacarDragon(d, objetivo);
                 }
                 if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd >= CONFIG_DRAGON.RANGO_FUEGO_MIN && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
-                    d.fireballCooldown = CONFIG_DRAGON.COOLDOWN_FIREBALL;
+                    d.fireballCooldown = (d.volando ? 2000 : CONFIG_DRAGON.COOLDOWN_FIREBALL);  // mas rapido en vuelo
                     lanzarFireballDragon(d, objetivo);
                 }
                 if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FLAMA && d.fireCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
