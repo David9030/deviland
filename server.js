@@ -1835,7 +1835,7 @@ function aplicarPasivasOfensivasSet(atacanteId, dano) {
     const est = estadoPasivas(atacanteId);
     const ahora = Date.now();
     // Guerrero — Frenesí: proc al atacar, 10s de +daño y velocidad a cambio de defensa.
-    if (j.className === 'WARRIOR' && pasivaSetActiva(atacanteId, 'frenesi')) {
+    if ((j.className === 'WARRIOR' || j.className === 'BARBARO') && pasivaSetActiva(atacanteId, 'frenesi')) {
         if (ahora >= est.frenesiFin && ahora >= est.frenesiCd) { est.frenesiFin = ahora + 10000; est.frenesiCd = ahora + 25000; anunciarPasiva(atacanteId, 'frenesi', 10000); }
         if (ahora < est.frenesiFin) dano = Math.floor(dano * 1.5);
     }
