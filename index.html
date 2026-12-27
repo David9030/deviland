@@ -1138,7 +1138,8 @@ let ultimoAtaqueNormal = 0;
 const COOLDOWN_ATAQUE_NORMAL = 1000;
 const PROB_SONIDO_ATAQUE = 0.5;   // probabilidad de que el ataque básico del player suene (para que no suene siempre)
 const RECARGA_CAZADOR_MS = 750;  // tiempo de recarga de la ballesta tras cada flecha
-let pasivaManosLigerasFinCazador = 0;  // fin de la pasiva de set "Manos Ligeras" (+50% velocidad de ataque básico)
+let pasivaManosLigerasFinCazador = 0;
+let pasivaFrenesiFin = 0;  // fin de la pasiva de set "Manos Ligeras" (+50% velocidad de ataque básico)
 let ultimoGuardadoPosicionTime = 0;
 const DATA_VERSION = 3;
 const RANGO_AUTO_RECOGER = 24;
@@ -5780,7 +5781,7 @@ class NevadoScene extends Phaser.Scene {
     atacarNevado(objetivoForzado) {
         if (!this.scene.isActive() || !this.avatar || this.avatarMuertoNevado || this.avatar.estaAtacandoNevado) return;
         const ahora = Date.now();
-        const cdAtaqueEfectivo = (COOLDOWN_ATAQUE_NORMAL / multiplicadorVelAtaqueCazador()) / ((window._pulsoVivoFin && Date.now() < window._pulsoVivoFin) ? (window._pulsoVivoAtkMult || 1.35) : 1); if (ahora - ultimoAtaqueNormal < cdAtaqueEfectivo) { const tr = ((cdAtaqueEfectivo - (ahora - ultimoAtaqueNormal)) / 1000).toFixed(1); mostrarMensaje(`Espera ${tr}s`, 'error'); return; }
+        const cdAtaqueEfectivo = (COOLDOWN_ATAQUE_NORMAL / multiplicadorVelAtaqueCazador()) / ((window._pulsoVivoFin && Date.now() < window._pulsoVivoFin) ? (window._pulsoVivoAtkMult || 1.35) : 1) / ((Date.now() < pasivaFrenesiFin) ? 1.5 : 1); if (ahora - ultimoAtaqueNormal < cdAtaqueEfectivo) { const tr = ((cdAtaqueEfectivo - (ahora - ultimoAtaqueNormal)) / 1000).toFixed(1); mostrarMensaje(`Espera ${tr}s`, 'error'); return; }
         if (playerAguante < 5) { mostrarMensaje('Sin aguante', 'error'); return; }
         if (pClassName === 'CAZADOR' && this.cazadorBloqueadoPorRecargaNevado()) return;   // recargando la ballesta
         playerAguante -= 5; actualizarStatsUI();
@@ -14449,7 +14450,7 @@ setTimeout(() => {
         if (window.ataqueEnProceso) return;
         if (!player.attacking && player.body.enable && player.isAlive) {
             const ahora = Date.now();
-            const cdAtaqueEfectivo = (COOLDOWN_ATAQUE_NORMAL / multiplicadorVelAtaqueCazador()) / ((window._pulsoVivoFin && Date.now() < window._pulsoVivoFin) ? (window._pulsoVivoAtkMult || 1.35) : 1); if (ahora - ultimoAtaqueNormal < cdAtaqueEfectivo) { const tr = ((cdAtaqueEfectivo - (ahora - ultimoAtaqueNormal)) / 1000).toFixed(1); mostrarMensaje(`Espera ${tr}s`, 'error'); return; }
+            const cdAtaqueEfectivo = (COOLDOWN_ATAQUE_NORMAL / multiplicadorVelAtaqueCazador()) / ((window._pulsoVivoFin && Date.now() < window._pulsoVivoFin) ? (window._pulsoVivoAtkMult || 1.35) : 1) / ((Date.now() < pasivaFrenesiFin) ? 1.5 : 1); if (ahora - ultimoAtaqueNormal < cdAtaqueEfectivo) { const tr = ((cdAtaqueEfectivo - (ahora - ultimoAtaqueNormal)) / 1000).toFixed(1); mostrarMensaje(`Espera ${tr}s`, 'error'); return; }
             if (pClassName === 'CAZADOR' && cazadorBloqueadoPorRecarga()) return;   // recargando la ballesta
             if (playerAguante < 5) { mostrarMensaje('Sin aguante', 'error'); return; }
             playerAguante -= 5; actualizarStatsUI();
@@ -15305,6 +15306,7 @@ socket.on('pasivaSetActivada', (data) => {
     if (!data) return;
     // Manos Ligeras: activa +50% de velocidad del ataque básico del Cazador durante la pasiva.
     if (data.jugadorId === socket.id && data.pasiva === 'manosLigeras') pasivaManosLigerasFinCazador = Date.now() + (data.durMs || 10000);
+    if (data.jugadorId === socket.id && data.pasiva === 'frenesi') pasivaFrenesiFin = Date.now() + (data.durMs || 10000);
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     const icono = SETS_ICONO_PASIVA[data.pasiva] || '';
     const color = SETS_COLOR_PASIVA[data.pasiva] || 0xffdd44;
