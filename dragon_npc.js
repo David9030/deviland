@@ -638,7 +638,7 @@ function lanzarFireballDragon(d, objetivo) {
     d.casteandoFireball = true; d.anim = 'fire'; emitirMovimientoDragon(d, true); _ctx.io.emit('dragonFireball', {
         id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y),
         targetX: Math.round(pos.x), targetY: Math.round(pos.y), dir: d.dir, mapa: d.mapa
-    }); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true); setTimeout(() => { if (d.volando) { d.anim = 'walk'; emitirMovimientoDragon(d, true); } }, 250); }, 600);
+    }); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true);  }, 600);
     emitirMovimientoDragon(d, true);
     const objetivoId = objetivo.id;
     setTimeout(() => {
@@ -865,6 +865,7 @@ function actualizarVueloDragon(d, ahora, delta) {
         if (!v.scout) v.scout = { proxCambio: 0, proxScan: 0, velMult: 1, pausaHasta: 0 };
         const sc = v.scout;
         if (ahora >= sc.pausaHasta) {
+            d.isMoving = true;
             // Cambia de ritmo cada ~0.7-1.6s: lento, rápido, o pausa para planear
             if (ahora >= sc.proxCambio) {
                 sc.proxCambio = ahora + 700 + Math.random() * 900;
@@ -909,7 +910,7 @@ function actualizarVueloDragon(d, ahora, delta) {
                             targetX: Math.round(posCielo.x), targetY: Math.round(posCielo.y),
                             dir: d.dir, mapa: d.mapa,
                             desdeCielo: true, altura: v.altura, escala: d.escala
-                        }); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true); setTimeout(() => { if (d.volando) { d.anim = 'walk'; emitirMovimientoDragon(d, true); } }, 250); }, 600);
+                        }); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true);  }, 600);
                         setTimeout(() => {
                             if (objetivoCielo && objetivoCielo.isAlive !== false) {
                                 aplicarDanioDragonAEnemigo(d, objetivoCielo, 'fuego', true);
@@ -939,7 +940,7 @@ function actualizarVueloDragon(d, ahora, delta) {
                         targetX: Math.round(p.x), targetY: Math.round(p.y),
                         dir: d.dir, mapa: d.mapa,
                         desdeCielo: true, altura: v.altura, escala: d.escala
-                    }); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true); setTimeout(() => { if (d.volando) { d.anim = 'walk'; emitirMovimientoDragon(d, true); } }, 250); }, 600);
+                    }); setTimeout(() => { d.casteandoFireball = false; d.anim = 'idle'; emitirMovimientoDragon(d, true);  }, 600);
                     setTimeout(() => {
                         if (e && e.isAlive !== false) {
                             aplicarDanioDragonAEnemigo(d, e, 'fuego', true);

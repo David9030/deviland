@@ -4442,6 +4442,16 @@ function registrarEventosDragon() {
     });
     socket.on('dragonFireball', (datos) => {
         const dFb = dragonesCliente.get(datos.id);
+        // Force fire animation on sprite (server sets anim='fire')
+        if (dFb && dFb._visual && dFb._visual.sprite && dFb._visual.sprite.active) {
+            const sp = dFb._visual.sprite;
+            const fireKey = 'dragon_fire_' + dirArchivoDragon(datos.dir || 'down');
+            if (sp.scene && sp.scene.anims && sp.scene.anims.exists(fireKey)) {
+                if (sp.anims.isPlaying) sp.anims.stop();
+                sp.estaAtacando = false;
+                sp.play(fireKey, true);
+            }
+        }
         sonidoDragon('fireballsound', dFb || datos, 1.0, rateDragon(dFb || datos, 1.1));
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
