@@ -9972,22 +9972,6 @@ socket.on('playerMovement', (data) => {
     socket.on('playerAttack', (data) => {
         const j = players[socket.id];
         if (!j || !j.isAlive || mapaDeJugador(socket.id) !== 'principal') return;
-        if (j.equipamiento?.ring1 || j.equipamiento?.ring2) {
-            const inv = inventariosJugadores[socket.id];
-            const anilloId = j.equipamiento?.ring1 || j.equipamiento?.ring2;
-            if (anilloId && inv && inv.items) {
-                const anillo = inv.items.find(i => i.id === anilloId);
-                if (anillo && (anillo.idBase && anillo.idBase.includes('anillo_cura')) && Math.random() < 0.15) {
-                    const CUR_MAP = { anillo_cura_1: 0.05, anillo_cura_2: 0.20, anillo_cura_3: 0.30, anillo_cura_4: 0.45, anillo_cura_5: 0.60 };
-                    const curacion = Math.floor(j.maxHp * (CUR_MAP[anillo.idBase] != null ? CUR_MAP[anillo.idBase] : 0.05));
-                    if (curacion > 0) {
-                        j.hp = Math.min(j.maxHp, j.hp + curacion);
-                        emitirStatsJugador(socket.id);
-                        io.to(socket.id).emit('mostrarTextoCuracion', { x: j.x, y: j.y - 50, texto: `+${curacion}`, color: '#88ff88', size: '20px' });
-                    }
-                }
-            }
-        }
         const ahora = Date.now();
         if (ultimoAtaque.get(socket.id) && ahora - ultimoAtaque.get(socket.id) < 100) return;
         ultimoAtaque.set(socket.id, ahora);
@@ -10111,6 +10095,23 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
                         golpeo = true;
                         if (esIlusionistaAtaque) { hitsIlusionista++; if (hitsIlusionista < MAX_OBJETIVOS_ILUSIONISTA) continue; }
                         break;
+                    }
+                }
+            }
+        }
+        // Anillo de Cura: SOLO cura si el ataque básico IMPACTÓ a un enemigo — si fallas, no cura
+        if (golpeo && (j.equipamiento?.ring1 || j.equipamiento?.ring2)) {
+            const inv = inventariosJugadores[socket.id];
+            const anilloId = j.equipamiento?.ring1 || j.equipamiento?.ring2;
+            if (anilloId && inv && inv.items) {
+                const anillo = inv.items.find(i => i.id === anilloId);
+                if (anillo && (anillo.idBase && anillo.idBase.includes('anillo_cura')) && Math.random() < 0.15) {
+                    const CUR_MAP = { anillo_cura_1: 0.05, anillo_cura_2: 0.20, anillo_cura_3: 0.30, anillo_cura_4: 0.45, anillo_cura_5: 0.60 };
+                    const curacion = Math.floor(j.maxHp * (CUR_MAP[anillo.idBase] != null ? CUR_MAP[anillo.idBase] : 0.05));
+                    if (curacion > 0) {
+                        j.hp = Math.min(j.maxHp, j.hp + curacion);
+                        emitirStatsJugador(socket.id);
+                        io.to(socket.id).emit('mostrarTextoCuracion', { x: j.x, y: j.y - 50, texto: `+${curacion}`, color: '#88ff88', size: '20px' });
                     }
                 }
             }

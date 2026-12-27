@@ -844,6 +844,9 @@ function lanzarConoFuegoDragon(d, objetivo) {
             const obj = enemigosParaDragon(d).find(e => e.id === objetivoId);
             const pBase = (obj && esEnemigoDragonValido(obj)) ? posicionEnemigoDragon(obj) : pos;
             if (!pBase) return;
+            // El dragón gira para mirar SIEMPRE en la dirección del cono (incluye diagonales → dir dominante)
+            const nd = dirEspanol(pBase.x - d.x, pBase.y - d.y);
+            if (nd !== d.dir) { d.dir = nd; emitirMovimientoDragon(d, true); }
             for (const e of enemigosEnConoFuegoDragon(d, pBase.x, pBase.y)) {
                 aplicarDanioDragonAEnemigo(d, e, 'fuego', true, C.CONO_DANO_MULT);
             }
@@ -1056,6 +1059,11 @@ function actualizarVueloDragon(d, ahora, delta) {
         v.altura = 1;
         d.oculto = false;
         d.y = v.apexY + Math.sin(t / 300) * 6; // flotación sutil
+        if (d.casteandoFireball) {
+            // Canalizando habilidad en el cielo: SOLO anim fire — no se mueve
+            // ni lanza nada más hasta que termine el casteo
+            d.isMoving = false;
+        } else {
         if (!v.scout) v.scout = { proxCambio: 0, proxScan: 0, velMult: 1, pausaHasta: 0 };
         const sc = v.scout;
         if (ahora >= sc.pausaHasta) {
@@ -1125,6 +1133,7 @@ function actualizarVueloDragon(d, ahora, delta) {
                     break;
                 }
             }
+        }
         }} else {
         const p = Math.min(1, (t - tAlto) / C.VUELO_DUR_BAJAR);
         const e = p * p * (3 - 2 * p);

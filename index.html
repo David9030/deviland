@@ -4248,6 +4248,8 @@ function actualizarVisualDragon(data) {
     const keyAnimActual = sprite.anims.currentAnim?.key || '';
     const tsAnim = keyAnimActual.startsWith('dragon_walk_') ? (data.velocidadAnim || 1) : 1;
     if (sprite.anims.timeScale !== tsAnim) sprite.anims.timeScale = tsAnim;
+    // La rotación diagonal solo existe durante el casteo de fuego — fuera de él, siempre 0
+    if (!keyAnimActual.startsWith('dragon_fire')) sprite.rotation = 0;
 }
 
 // ═══ LEVANTAR: el dragón alza un enemigo — crece en el aire y muere al caer ═══
@@ -4378,8 +4380,8 @@ function bocaDragon(data) {
     const fx = dir === 'Derecha' ? 1 : dir === 'Izquierda' ? -1 : 0;
     const fy = dir === 'Arriba' ? -1 : dir === 'Abajo' ? 1 : 0;
     return {
-        x: cx + fx * w * 0.30,
-        y: cy + fy * h * 0.16 - h * 0.06
+        x: cx + fx * w * 0.40,
+        y: cy + fy * h * 0.30 - h * 0.05
     };
 }
 
@@ -4428,6 +4430,17 @@ function animarAtaqueDragon(datos) {
         const idleKey = animKeyDragon(actual);
         if (sprite.scene.anims.exists(idleKey)) sprite.play(idleKey, true);
     });
+}
+
+// Rota el sprite unos grados hacia el objetivo para fingir diagonal — SOLO durante el casteo de fuego
+function rotarDragonHaciaFuego(sp, datos) {
+    if (!sp || !sp.active || !datos) return;
+    const ang = Math.atan2((datos.targetY || 0) - (datos.y || 0), (datos.targetX || 0) - (datos.x || 0));
+    const cardinal = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[dirArchivoDragon(datos.dir || 'down')];
+    let dif = ang - cardinal;
+    while (dif > Math.PI) dif -= 2 * Math.PI;
+    while (dif < -Math.PI) dif += 2 * Math.PI;
+    sp.rotation = Phaser.Math.Clamp(dif, -0.55, 0.55); // máx ~31° — sutil
 }
 
 function animarFuegoDragon(datos) {
@@ -4604,6 +4617,7 @@ function registrarEventosDragon() {
                 sp.estaAtacando = false;
                 sp.play(fireKey, true);
             }
+            rotarDragonHaciaFuego(sp, datos); // diagonal fingida durante la lluvia
         }
         // Lanza de Llamas: rugido de dragón (dura ~5s — el casteo dura lo mismo)
         sonidoDragon('dragonreturn', dLz || datos, 1.35, rateDragon(dLz || datos, 0.85));
@@ -4675,6 +4689,7 @@ function registrarEventosDragon() {
                 sp.estaAtacando = false;
                 sp.play(fireKey, true);
             }
+            rotarDragonHaciaFuego(sp, datos); // diagonal fingida durante el aliento
         }
         sonidoDragon('fireballsound', d || datos, 1.3, rateDragon(d || datos, 0.55));
         const escena = resolverEscenaEfecto(datos.mapa);
