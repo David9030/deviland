@@ -54,8 +54,11 @@ const CONFIG_DRAGON = {
     LANZA_CHANCE: 0.15,    // probabilidad por ventana de ataque (de vez en cuando)
     LANZA_RANGO: 430,
     LANZA_PROYECTILES: 14,  // cuántos dardos de fuego lanza (cono lleno)
-    LANZA_RADIO: 140,      // radio de la explosión en área
-    LANZA_DELAY_MS: 4400,  // la lluvia y el rugido (~5s) terminan juntos: impacto casi al final
+    LANZA_RADIO: 140,      // radio visual del estallido final
+    LANZA_DARDO_RADIO: 60, // radio de daño de CADA dardo (hiere a quien está justo donde cae)
+    LANZA_DARDO_MULT: 0.16,// daño por dardo (varios dardos pueden pegarle al mismo)
+    LANZA_VUELO_MS: 700,   // vuelo estimado del dardo hasta impactar (el daño llega ~con el visual)
+    LANZA_DELAY_MS: 4400,  // la lluvia y el rugido (~5s) terminan juntos: estallido casi al final
     LANZA_DURACION_MS: 5000, // el casteo dura lo que dura el sonido dragonreturn (~5.06s)
     // ═══ CONO DE FUEGO: aliento de dragón en cono continuo (nivel 40) ═══
     NIVEL_CONO: 35,
@@ -733,34 +736,50 @@ function lanzarLlamasDragon(d, objetivo) {
     d.lanzaCooldown = CONFIG_DRAGON.LANZA_COOLDOWN;
     emitirMovimientoDragon(d, true);
     const enCielo = !!(d.volando && (d.volando.altura || 0) > 0.4);
+    // Punto de impacto de CADA dardo — el cliente los usa tal cual para que
+    // el visual caiga justo donde el server aplica el daño
+    const n = CONFIG_DRAGON.LANZA_PROYECTILES;
+    const puntos = [];
+    for (let i = 0; i < n; i++) {
+        puntos.push({
+            x: Math.round(pos.x + (Math.random() - 0.5) * 55),
+            y: Math.round(pos.y - 15 + (Math.random() - 0.5) * 35 - (enCielo ? Math.random() * 60 : 0))
+        });
+    }
     _ctx.io.emit('dragonLanza', {
         id: d.id, ownerId: d.ownerId,
         x: Math.round(d.x), y: Math.round(d.y),
         targetX: Math.round(pos.x), targetY: Math.round(pos.y),
         dir: d.dir, mapa: d.mapa,
-        proyectiles: CONFIG_DRAGON.LANZA_PROYECTILES,
+        proyectiles: n, puntos: puntos,
         desdeCielo: enCielo, altura: d.volando ? d.volando.altura : 0,
         escala: escalaDragonPorNivel(d.nivel)
     });
     setTimeout(() => { d.casteandoFireball = false; if (d.isAlive) { if (!d.volando) d.anim = 'idle'; emitirMovimientoDragon(d, true); } }, CONFIG_DRAGON.LANZA_DURACION_MS);
-    const objetivoId = objetivo.id;
+    // Daño POR PROYECTIL: cada dardo impacta en su punto y hiere a quien esté justo ahí.
+    // El escalonado replica el del cliente (~4.2s) + vuelo estimado del dardo.
+    const staggerMs = 4200 / n;
+    for (let i = 0; i < n; i++) {
+        const pt = puntos[i];
+        setTimeout(() => {
+            if (!d.isAlive || dragones.get(d.id) !== d) return;
+            // Flash visual del impacto del dardo (el cliente ya dibuja su estallido;
+            // esto es para que TODOS los jugadores vean el golpe en el punto exacto)
+            _ctx.io.emit('dragonLanzaDardoHit', { x: pt.x, y: pt.y, mapa: d.mapa });
+            for (const e of enemigosParaDragon(d)) {
+                if (!esEnemigoDragonValido(e)) continue;
+                const p = posicionEnemigoDragon(e);
+                if (!p) continue;
+                if (dist(pt.x, pt.y, p.x, p.y) <= CONFIG_DRAGON.LANZA_DARDO_RADIO) {
+                    aplicarDanioDragonAEnemigo(d, e, 'fuego', true, CONFIG_DRAGON.LANZA_DARDO_MULT);
+                }
+            }
+        }, i * staggerMs + CONFIG_DRAGON.LANZA_VUELO_MS);
+    }
+    // Estallido grande final sobre la zona (solo visual — el daño ya es por dardo)
     setTimeout(() => {
         if (!d.isAlive || dragones.get(d.id) !== d) return;
-        // El impacto cae sobre el objetivo si sigue vivo; si no, sobre el punto apuntado
-        const objActual = enemigosParaDragon(d).find(e => e.id === objetivoId);
-        const posBase = (objActual && esEnemigoDragonValido(objActual)) ? posicionEnemigoDragon(objActual) : pos;
-        if (!posBase) return;
-        const ix = posBase.x + (Math.random() - 0.5) * 70;
-        const iy = posBase.y + (Math.random() - 0.5) * 45;
-        _ctx.io.emit('dragonLanzaImpact', { x: Math.round(ix), y: Math.round(iy), radio: CONFIG_DRAGON.LANZA_RADIO, mapa: d.mapa });
-        for (const e of enemigosParaDragon(d)) {
-            if (!esEnemigoDragonValido(e)) continue;
-            const p = posicionEnemigoDragon(e);
-            if (!p) continue;
-            if (dist(ix, iy, p.x, p.y) <= CONFIG_DRAGON.LANZA_RADIO) {
-                aplicarDanioDragonAEnemigo(d, e, 'fuego', true, 0.8);
-            }
-        }
+        _ctx.io.emit('dragonLanzaImpact', { x: Math.round(pos.x), y: Math.round(pos.y - 15), radio: CONFIG_DRAGON.LANZA_RADIO, mapa: d.mapa });
     }, CONFIG_DRAGON.LANZA_DELAY_MS);
     return true;
 }

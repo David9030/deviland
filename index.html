@@ -4622,9 +4622,10 @@ function registrarEventosDragon() {
         const camLz = escena.cameras && escena.cameras.main;
         const bordeSup = camLz ? camLz.scrollY - 90 : cy - 650; // fuera de la pantalla por arriba
         for (let i = 0; i < n; i++) {
-            // Punto de impacto en el cono (zona objetivo)
-            const tx = cx + (Math.random() - 0.5) * 55;
-            const ty = cy + (Math.random() - 0.5) * 35 - (datos.desdeCielo ? Math.random() * 60 : 0);
+            // Punto de impacto EXACTO que calculó el server (el daño cae ahí)
+            const pt = (datos.puntos && datos.puntos[i]) || null;
+            const tx = pt ? pt.x : cx + (Math.random() - 0.5) * 55;
+            const ty = pt ? pt.y : cy + (Math.random() - 0.5) * 35 - (datos.desdeCielo ? Math.random() * 60 : 0);
             // Origen: arriba de la pantalla, repartido sobre la zona (cae en picada)
             const sx = cx + (Math.random() - 0.5) * 240;
             const sy = bordeSup + (Math.random() - 0.5) * 70;
