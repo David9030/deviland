@@ -66,7 +66,7 @@ const CONFIG_DRAGON = {
     CONO_CHANCE: 0.15,       // probabilidad por ventana de combate (de vez en cuando)
     CONO_DURACION: 2600,     // ms que dura el aliento
     CONO_LARGO: 350,         // alcance del cono
-    CONO_DANO_MULT: 0.22,    // daño de fuego por tick de 250ms
+    CONO_DANO_MULT: 0.38,    // daño de fuego por tick de 250ms
     COOLDOWN_FIREBALL: 3000,  // mas activo
     FIREBALL_DELAY_MS: 420,
     // ═══ PARABOLA: maniobra de flanqueo con daño doble ═══

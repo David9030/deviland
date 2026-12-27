@@ -4693,7 +4693,8 @@ function registrarEventosDragon() {
                     variant: 'dragon',
                     element: fireEl,
                     scale: 2.2,
-                    params: { cone: 0.36, range: 5.0 } // cono más delgado y un poco más largo
+                    // Chorro continuo y fluido: pocas puffs grandes y suaves, poco humo/brasas
+                    params: { cone: 0.36, range: 5.0, density: 38, puffSize: 1.35, turbulence: 0.7, embers: 10, smoke: 6, rise: 1.6, pilot: 1.2 }
                 });
             } catch (errVfx) { console.warn('[OpenVFX] play falló:', errVfx); handleVfx = null; }
         }
@@ -13212,7 +13213,7 @@ function create() {
         try {
             window._openVfxHost = OpenVFX.mountPhaser(this.game, {
                 camera: () => (window.currentScene && window.currentScene.cameras) ? window.currentScene.cameras.main : this.cameras.main,
-                theme: OpenVFX.neon || OpenVFX.toon,
+                theme: OpenVFX.pixel || OpenVFX.neon || OpenVFX.toon,
                 effects: OpenVFX.EFFECTS,
                 elements: OpenVFX.ELEMENTS,
                 sounds: false
