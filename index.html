@@ -4305,18 +4305,21 @@ function actualizarLevantesDragones() {
             escalaMul = 1 + 0.6 * e;   // cae rápido achicándose
         }
         if (t < tAlto) {
-            // AGARRADO: colgado debajo del dragón (subida + cima)
+            // AGARRADO: colgado PEGADO debajo del dragón (subida + cima)
             const px = (dVisual && dVisual.active) ? dVisual.x : L.sueloX;
             const py = (dVisual && dVisual.active)
-                ? dVisual.y + (dVisual.displayHeight || 120) * 0.45 + 15
+                ? dVisual.y + (dVisual.displayHeight || 120) * 0.30 + 8
                 : L.sueloY - LEV_DUR.altura;
             sp.setPosition(px, py);
+            // Mismo plano que el dragón (un pelo detrás) → se ve cargado, no flotando abajo
+            if (dVisual && dVisual.active) sp.setDepth(dVisual.depth - 1);
         } else {
             // LANZADO desde la cima: cae en picada hasta el suelo y muere al tocarlo
             if (L.dropY === undefined) { L.dropY = sp.y; L.dropX = sp.x; }
             const p = Math.min(1, (t - tAlto) / LEV_DUR.bajar);
             const e = p * p * (3 - 2 * p);
             sp.setPosition(L.dropX + (L.sueloX - L.dropX) * e, L.dropY + (L.sueloY - L.dropY) * e);
+            sp.setDepth(sp.y); // depth persigue la caída
         }
         sp.setScale(L.baseScale * escalaMul);
         if (t > tAlto + LEV_DUR.bajar + 250) {
@@ -4440,7 +4443,7 @@ function rotarDragonHaciaFuego(sp, datos) {
     let dif = ang - cardinal;
     while (dif > Math.PI) dif -= 2 * Math.PI;
     while (dif < -Math.PI) dif += 2 * Math.PI;
-    sp.rotation = Phaser.Math.Clamp(dif, -0.55, 0.55); // máx ~31° — sutil
+    sp.rotation = Phaser.Math.Clamp(dif, -0.75, 0.75); // cubre la diagonal completa (~43°)
 }
 
 function animarFuegoDragon(datos) {
@@ -4617,7 +4620,6 @@ function registrarEventosDragon() {
                 sp.estaAtacando = false;
                 sp.play(fireKey, true);
             }
-            rotarDragonHaciaFuego(sp, datos); // diagonal fingida durante la lluvia
         }
         // Lanza de Llamas: rugido de dragón (dura ~5s — el casteo dura lo mismo)
         sonidoDragon('dragonreturn', dLz || datos, 1.35, rateDragon(dLz || datos, 0.85));
@@ -13228,7 +13230,7 @@ function create() {
         try {
             window._openVfxHost = OpenVFX.mountPhaser(this.game, {
                 camera: () => (window.currentScene && window.currentScene.cameras) ? window.currentScene.cameras.main : this.cameras.main,
-                theme: OpenVFX.pixel || OpenVFX.neon || OpenVFX.toon,
+                theme: OpenVFX.neon || OpenVFX.toon,
                 effects: OpenVFX.EFFECTS,
                 elements: OpenVFX.ELEMENTS,
                 sounds: false
