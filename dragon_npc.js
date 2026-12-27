@@ -881,7 +881,7 @@ function actualizarVueloDragon(d, ahora, delta) {
             d.x += Math.sign(restX) * Math.min(Math.abs(restX), pasoX);
             d.velocidadAnim = sc.velMult > 0.95 ? 1.5 : 0.85; // walk rápido o lento
         } else {
-            d.velocidadAnim = 0.55; // planeando quieto en la cima
+            d.velocidadAnim = 0.55; d.isMoving = false; // planeando quieto (idle en el cielo)
         }
         // ═══ Explorar: busca enemigos cerca para ir a atacarlos al bajar ═══
         if (!v.visto && ahora >= sc.proxScan) {
