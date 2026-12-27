@@ -7047,6 +7047,8 @@ setInterval(() => {
         io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false });
         if (demonlord.attackCooldown > 0) demonlord.attackCooldown -= 100;
         if (demonlord.hechizoCooldown > 0) demonlord.hechizoCooldown -= 100;
+    // NUEVO: si el Demonlord está muerto, no ejecutar AI
+    if (!demonlord.isAlive || !(demonlord.hp > 0)) return;
         return;
     }
     const hipnotizadoDL = demonlordHipnotizado();
@@ -7351,6 +7353,8 @@ setInterval(() => {
 
     // RESTAR COOLDOWN DEL HECHIZO
     if (demonlord.hechizoCooldown > 0) demonlord.hechizoCooldown -= 100;
+    // NUEVO: si el Demonlord está muerto, no ejecutar AI
+    if (!demonlord.isAlive || !(demonlord.hp > 0)) return;
 
     // ... (resto de la IA del Demonlord: moverse, atacar) ...
     let closest = null, closestDist = Infinity;
@@ -7427,6 +7431,12 @@ setInterval(() => {
         if (!dr.isAlive || dr.enParabola || dr.mapa !== 'principal' || estaEnZonaSegura(dr.x, dr.y)) continue;
         const d = getDistance(demonlord.x, demonlord.y, dr.x, dr.y);
         if (d < closestDist) { closestDist = d; closest = dr; }
+    }
+    // NUEVO: Guardias de la ciudad como objetivo del Demonlord
+    for (const g of guardiasNPC.guardias) {
+        if (!g.isAlive || (g.mapa || 'principal') !== 'principal' || estaEnZonaSegura(g.x, g.y)) continue;
+        const d = getDistance(demonlord.x, demonlord.y, g.x, g.y);
+        if (d < closestDist && d < CONFIG.DEMONLORD.VISION_RANGE) { closestDist = d; closest = g; }
     }
     if (!closest) { for (let e of esqueletos) { if (e.isAlive && e.hp > 0 && e.mapa === 'principal') { let d = getDistance(demonlord.x, demonlord.y, e.x, e.y); if (d < closestDist && d < CONFIG.DEMONLORD.VISION_RANGE) { closestDist = d; closest = e; } } } }
     if (!closest) {

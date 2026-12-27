@@ -544,10 +544,10 @@ function actualizarLevanteDragon(d, ahora) {
         const pLev = t / tSubir;
         const eLev = pLev * pLev * (3 - 2 * pLev);
         const alturaLev = C.LEVANTAR_ALTURA_PX * eLev;
-        d.y = L.y0 - alturaLev + 40;
+        d.y = L.y0 - alturaLev + 20;
         d.levanteAltura = eLev;
     } else if (t < tTotal) {
-        d.y = L.y0 - C.LEVANTAR_ALTURA_PX + 40;
+        d.y = L.y0 - C.LEVANTAR_ALTURA_PX + 20;
         d.levanteAltura = 1;
     } else {
         d.levanteAltura = 0;

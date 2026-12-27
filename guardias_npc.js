@@ -155,8 +155,7 @@ function danarEnemigo(g, target, dmg){
     return;
   }
   if (target === _ctx.demonlord){
-    target.hp = Math.max(0, (target.hp || 0) - dmg);
-    if (target.hp <= 0) target.isAlive = false;
+    if (_ctx.daniarDemonlord) _ctx.daniarDemonlord(dmg, g.id, 'fisico');
   }
 }
 
@@ -639,8 +638,7 @@ function updateClerigo(g, dt){
           }
         }
         if (_ctx.demonlord && _ctx.demonlord.isAlive && dist(cx, cy, _ctx.demonlord.x, _ctx.demonlord.y) <= RADIO_EXPLOSION + 20) {
-          _ctx.demonlord.hp = Math.max(0, (_ctx.demonlord.hp || 0) - dmgPhoton);
-          if (_ctx.demonlord.hp <= 0) _ctx.demonlord.isAlive = false;
+          if (_ctx.daniarDemonlord) _ctx.daniarDemonlord(dmgPhoton, g.id, 'luz');
           impactos++;
         }
         console.log('[GUARDIA] ' + g.id + ' lanzo PHOTON contra ' + (enemigoRef.id || 'demonlord') + ' (' + dmgPhoton + ' dmg a ' + impactos + ' enemigos)');
