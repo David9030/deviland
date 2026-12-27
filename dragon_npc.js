@@ -65,7 +65,7 @@ const CONFIG_DRAGON = {
     CONO_COOLDOWN: 14000,
     CONO_CHANCE: 0.15,       // probabilidad por ventana de combate (de vez en cuando)
     CONO_DURACION: 2600,     // ms que dura el aliento
-    CONO_LARGO: 320,         // alcance del cono
+    CONO_LARGO: 350,         // alcance del cono
     CONO_DANO_MULT: 0.22,    // daño de fuego por tick de 250ms
     COOLDOWN_FIREBALL: 3000,  // mas activo
     FIREBALL_DELAY_MS: 420,
@@ -811,7 +811,7 @@ function enemigosEnConoFuegoDragon(d, tx, ty) {
         let dif = Math.atan2(dy, dx) - ang;
         while (dif > Math.PI) dif -= 2 * Math.PI;
         while (dif < -Math.PI) dif += 2 * Math.PI;
-        if (Math.abs(dif) <= 0.38) resultado.push(e); // cono ~±22°
+        if (Math.abs(dif) <= 0.32) resultado.push(e); // cono ~±18° (más delgado)
     }
     return resultado;
 }

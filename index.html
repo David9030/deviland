@@ -4692,7 +4692,8 @@ function registrarEventosDragon() {
                     target: [tx, ty],
                     variant: 'dragon',
                     element: fireEl,
-                    scale: 2.1
+                    scale: 2.2,
+                    params: { cone: 0.36, range: 5.0 } // cono más delgado y un poco más largo
                 });
             } catch (errVfx) { console.warn('[OpenVFX] play falló:', errVfx); handleVfx = null; }
         }
