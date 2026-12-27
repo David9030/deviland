@@ -635,10 +635,10 @@ function lanzarFireballDragon(d, objetivo) {
     const pos = posicionEnemigoDragon(objetivo);
     if (!pos) return;
     d.dir = dirEspanol(pos.x - d.x, pos.y - d.y);
-    _ctx.io.emit('dragonFireball', {
+    d.anim = 'fire'; emitirMovimientoDragon(d, true); _ctx.io.emit('dragonFireball', {
         id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y),
         targetX: Math.round(pos.x), targetY: Math.round(pos.y), dir: d.dir, mapa: d.mapa
-    });
+    }); setTimeout(() => { d.anim = 'idle'; emitirMovimientoDragon(d, true); }, 600);
     emitirMovimientoDragon(d, true);
     const objetivoId = objetivo.id;
     setTimeout(() => {
@@ -903,13 +903,13 @@ function actualizarVueloDragon(d, ahora, delta) {
                     const ddCielo = dist(d.x, v.y0, posCielo.x, posCielo.y);
                     if (ddCielo >= C.RANGO_FUEGO_MIN && ddCielo <= C.RANGO_FUEGO) {
                         d.fireballCooldown = (d.volando ? 2000 : CONFIG_DRAGON.COOLDOWN_FIREBALL);  // mas rapido en vuelo
-                        _ctx.io.emit('dragonFireball', {
+                        d.anim = 'fire'; emitirMovimientoDragon(d, true); _ctx.io.emit('dragonFireball', {
                             id: d.id, ownerId: d.ownerId,
                             x: Math.round(d.x), y: Math.round(d.y),
                             targetX: Math.round(posCielo.x), targetY: Math.round(posCielo.y),
                             dir: d.dir, mapa: d.mapa,
                             desdeCielo: true, altura: v.altura, escala: d.escala
-                        });
+                        }); setTimeout(() => { d.anim = 'idle'; emitirMovimientoDragon(d, true); }, 600);
                         setTimeout(() => {
                             if (objetivoCielo && objetivoCielo.isAlive !== false) {
                                 aplicarDanioDragonAEnemigo(d, objetivoCielo, 'fuego', true);
@@ -933,13 +933,13 @@ function actualizarVueloDragon(d, ahora, delta) {
                 const dd = dist(d.x, v.y0, p.x, p.y);
                 if (dd >= C.RANGO_FUEGO_MIN && dd <= C.RANGO_FUEGO) {
                     d.fireballCooldown = d.volando ? 2000 : C.COOLDOWN_FIREBALL;
-                    _ctx.io.emit('dragonFireball', {
+                    d.anim = 'fire'; emitirMovimientoDragon(d, true); _ctx.io.emit('dragonFireball', {
                         id: d.id, ownerId: d.ownerId,
                         x: Math.round(d.x), y: Math.round(d.y),
                         targetX: Math.round(p.x), targetY: Math.round(p.y),
                         dir: d.dir, mapa: d.mapa,
                         desdeCielo: true, altura: v.altura, escala: d.escala
-                    });
+                    }); setTimeout(() => { d.anim = 'idle'; emitirMovimientoDragon(d, true); }, 600);
                     setTimeout(() => {
                         if (e && e.isAlive !== false) {
                             aplicarDanioDragonAEnemigo(d, e, 'fuego', true);
