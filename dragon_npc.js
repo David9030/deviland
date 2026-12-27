@@ -545,21 +545,32 @@ function actualizarLevanteDragon(d, ahora) {
     const tSubir = C.LEVANTAR_DUR_SUBIR, tAlto = tSubir + C.LEVANTAR_DUR_ALTO;
     const tTotal = tAlto + C.LEVANTAR_DUR_BAJAR;
     const t = ahora - L.inicio;
-    // El dragón sube CON el enemigo y crece (levanteAltura 0-1)
+
+    // Altura del enemigo (misma formula que el cliente en actualizarLevantesDragones)
+    let alturaLev, levanteAltura;
     if (t <= tSubir) {
-        const pLev = t / tSubir;
-        const eLev = pLev * pLev * (3 - 2 * pLev);
-        const alturaLev = C.LEVANTAR_ALTURA_PX * eLev;
-        d.y = L.y0 - alturaLev + 20;
-        d.levanteAltura = eLev;
-    } else if (t < tTotal) {
-        d.y = L.y0 - C.LEVANTAR_ALTURA_PX + 20;
-        d.levanteAltura = 1;
+        const p = t / tSubir;
+        const e = p * p * (3 - 2 * p);
+        alturaLev = C.LEVANTAR_ALTURA_PX * e;
+        levanteAltura = e;
+    } else if (t <= tAlto) {
+        alturaLev = C.LEVANTAR_ALTURA_PX;
+        levanteAltura = 1;
     } else {
-        d.levanteAltura = 0;
+        const p = Math.min(1, (t - tAlto) / C.LEVANTAR_DUR_BAJAR);
+        const e = 1 - p * p * (3 - 2 * p);
+        alturaLev = C.LEVANTAR_ALTURA_PX * e;
+        levanteAltura = e;
     }
+
+    // Dragon SIEMPRE en la misma posicion que el enemigo levantado
+    d.x = L.sueloX;
+    d.y = L.sueloY - alturaLev;
+    d.levanteAltura = levanteAltura;
+
     emitirMovimientoDragon(d, true);
-    // En el momento de soltar: el enemigo cae rápido y muere al tocar el suelo
+
+    // En el momento de soltar: el enemigo cae rapido y muere al tocar el suelo
     if (t >= tAlto && !L.dropEmitido) {
         L.dropEmitido = true;
         _ctx.io.emit('dragonLevanteDrop', { id: d.id, targetId: L.objetivoId, x: Math.round(L.sueloX), y: Math.round(L.sueloY), mapa: d.mapa });
@@ -570,12 +581,14 @@ function actualizarLevanteDragon(d, ahora) {
         d.levanteAltura = 0;
         const objetivo = enemigosParaDragon(d).find(e => e.id === L.objetivoId);
         if (objetivo && objetivo.isAlive !== false) {
-            // Daño letal: al tocar el suelo el enemigo muere automáticamente
+            // Dano letal: al tocar el suelo el enemigo muere automaticamente
             aplicarDanioDragonAEnemigo(d, objetivo, null, false, 99999);
         }
-        // Después de matar, decidir si baja o vuela (50/50)
+        // Reset dragon a su posicion original antes de decidir bajar/volar
+        d.x = L.x0;
+        d.y = L.y0;
+        // Despues de matar, decidir si baja o vuela (50/50)
         if (Math.random() < 0.5) {
-            d.y = L.y0;
             emitirMovimientoDragon(d, true);
         } else {
             iniciarVueloDragon(d, ahora);
