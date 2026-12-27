@@ -4481,6 +4481,85 @@ function registrarEventosDragon() {
             }
         });
     });
+    socket.on('dragonLanzaImpact', (datos) => {
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (!escena || datos.x === undefined) return;
+        const radio = datos.radio || 140;
+        // Explosion epica: anillo de fuego expansivo + lluvia de llamas
+        const anillo = escena.add.circle(datos.x, datos.y - 10, 10, 0xff6622, 0.55).setDepth(9000);
+        escena.tweens.add({ targets: anillo, radius: radio * 0.9, alpha: 0, duration: 450, ease: 'Cubic.easeOut', onComplete: () => anillo.destroy() });
+        const nucleo = escena.add.circle(datos.x, datos.y - 10, radio * 0.35, 0xffcc44, 0.7).setDepth(8999);
+        escena.tweens.add({ targets: nucleo, alpha: 0, scale: 1.8, duration: 380, onComplete: () => nucleo.destroy() });
+        for (let i = 0; i < 16; i++) {
+            const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.4;
+            const distP = radio * (0.55 + Math.random() * 0.5);
+            const p = escena.add.sprite(datos.x + Math.cos(ang) * distP * 0.4, datos.y - 15 + Math.sin(ang) * distP * 0.3, 'flame_sprite')
+                .setScale(0.35 + Math.random() * 0.3).setDepth(8998).setAlpha(0.95);
+            p.play('fireball_anim');
+            escena.tweens.add({
+                targets: p,
+                x: datos.x + Math.cos(ang) * distP,
+                y: datos.y - 15 + Math.sin(ang) * distP * 0.6 - Math.random() * 40,
+                alpha: 0, scale: 0.08, duration: 420 + Math.random() * 260,
+                ease: 'Quad.easeOut', onComplete: () => p.destroy()
+            });
+        }
+        // Pantalla temblando si estas cerca
+        if (player && Phaser.Math.Distance.Between(player.x, player.y, datos.x, datos.y) < 500) {
+            escena.cameras.main.shake(160, 0.005);
+        }
+        crearTextoDmg(escena, datos.x, datos.y - 50, '¡Lanza de llamas!', '#ff8844', '15px');
+    });
+    socket.on('dragonLanza', (datos) => {
+        // Fuerza animacion fire en el sprite (el server ya la manda por dragonMoved)
+        const dLz = dragonesCliente.get(datos.id);
+        if (dLz && dLz._visual && dLz._visual.sprite && dLz._visual.sprite.active) {
+            const sp = dLz._visual.sprite;
+            const fireKey = 'dragon_fire_' + dirArchivoDragon(datos.dir || 'down');
+            if (sp.scene && sp.scene.anims && sp.scene.anims.exists(fireKey)) {
+                if (sp.anims.isPlaying) sp.anims.stop();
+                sp.estaAtacando = false;
+                sp.play(fireKey, true);
+            }
+        }
+        sonidoDragon('fireballsound', dLz || datos, 1.1, rateDragon(dLz || datos, 0.9));
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (!escena || datos.x === undefined) return;
+        // Lluvia de dardos de fuego: muchos proyectiles con dispersion hacia la zona
+        const n = datos.proyectiles || 9;
+        const x1 = datos.x, y1 = datos.y - (datos.desdeCielo ? 60 : 40);
+        const cx = datos.targetX, cy = datos.targetY - 15;
+        const _escBase = datos.desdeCielo ? (0.55 + (datos.escala || 0.5) * 0.9) : 0.55;
+        for (let i = 0; i < n; i++) {
+            const dardo = escena.add.sprite(x1 + (Math.random() - 0.5) * 24, y1 + (Math.random() - 0.5) * 18, 'flame_sprite').setScale(_escBase * (0.8 + Math.random() * 0.4)).setDepth(8999);
+            dardo.play('fireball_anim');
+            const tx = cx + (Math.random() - 0.5) * 150;
+            const ty = cy + (Math.random() - 0.5) * 90 - (datos.desdeCielo ? Math.random() * 60 : 0);
+            const dur = 300 + Math.random() * 220 + i * 18;
+            escena.time.delayedCall(i * 55, () => {
+                if (!dardo.active) return;
+                escena.tweens.add({
+                    targets: dardo, x: tx, y: ty, scale: _escBase * 0.35, duration: dur, ease: 'Quad.easeIn',
+                    onUpdate: function () {
+                        if (Math.random() < 0.6) {
+                            const l = escena.add.sprite(dardo.x + (Math.random() - 0.5) * 12, dardo.y + (Math.random() - 0.5) * 12, 'flame_sprite').setScale(0.2).setDepth(8998).setAlpha(0.85);
+                            l.play('fireball_anim');
+                            escena.tweens.add({ targets: l, alpha: 0, scale: 0.05, duration: 280, onComplete: () => l.destroy() });
+                        }
+                    },
+                    onComplete: () => {
+                        if (!dardo.active) return;
+                        dardo.destroy();
+                        for (let j = 0; j < 3; j++) {
+                            const p = escena.add.sprite(tx + (Math.random() - 0.5) * 30, ty + (Math.random() - 0.5) * 20, 'flame_sprite').setScale(0.22).setDepth(8998);
+                            p.play('fireball_anim');
+                            escena.tweens.add({ targets: p, alpha: 0, scale: 0.05, duration: 300, delay: Math.random() * 70, onComplete: () => p.destroy() });
+                        }
+                    }
+                });
+            });
+        }
+    });
     socket.on('dragonFireballHit', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (escena && datos.x !== undefined) crearTextoDmg(escena, datos.x, datos.y - 30, '¡Fuego!', '#ff8844', '13px');
