@@ -11,7 +11,7 @@ const _bajasPropias = new Set(); // ownerIds cuyo daño está resolviendo el pro
 let _nextDragonId = 1;
 
 const CONFIG_DRAGON = {
-    ESCALA_HP: 0.9,        // fracción del maxHp del dueño
+    ESCALA_HP: 1.2,        // fracción del maxHp del dueño
     ESCALA_DANO_FIS: 0.55, // fracción del ataque físico del dueño
     ESCALA_DANO_MAG: 0.35, // fracción del ataque mágico del dueño (aliento)
     ESCALA_DEF: 0.65,      // fracción de las defensas del dueño
@@ -33,10 +33,10 @@ const CONFIG_DRAGON = {
     ESCALA_BASE: 0.30,     // dragón chiquito al nacer (~77px)
     ESCALA_POR_NIVEL: 0.012, // +1.2% de sprite por nivel (suave, no brusco)
     ESCALA_MAX: 0.92,
-    STAT_POR_NIVEL: 0.05,  // +5% stats por nivel (tope x3)
-    STAT_MAX_MULT: 3,
+    STAT_POR_NIVEL: 0.10,  // +5% stats por nivel (tope x3)
+    STAT_MAX_MULT: 5,
     // Stats propios del dragón (independientes del jugador): base de recién nacido
-    STATS_BASE: { maxHp: 200, ataqueFisico: 18, ataqueMagico: 12, defensaFisica: 9, defensaMagica: 7 },
+    STATS_BASE: { maxHp: 500, ataqueFisico: 18, ataqueMagico: 12, defensaFisica: 9, defensaMagica: 7 },
     // ═══ Habilidades por nivel ═══
     NIVEL_ATTACK2: 5,      // aprende el segundo ataque cuerpo a cuerpo
     NIVEL_FIREBALL: 10,    // aprende fireball (proyectil de fuego)
@@ -837,6 +837,34 @@ function actualizarVueloDragon(d, ahora, delta) {
             }
             if (mejor) v.visto = mejor.id;
         }
+        if (v.visto && (d.nivel || 1) >= C.NIVEL_FIREBALL && d.fireballCooldown <= 0) {
+            const objetivoCielo = enemigosParaDragon(d).find(e => e.id === v.visto);
+            if (objetivoCielo && esEnemigoDragonValido(objetivoCielo)) {
+                const posCielo = posicionEnemigoDragon(objetivoCielo);
+                if (posCielo) {
+                    const ddCielo = dist(d.x, v.y0, posCielo.x, posCielo.y);
+                    if (ddCielo <= C.RANGO_FUEGO) {
+                        d.fireballCooldown = C.COOLDOWN_FIREBALL;
+                        _ctx.io.emit('dragonFireball', {
+                            id: d.id, ownerId: d.ownerId,
+                            x: Math.round(d.x), y: Math.round(d.y),
+                            targetX: Math.round(posCielo.x), targetY: Math.round(posCielo.y),
+                            dir: d.dir, mapa: d.mapa,
+                            desdeCielo: true, altura: v.altura
+                        });
+                        setTimeout(() => {
+                            if (objetivoCielo && objetivoCielo.isAlive !== false) {
+                                aplicarDanioDragonAEnemigo(d, objetivoCielo, 'fuego', true);
+                                _ctx.io.emit('dragonFireballHit', {
+                                    id: d.id, targetId: objetivoCielo.id,
+                                    x: Math.round(posCielo.x), y: Math.round(posCielo.y), mapa: d.mapa
+                                });
+                            }
+                        }, C.FIREBALL_DELAY_MS);
+                    }
+                }
+            }
+        }
     } else {
         const p = Math.min(1, (t - tAlto) / C.VUELO_DUR_BAJAR);
         const e = p * p * (3 - 2 * p);
@@ -987,6 +1015,18 @@ function actualizarDragones(delta) {
         d.targetId = objetivo ? objetivo.id : null;
         d.isMoving = false;
 
+        if (!d.volando && (d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL) {
+            let esqueletosCerca = 0;
+            for (const e of enemigosParaDragon(d)) {
+                const p = posicionEnemigoDragon(e);
+                if (!p || !esEnemigoDragonValido(e)) continue;
+                if (dist(d.x, d.y, p.x, p.y) < 200) esqueletosCerca++;
+            }
+            if (esqueletosCerca >= 3) {
+                iniciarVueloDragon(d, ahora);
+                return;
+            }
+        }
         if (objetivo) {
             const p = posicionEnemigoDragon(objetivo);
             const dd = dist(d.x, d.y, p.x, p.y);

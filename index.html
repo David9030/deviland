@@ -4444,10 +4444,11 @@ function registrarEventosDragon() {
         if (!escena || datos.x === undefined) return;
         // Proyectil de fuego del dragón hacia el objetivo
         const x1 = datos.x, y1 = datos.y - 40, x2 = datos.targetX, y2 = datos.targetY - 20;
-        const proj = escena.add.sprite(x1, y1, 'flame_sprite').setScale(0.5).setDepth(8999);
+        const _escalaBase = (datos.desdeCielo && datos.altura) ? (0.5 + datos.altura * 0.5) : 0.5;
+        const proj = escena.add.sprite(x1, y1, 'flame_sprite').setScale(_escalaBase).setDepth(8999);
         proj.play('fireball_anim');
         escena.tweens.add({
-            targets: proj, x: x2, y: y2, duration: 380, ease: 'Linear',
+            targets: proj, x: x2, y: y2, scale: 0.5, duration: 380, ease: 'Linear',
             onUpdate: function () {
                 // Estela de llamas
                 if (Math.random() < 0.5) {
