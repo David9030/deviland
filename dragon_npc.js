@@ -434,10 +434,11 @@ function aplicarDanioDragonAEnemigo(d, objetivo, elemento, esFuego, multDano = 1
         const bor = _ctx.buffActivo ? _ctx.buffActivo(d, 'oracion') : null;
         if (bor) dano = Math.floor(dano * (1 + (bor.danoBonus || 0)));
     }
-    // CRITICO DE FUEGO: 15% de chance de dano x2
-    if (esFuego && Math.random() < 0.15) {
+    // CRITICO DEL DRAGON: 15% de chance de dano x2 (fuego y fisico)
+    const esCriticoDragon = Math.random() < 0.15;
+    if (esCriticoDragon) {
         dano = Math.floor(dano * 2);
-        if (_ctx.io) _ctx.io.emit('dragonCriticoFuego', { x: objetivo.x, y: objetivo.y, dano: dano, id: objetivo.id, mapa: d.mapa });
+        if (_ctx.io) _ctx.io.emit('dragonCriticoFuego', { x: objetivo.x, y: objetivo.y, dano: dano, id: objetivo.id, mapa: d.mapa, tipo: esFuego ? 'fuego' : 'fisico' });
     }
     const ownerId = d.ownerId;
     const estabaVivo = objetivo.isAlive !== false;
@@ -612,6 +613,7 @@ function respirarFuegoDragon(d, objetivo) {
     if (!pos) return;
     d.dir = dirEspanol(pos.x - d.x, pos.y - d.y);
     d.anim = 'fire';
+    d.casteandoFireball = true; // habilidad en curso: no se interrumpe
     _ctx.io.emit('dragonFire', {
         id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y),
         targetX: Math.round(pos.x), targetY: Math.round(pos.y), dir: d.dir, mapa: d.mapa
@@ -634,6 +636,7 @@ function respirarFuegoDragon(d, objetivo) {
             }
         }
         if (!d.isMoving) d.anim = 'idle';
+        d.casteandoFireball = false;
     }, CONFIG_DRAGON.FUEGO_DELAY_MS);
 }
 
@@ -1101,6 +1104,15 @@ function actualizarDragones(delta) {
         // Levantando un enemigo al cielo
         if (d.enLevante) {
             actualizarLevanteDragon(d, ahora);
+            emitirMovimientoDragon(d);
+            continue;
+        }
+
+        // Casteando habilidad (fireball/lanza/flama): NO se interrumpe —
+        // termina la animación de fuego y recién ahí retoma su IA normal
+        if (d.casteandoFireball) {
+            d.isMoving = false;
+            d.anim = 'fire';
             emitirMovimientoDragon(d);
             continue;
         }
