@@ -4650,6 +4650,47 @@ function registrarEventosDragon() {
             });
         }
     });
+    // ═══ CONO DE FUEGO: aliento de dragón — sheet OpenVFX apuntado a la boca ═══
+    socket.on('dragonConoFuego', (datos) => {
+        const d = dragonesCliente.get(datos.id);
+        if (d) { d.anim = 'fire'; if (datos.dir) d.dir = datos.dir; }
+        // fuerza anim fire en el sprite
+        if (d && d._visual && d._visual.sprite && d._visual.sprite.active) {
+            const sp = d._visual.sprite;
+            const fireKey = 'dragon_fire_' + dirArchivoDragon(datos.dir || 'down');
+            if (sp.scene && sp.scene.anims && sp.scene.anims.exists(fireKey)) {
+                if (sp.anims.isPlaying) sp.anims.stop();
+                sp.estaAtacando = false;
+                sp.play(fireKey, true);
+            }
+        }
+        sonidoDragon('fireballsound', d || datos, 1.3, rateDragon(d || datos, 0.55));
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (!escena || datos.x === undefined || !escena.textures.exists('flamethrower_toon')) return;
+        const boca = bocaDragon(d || datos);
+        const tx = datos.targetX, ty = datos.targetY - 15;
+        const ang = Math.atan2(ty - boca.y, tx - boca.x);
+        const dur = datos.duracion || 2600;
+        // Chorros de fuego: el sheet está pensado para apuntar +x desde el pivot (34,109)/192
+        const jet = escena.add.sprite(boca.x, boca.y, 'flamethrower_toon', 0)
+            .setOrigin(34 / 192, 109 / 192)
+            .setRotation(ang)
+            .setScale(2.1)
+            .setDepth(9000);
+        jet.play('flamethrower_cono');
+        // Glow persistente en la boca durante todo el aliento
+        asegurarTexturaResplandorFuego(escena);
+        const glowCono = escena.add.sprite(boca.x, boca.y, 'dragon_fuego_glow')
+            .setDepth(8999).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.8).setScale(1.8);
+        escena.tweens.add({ targets: glowCono, alpha: 0, scale: 0.3, duration: 450, delay: dur - 450, onComplete: () => { if (glowCono.active) glowCono.destroy(); } });
+        // Al terminar: el jet se desvanece y hay un pulso de impacto en la zona
+        escena.time.delayedCall(dur, () => {
+            if (jet.active) {
+                escena.tweens.add({ targets: jet, alpha: 0, scale: 2.1 * 0.7, duration: 350, onComplete: () => { if (jet.active) jet.destroy(); } });
+            }
+            pulsoLuzImpactoFuego(escena, tx, ty, 1.4, 0.55);
+        });
+    });
     socket.on('dragonFireballHit', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
@@ -12972,6 +13013,8 @@ Object.keys(skinTelaAnimsPreload).forEach(anim => {
         });
     });
     this.load.spritesheet('flame_sprite', 'flame_sprite.png', { frameWidth: 256, frameHeight: 256, endFrame: 5 });
+    // Cono de fuego del dragón: sprite sheet OpenVFX (toon), 30 frames de 192px, zlib license
+    this.load.spritesheet('flamethrower_toon', 'flamethrower/fire.flamethrower.toon.png', { frameWidth: 192, frameHeight: 192 });
     this.load.spritesheet('trueno_sprite', 'trueno_sprite.png', { frameWidth: 64, frameHeight: 256 });
     // ═══ Picos de Tierra: cargar 20 frames individuales desde carpeta picosdetierra/ ═══
     for (let i = 1; i <= 20; i++) {
@@ -13435,6 +13478,10 @@ const clerigoAnimsConfig = {
             this.anims.create({ key: `dragon_${anim}_${dir}`, frames, frameRate: dragonFrameRates[anim], repeat: dragonAnimsUnaPasada[anim] ? 0 : -1 });
         });
     });
+    // Cono de fuego (aliento de dragón): sheet OpenVFX, 30 frames @15fps en loop mientras canaliza
+    const ftFrames = [];
+    for (let i = 0; i < 30; i++) ftFrames.push(i);
+    this.anims.create({ key: 'flamethrower_cono', frames: ftFrames, frameRate: 15, repeat: -1 });
         // ═══ Animación Espadas Giratorias ═══
     const espadasGiratoriasFrames = [];
     for (let i = 1; i <= 9; i++) {
