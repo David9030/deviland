@@ -4585,11 +4585,15 @@ function registrarEventosDragon() {
         escena.tweens.add({ targets: nucleo, scale: 1, alpha: 0.28, duration: 320, ease: 'Quad.easeOut' });
         escena.tweens.add({ targets: nucleo, alpha: 0, duration: 800, delay: 350, ease: 'Quad.easeIn', onComplete: () => { if (nucleo.active) nucleo.destroy(); } });
         pulsoLuzImpactoFuego(escena, datos.x, datos.y - 8, radioImp / 80, 0.45);
+        const texImp = escena.textures.exists('flamethrower_toon') ? 'flamethrower_toon' : 'flame_sprite';
         for (let i = 0; i < 12; i++) {
-            const p = escena.add.sprite(datos.x + (Math.random() - 0.5) * radioImp * 0.9, datos.y - 12 + (Math.random() - 0.5) * 45, 'flame_sprite')
-                .setScale(0.4 + Math.random() * 0.35).setDepth(8998).setAlpha(0.95);
-            p.play('fireball_anim');
-            escena.tweens.add({ targets: p, alpha: 0, scale: 0.1, y: p.y - 25, duration: 550 + Math.random() * 350, delay: Math.random() * 200, onComplete: () => p.destroy() });
+            const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.8; // mayormente hacia arriba
+            const p = escena.add.sprite(datos.x + (Math.random() - 0.5) * radioImp * 0.9, datos.y - 12 + (Math.random() - 0.5) * 45, texImp,
+                    texImp === 'flamethrower_toon' ? Phaser.Math.Between(10, 24) : undefined)
+                .setOrigin(texImp === 'flamethrower_toon' ? 34 / 192 : 0.5, texImp === 'flamethrower_toon' ? 109 / 192 : 0.5)
+                .setRotation(ang).setScale(0.55 + Math.random() * 0.4).setDepth(8998).setAlpha(0.95);
+            if (texImp === 'flamethrower_toon') p.play('flamethrower_cono'); else p.play('fireball_anim');
+            escena.tweens.add({ targets: p, alpha: 0, scale: 0.08, x: p.x + Math.cos(ang) * 30, y: p.y + Math.sin(ang) * 30 - 20, duration: 550 + Math.random() * 350, delay: Math.random() * 200, onComplete: () => p.destroy() });
         }
     });
     socket.on('dragonLanza', (datos) => {
@@ -4629,31 +4633,56 @@ function registrarEventosDragon() {
             // Escalonados a lo largo del rugido (~4.2s) — la lluvia dura lo que el sonido.
             // El dardo se crea recién al lanzarse (no queda quieto arriba de la pantalla)
             escena.time.delayedCall(i * (4200 / n), () => {
-                // Grandes arriba (como el dragón en el cielo) → se achican al llegar al suelo
-                const dardo = escena.add.sprite(sx, sy, 'flame_sprite').setScale(_escBase * (1.7 + Math.random() * 0.5)).setDepth(8999).setAlpha(0.95);
-                dardo.play('fireball_anim');
-                agregarGlowProyectil(escena, dardo, _escBase * 0.9, 0.28);
+                // Dardo de fuego REAL: sprite del sheet OpenVFX (cono de fuego pintado),
+                // rotado en la dirección de vuelo, animado mientras cae.
+                // Grandote arriba (como en el cielo) → se achica al llegar al suelo.
+                const angDardo = Math.atan2(ty - sy, tx - sx);
+                const texDardo = escena.textures.exists('flamethrower_toon') ? 'flamethrower_toon' : 'flame_sprite';
+                const escalaTop = _escBase * (1.9 + Math.random() * 0.5);
+                const escalaSuelo = _escBase * 0.5;
+                const dardo = escena.add.sprite(sx, sy, texDardo, texDardo === 'flamethrower_toon' ? 6 : undefined)
+                    .setOrigin(texDardo === 'flamethrower_toon' ? 34 / 192 : 0.5, texDardo === 'flamethrower_toon' ? 109 / 192 : 0.5)
+                    .setRotation(angDardo)
+                    .setScale(escalaTop).setDepth(8999).setAlpha(0.95);
+                if (texDardo === 'flamethrower_toon' && escena.anims.exists('flamethrower_cono')) dardo.play('flamethrower_cono');
+                else if (texDardo === 'flame_sprite') dardo.play('fireball_anim');
+                agregarGlowProyectil(escena, dardo, _escBase * 1.1, 0.3);
                 escena.tweens.add({
-                    targets: dardo, x: tx, y: ty, scale: _escBase * 0.35, duration: dur, ease: 'Linear',
+                    targets: dardo, x: tx, y: ty, scale: escalaSuelo, duration: dur, ease: 'Linear',
                     onUpdate: function () {
                         moverGlowConSprite(dardo);
                         const g = dardo._glowFuego;
-                        if (g && g.active) g.setScale(dardo.scaleX * 1.8); // el glow crece/achica con el dardo
-                        if (Math.random() < 0.85) {
-                            const l = escena.add.sprite(dardo.x + (Math.random() - 0.5) * 14, dardo.y + (Math.random() - 0.5) * 14, 'flame_sprite').setScale(0.26).setDepth(8998).setAlpha(0.95);
-                            l.play('fireball_anim');
-                            escena.tweens.add({ targets: l, alpha: 0, scale: 0.06, duration: 300, onComplete: () => l.destroy() });
+                        if (g && g.active) g.setScale(dardo.scaleX * 1.6);
+                        // Estela: mini-conos de fuego que quedan atrás y se apagan
+                        if (Math.random() < 0.8) {
+                            const l = escena.add.sprite(
+                                dardo.x - Math.cos(angDardo) * 26 * (dardo.scaleX / escalaTop),
+                                dardo.y - Math.sin(angDardo) * 26 * (dardo.scaleX / escalaTop),
+                                texDardo, texDardo === 'flamethrower_toon' ? Phaser.Math.Between(4, 14) : undefined
+                            )
+                                .setOrigin(texDardo === 'flamethrower_toon' ? 34 / 192 : 0.5, texDardo === 'flamethrower_toon' ? 109 / 192 : 0.5)
+                                .setRotation(angDardo + (Math.random() - 0.5) * 0.5)
+                                .setScale(_escBase * 0.5 * (dardo.scaleX / escalaTop)).setDepth(8998).setAlpha(0.85);
+                            if (texDardo === 'flamethrower_toon') l.play('flamethrower_cono');
+                            else l.play('fireball_anim');
+                            escena.tweens.add({ targets: l, alpha: 0, scale: 0.02, duration: 320, onComplete: () => l.destroy() });
                         }
                     },
                     onComplete: () => {
                         if (!dardo.active) return;
                         if (dardo._glowFuego?.active) dardo._glowFuego.destroy();
                         dardo.destroy();
-                        pulsoLuzImpactoFuego(escena, tx, ty, 0.6, 0.4);
-                        for (let j = 0; j < 4; j++) {
-                            const p = escena.add.sprite(tx + (Math.random() - 0.5) * 34, ty + (Math.random() - 0.5) * 24, 'flame_sprite').setScale(0.3).setDepth(8998).setAlpha(0.95);
-                            p.play('fireball_anim');
-                            escena.tweens.add({ targets: p, alpha: 0, scale: 0.05, duration: 300, delay: Math.random() * 70, onComplete: () => p.destroy() });
+                        pulsoLuzImpactoFuego(escena, tx, ty, 0.7, 0.45);
+                        // Impacto: bocanadas de fuego del sheet en varias direcciones
+                        for (let j = 0; j < 5; j++) {
+                            const angImp = Math.random() * Math.PI * 2;
+                            const boc = escena.add.sprite(tx, ty, texDardo, texDardo === 'flamethrower_toon' ? Phaser.Math.Between(8, 20) : undefined)
+                                .setOrigin(texDardo === 'flamethrower_toon' ? 34 / 192 : 0.5, texDardo === 'flamethrower_toon' ? 109 / 192 : 0.5)
+                                .setRotation(angImp)
+                                .setScale(_escBase * (0.8 + Math.random() * 0.5)).setDepth(8998).setAlpha(0.9);
+                            if (texDardo === 'flamethrower_toon') boc.play('flamethrower_cono');
+                            else boc.play('fireball_anim');
+                            escena.tweens.add({ targets: boc, alpha: 0, scale: 0.05, x: boc.x + Math.cos(angImp) * 40, y: boc.y + Math.sin(angImp) * 40, duration: 380 + Math.random() * 150, onComplete: () => boc.destroy() });
                         }
                     }
                 });
