@@ -20,6 +20,7 @@ const CONFIG_DRAGON = {
     RANGO_AUTONOMO: 480,   // solo auto-objetivos dentro de este radio (sin entrar a la zona)
     RANGO_ATAQUE: 60,
     RANGO_FUEGO: 300,
+    RANGO_FUEGO_MIN: 130,
     RADIO_FUEGO: 85,
     COOLDOWN_ATAQUE: 950,
     COOLDOWN_FUEGO: 8000,
@@ -424,6 +425,11 @@ function aplicarDanioDragonAEnemigo(d, objetivo, elemento, esFuego, multDano = 1
         if (batk) dano = Math.floor(dano * (1 + batk.valor));
         const bor = _ctx.buffActivo ? _ctx.buffActivo(d, 'oracion') : null;
         if (bor) dano = Math.floor(dano * (1 + (bor.danoBonus || 0)));
+    }
+    // CRITICO DE FUEGO: 15% de chance de dano x2
+    if (esFuego && Math.random() < 0.15) {
+        dano = Math.floor(dano * 2);
+        if (_ctx.io) _ctx.io.emit('dragonCriticoFuego', { x: objetivo.x, y: objetivo.y, dano: dano, id: objetivo.id, mapa: d.mapa });
     }
     const ownerId = d.ownerId;
     const estabaVivo = objetivo.isAlive !== false;
@@ -865,7 +871,7 @@ function actualizarVueloDragon(d, ahora, delta) {
                 const posCielo = posicionEnemigoDragon(objetivoCielo);
                 if (posCielo) {
                     const ddCielo = dist(d.x, v.y0, posCielo.x, posCielo.y);
-                    if (ddCielo <= C.RANGO_FUEGO) {
+                    if (ddCielo >= C.RANGO_FUEGO_MIN && ddCielo <= C.RANGO_FUEGO) {
                         d.fireballCooldown = C.COOLDOWN_FIREBALL;
                         _ctx.io.emit('dragonFireball', {
                             id: d.id, ownerId: d.ownerId,
@@ -1061,7 +1067,7 @@ function actualizarDragones(delta) {
                     // si no, se queda quieto junto al dueño esperándolo.
                     d.anim = 'idle';
                     d.dir = dirEspanol(p.x - d.x, p.y - d.y);
-                    if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
+                    if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd >= CONFIG_DRAGON.RANGO_FUEGO_MIN && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
                         d.fireballCooldown = CONFIG_DRAGON.COOLDOWN_FIREBALL;
                         lanzarFireballDragon(d, objetivo);
                     } else if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FLAMA && d.fireCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
@@ -1073,7 +1079,7 @@ function actualizarDragones(delta) {
                     // ataca a distancia desde ahí (no entra si el jugador no entró)
                     d.anim = 'idle';
                     d.dir = dirEspanol(p.x - d.x, p.y - d.y);
-                    if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
+                    if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd >= CONFIG_DRAGON.RANGO_FUEGO_MIN && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
                         d.fireballCooldown = CONFIG_DRAGON.COOLDOWN_FIREBALL;
                         lanzarFireballDragon(d, objetivo);
                     } else if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FLAMA && d.fireCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
@@ -1106,7 +1112,7 @@ function actualizarDragones(delta) {
                     }
                     atacarDragon(d, objetivo);
                 }
-                if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
+                if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd >= CONFIG_DRAGON.RANGO_FUEGO_MIN && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
                     d.fireballCooldown = CONFIG_DRAGON.COOLDOWN_FIREBALL;
                     lanzarFireballDragon(d, objetivo);
                 }
