@@ -214,9 +214,10 @@ function datosDragon(d) {
         atkMagico: Math.round(d.stats?.ataqueMagico || 0),
         defFisica: Math.round(d.stats?.defensaFisica || 0),
         defMagica: Math.round(d.stats?.defensaMagica || 0),
-        vueloAltura: d.volando ? d.volando.altura : 0,
+        vueloAltura: d.volando ? d.volando.altura : (d.montura ? (d.montura.altura || 0) : (d._aterrizaje ? Math.max(0, 1 - (Date.now() - d._aterrizaje.t) / 600) : 0)),
         vueloOculto: !!(d.volando && d.volando.oculto),
         levanteAltura: d.levanteAltura || 0,
+        montura: d.montura ? { jugadorId: d.montura.jugadorId, aire: !!d.montura.aire } : null,
         enParabola: !!d.enParabola,
         enRetirada: !!d.enRetirada,
         cooldown: d.isAlive ? 0 : Math.max(0, Math.ceil(((d.respawnAt || 0) - Date.now()) / 1000))
@@ -319,6 +320,116 @@ function ordenarAtaqueDragon(ownerId, targetId) {
     return true;
 }
 
+// ── Montura: el dueño cabalga el dragón (solo transporte, sin combate) ──
+function dragonDeJugador(ownerId) {
+    return [...dragones.values()].find(x => x.ownerId === ownerId);
+}
+
+function montarDragon(jugadorId, dragonId) {
+    const d = dragones.get(dragonId) || dragonDeJugador(jugadorId);
+    if (!d || !d.isAlive || d.ownerId !== jugadorId) return false;
+    if (d.volando || d.enParabola || d.enDash || d.enLevante || d.casteandoFireball) return false;
+    // Un dragón solo lleva a un jugador; si otro ya estaba, se baja primero
+    for (const o of dragones.values()) {
+        if (o.montura && o.montura.jugadorId !== jugadorId) { o.montura = null; }
+    }
+    d.enRetirada = false; d.targetId = null; d.ordenAtacarId = null; d._idleDestino = null;
+    d.volando = false; d.enParabola = false; d.enDash = false;
+    const pos = _ctx.posicionDeJugador(jugadorId) || { x: d.x, y: d.y };
+    d.montura = {
+        jugadorId,
+        tx: d.x, ty: d.y,
+        sueloX: d.x, sueloY: d.y,
+        aire: false, rapido: false, altura: 0
+    };
+    d.anim = 'idle'; d.isMoving = false;
+    emitirMovimientoDragon(d, true);
+    emitirDragon(d, 'dragonState');
+    _ctx.io.emit('dragonMontura', { id: d.id, jugadorId, activo: true });
+    return true;
+}
+
+function desmontarDragon(jugadorId) {
+    const d = dragonDeJugador(jugadorId);
+    if (!d || !d.montura) return false;
+    const m = d.montura;
+    // Si estaba en el aire, aterriza en suave descenso (~600ms) en vez de snap
+    if ((m.altura || 0) > 0.05) {
+        d._aterrizaje = { y0: d.y, y1: m.sueloY, t: Date.now() };
+    } else {
+        d.y = m.sueloY;
+    }
+    d.x = m.sueloX;
+    d.montura = null;
+    d.anim = 'idle'; d.isMoving = false;
+    emitirMovimientoDragon(d, true);
+    emitirDragon(d, 'dragonState');
+    _ctx.io.emit('dragonMontura', { id: d.id, jugadorId, activo: false });
+    return true;
+}
+
+// Órdenes del jugador montado: click izq = caminar al punto, click der = subir,
+// doble click = muy rápido. `aire` fija la altura objetivo; `rapido` la velocidad.
+function ordenarMonturaDragon(jugadorId, orden) {
+    const d = dragonDeJugador(jugadorId);
+    if (!d || !d.montura || !orden) return false;
+    const m = d.montura;
+    if (Number.isFinite(orden.x) && Number.isFinite(orden.y)) { m.tx = orden.x; m.ty = orden.y; }
+    if (orden.aire !== undefined) m.aire = !!orden.aire;
+    if (orden.rapido !== undefined) m.rapido = !!orden.rapido;
+    return true;
+}
+
+// Tick de la montura: mueve el dragón por el mapa (en suelo o en el aire) sin IA.
+function actualizarMonturaDragon(d, ahora, delta) {
+    const C = CONFIG_DRAGON;
+    const m = d.montura;
+    if (!m) return;
+    const owner = _ctx.players[m.jugadorId];
+    if (!owner || owner.isAlive === false) { desmontarDragon(m.jugadorId); return; }
+    // Altura de vuelo manual: sube/baja suave (~1.1s el recorrido completo)
+    const objAlt = m.aire ? 1 : 0;
+    const pasoAlt = (delta / 1000) * 0.9;
+    if (m.altura < objAlt) m.altura = Math.min(objAlt, m.altura + pasoAlt);
+    else m.altura = Math.max(objAlt, m.altura - pasoAlt);
+    // Caminar hacia el destino en coordenadas de SUELO (el aire solo cambia la altura visual)
+    const dx = m.tx - m.sueloX, dy = m.ty - m.sueloY;
+    const dd = Math.hypot(dx, dy);
+    const vel = (m.rapido ? C.VELOCIDAD_BASE * 2.6 : C.VELOCIDAD_BASE * 1.25);
+    let movio = false;
+    if (dd > 10) {
+        const paso = Math.min(dd, vel * delta / 1000);
+        m.sueloX += dx / dd * paso;
+        m.sueloY += dy / dd * paso;
+        movio = true;
+        d.dir = dirEspanol(dx, dy);
+    }
+    const maxY = d.mapa === 'nevado' ? (_ctx.CONFIG && _ctx.CONFIG.MAPAS && _ctx.CONFIG.MAPAS.NEVADO ? _ctx.CONFIG.MAPAS.NEVADO.height : 2955) - 45 : 2955;
+    m.sueloX = Math.min(Math.max(m.sueloX, 45), 2955);
+    m.sueloY = Math.min(Math.max(m.sueloY, 45), maxY);
+    d.x = m.sueloX;
+    d.y = m.sueloY - m.altura * C.VUELO_ALTURA_PX; // en el aire sube de verdad (visual + depth)
+    d.isMoving = movio;
+    d.anim = movio ? 'walk' : 'idle';
+    d.velocidadAnim = m.rapido ? 1.8 : (movio ? 1.1 : 0.8);
+    // El jugador montado acompaña: su posición servidor = la del dragón en el suelo
+    const p = _ctx.players[m.jugadorId];
+    if (p && p.isAlive) {
+        p.x = m.sueloX; p.y = m.sueloY;
+        p.isMoving = movio;
+        if (p.dir !== d.dir) p.dir = d.dir;
+        // Reenviar posición a los demás para que vean al jugador cabalgando
+        if (ahora - (d._ultimoMoveRider || 0) > 100) {
+            d._ultimoMoveRider = ahora;
+            _ctx.io.emit('playerMoved', {
+                id: m.jugadorId, x: Math.round(m.sueloX), y: Math.round(m.sueloY),
+                dir: p.dir, isMoving: movio, hp: p.hp, maxHp: p.maxHp,
+                mana: p.mana, maxMana: p.maxMana, timestamp: ahora
+            });
+        }
+    }
+}
+
 // ── Curar / buff (Clérigo) ──
 function curarDragon(id, curacion) {
     const d = dragones.get(id);
@@ -365,6 +476,7 @@ function daniarDragon(id, dano, tipo = 'fisico', elemento = null, atacanteId = n
         d.isAlive = false;
         d.isMoving = false;
         d.anim = 'dead';
+        if (d.montura) { const mj = d.montura.jugadorId; d.montura = null; _ctx.io.emit('dragonMontura', { id: d.id, jugadorId: mj, activo: false }); }
         d.respawnAt = Date.now() + CONFIG_DRAGON.RESPAWN;
         _ctx.io.emit('dragonDeath', { id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y), mapa: d.mapa });
         clearTimeout(d.respawnTimer);
@@ -816,12 +928,21 @@ function enemigosEnConoFuegoDragon(d, tx, ty) {
     return resultado;
 }
 
+// Punto de puntería del cono SNAP a cardinal: el fuego solo sale en
+// arriba / abajo / izquierda / derecha — nunca en diagonal.
+function puntoAimConoCardinal(d, tx, ty) {
+    const cardinal = { 'Derecha': [1, 0], 'Izquierda': [-1, 0], 'Arriba': [0, -1], 'Abajo': [0, 1] }[d.dir] || [0, 1];
+    const dd = Math.max(120, Math.hypot(tx - d.x, ty - d.y));
+    return { x: d.x + cardinal[0] * dd, y: d.y + cardinal[1] * dd };
+}
+
 function lanzarConoFuegoDragon(d, objetivo) {
     if (!d.isAlive || !objetivo || objetivo.isAlive === false) return false;
     const pos = posicionEnemigoDragon(objetivo);
     if (!pos) return false;
     const C = CONFIG_DRAGON;
     d.dir = dirEspanol(pos.x - d.x, pos.y - d.y);
+    const aim0 = puntoAimConoCardinal(d, pos.x, pos.y);
     d.casteandoFireball = true; d.anim = 'fire';
     d.conoCooldown = C.CONO_COOLDOWN;
     const enCielo = !!(d.volando && (d.volando.altura || 0) > 0.4);
@@ -829,7 +950,7 @@ function lanzarConoFuegoDragon(d, objetivo) {
     _ctx.io.emit('dragonConoFuego', {
         id: d.id, ownerId: d.ownerId,
         x: Math.round(d.x), y: Math.round(d.y),
-        targetX: Math.round(pos.x), targetY: Math.round(pos.y),
+        targetX: Math.round(aim0.x), targetY: Math.round(aim0.y),
         dir: d.dir, mapa: d.mapa, desdeCielo: enCielo,
         altura: d.volando ? d.volando.altura : 0,
         escala: escalaDragonPorNivel(d.nivel),
@@ -844,10 +965,13 @@ function lanzarConoFuegoDragon(d, objetivo) {
             const obj = enemigosParaDragon(d).find(e => e.id === objetivoId);
             const pBase = (obj && esEnemigoDragonValido(obj)) ? posicionEnemigoDragon(obj) : pos;
             if (!pBase) return;
-            // El dragón gira para mirar SIEMPRE en la dirección del cono (incluye diagonales → dir dominante)
-            const nd = dirEspanol(pBase.x - d.x, pBase.y - d.y);
+            // Re-apuntar SIEMPRE en cardinal (snap) — el dragón gira solo entre 4 direcciones
+            const pAim = puntoAimConoCardinal(d, pBase.x, pBase.y);
+            const nd = dirEspanol(pAim.x - d.x, pAim.y - d.y);
             if (nd !== d.dir) { d.dir = nd; emitirMovimientoDragon(d, true); }
-            for (const e of enemigosEnConoFuegoDragon(d, pBase.x, pBase.y)) {
+            // Re-apuntar el chorro visual al punto cardinal actual del cono
+            _ctx.io.emit('dragonConoAim', { id: d.id, x: Math.round(pAim.x), y: Math.round(pAim.y), mapa: d.mapa });
+            for (const e of enemigosEnConoFuegoDragon(d, pAim.x, pAim.y)) {
                 aplicarDanioDragonAEnemigo(d, e, 'fuego', true, C.CONO_DANO_MULT);
             }
         }, i * 250);
@@ -982,9 +1106,10 @@ function emitirMovimientoDragon(d, forzar = false) {
         id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y),
         dir: d.dir, isMoving: !!d.isMoving, anim: d.anim || 'idle', mapa: d.mapa,
         velocidadAnim: d.velocidadAnim || 1,
-        vueloAltura: d.volando ? d.volando.altura : 0,
+        vueloAltura: d.volando ? d.volando.altura : (d.montura ? (d.montura.altura || 0) : (d._aterrizaje ? Math.max(0, 1 - (Date.now() - d._aterrizaje.t) / 600) : 0)),
         vueloOculto: !!(d.volando && d.volando.oculto),
-        levanteAltura: d.levanteAltura || 0
+        levanteAltura: d.levanteAltura || 0,
+        montura: d.montura ? { jugadorId: d.montura.jugadorId, aire: !!d.montura.aire, altura: d.montura.altura || 0 } : null
     });
 }
 
@@ -1191,6 +1316,21 @@ function actualizarDragones(delta) {
         if (d.levanteCooldown > 0) d.levanteCooldown -= delta;
         if (d.fireCooldown > 0) d.fireCooldown -= delta;
         if (d.escapeCooldown > 0) d.escapeCooldown -= delta;
+
+        // Aterrizaje tras desmontar en el aire: baja suave a la posición de suelo
+        if (d._aterrizaje) {
+            const k = Math.min(1, (ahora - d._aterrizaje.t) / 600);
+            const e = k * k * (3 - 2 * k);
+            d.y = d._aterrizaje.y0 + (d._aterrizaje.y1 - d._aterrizaje.y0) * e;
+            if (k >= 1) d._aterrizaje = null;
+        }
+
+        // Montura activa: el jugador pilota — sin IA de combate, sin vuelo automático
+        if (d.montura) {
+            actualizarMonturaDragon(d, ahora, delta);
+            emitirMovimientoDragon(d);
+            continue;
+        }
 
         // En pleno vuelo alto: solo actualizar altura/posición, sin IA de combate
         if (d.volando) {
@@ -1450,5 +1590,6 @@ module.exports = {
     init, actualizarDragones, dragones, CONFIG_DRAGON,
     crearDragon, eliminarDragon, eliminarDragonesDeJugador,
     encontrarDragon, alturaVueloDragon, actualizarStatsDragon, datosDragon, retirarDragon, ordenarAtaqueDragon,
+    montarDragon, desmontarDragon, ordenarMonturaDragon,
     daniarDragon, curarDragon, aplicarBuffDragon, sumarExpDragon, ganarExpDragon
 };

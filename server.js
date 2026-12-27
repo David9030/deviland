@@ -12600,6 +12600,18 @@ socket.on('dragonAtacar', (data) => {
     dragonNPC.ordenarAtaqueDragon(socket.id, data.id);
 });
 
+// Montura: el jugador cabalga su dragón (solo transporte, sin combate).
+socket.on('dragonMontar', (data) => {
+    const ok = dragonNPC.montarDragon(socket.id, data && data.dragonId);
+    socket.emit('dragonMontarResult', { ok });
+});
+socket.on('dragonDesmontar', () => {
+    dragonNPC.desmontarDragon(socket.id);
+});
+socket.on('dragonMonturaOrden', (data) => {
+    dragonNPC.ordenarMonturaDragon(socket.id, data || {});
+});
+
 // Reclamo único del Huevo de Dragón del mundo: el primero que lo agarra se lo lleva
 // y el huevo desaparece para todos los demás.
 socket.on('reclamarHuevoMundo', (data) => {
