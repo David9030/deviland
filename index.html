@@ -1391,7 +1391,7 @@ const SETS_DEFINICIONES = {
         pasiva: { id: 'manosLigeras', nombre: 'Manos Ligeras', desc: '10s: +50% de velocidad de ataque (solo ataque básico del Cazador).' }
     },
     frenesi: {
-        nombre: 'Frenesí', clases: ['WARRIOR'], materiales: ['malladeacero', 'aceroyplata'],
+        nombre: 'Frenesí', clases: ['WARRIOR', 'BARBARO'], materiales: ['malladeacero', 'aceroyplata'],
         bonus3: { defFisicaPct: 15, atkFisicoPct: 15, defMagicaPct: -15, danoCortePct: 15 },
         pasiva: { id: 'frenesi', nombre: 'Frenesí', desc: '10s: aumenta drásticamente la agresividad y velocidad de ataque a cambio de bajar defensas.' }
     },
@@ -2604,7 +2604,7 @@ function reproducirSonidoKey(key, volumen = null, rate = null) {
             if (!currentScene.cache.audio.exists(key)) return null;
             sonido = currentScene.sound.add(key);
         }
-        sonido.setVolume(vol);
+        if (sonido) sonido.setVolume(vol);
         sonido.setRate(rate || 1);
         sonido.play();
         return sonido;
@@ -2915,7 +2915,7 @@ function ganarExp(cantidad) {
             if (sonidoLvl) {
                 try {
                     if (sonidoLvl.isPlaying) sonidoLvl.stop();
-                    sonidoLvl.setVolume(window.volumenFX);
+                    if (sonidoLvl) sonidoLvl.setVolume(window.volumenFX);
                     sonidoLvl.play();
                 } catch(e) { console.warn('Error lvlup:', e); }
             } else {
@@ -8211,7 +8211,7 @@ function reproducirSonidoSkillClerigo(skillId, desdeEfecto = false) {
     if (sonido) {
         try {
             if (sonido.isPlaying) sonido.stop();
-            sonido.setVolume(window.volumenFX);
+            if (sonido) sonido.setVolume(window.volumenFX);
             sonido.play();
         } catch(e) { console.warn('Error audio skill', skillId, e); }
     } else {
