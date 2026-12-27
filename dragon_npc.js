@@ -850,7 +850,7 @@ function actualizarVueloDragon(d, ahora, delta) {
                             x: Math.round(d.x), y: Math.round(d.y),
                             targetX: Math.round(posCielo.x), targetY: Math.round(posCielo.y),
                             dir: d.dir, mapa: d.mapa,
-                            desdeCielo: true, altura: v.altura
+                            desdeCielo: true, altura: v.altura, escala: d.escala
                         });
                         setTimeout(() => {
                             if (objetivoCielo && objetivoCielo.isAlive !== false) {
@@ -915,6 +915,7 @@ function actualizarDragones(delta) {
         if (d.parabolaCooldown > 0) d.parabolaCooldown -= delta;
         if (d.dashCooldown > 0) d.dashCooldown -= delta;
         if (d.levanteCooldown > 0) d.levanteCooldown -= delta;
+        if (d.escapeCooldown > 0) d.escapeCooldown -= delta;
 
         // En pleno vuelo alto: solo actualizar altura/posición, sin IA de combate
         if (d.volando) {
@@ -1015,14 +1016,15 @@ function actualizarDragones(delta) {
         d.targetId = objetivo ? objetivo.id : null;
         d.isMoving = false;
 
-        if (!d.volando && (d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL) {
+        if (!d.volando && (d.escapeCooldown || 0) <= 0 && (d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL) {
             let esqueletosCerca = 0;
             for (const e of enemigosParaDragon(d)) {
                 const p = posicionEnemigoDragon(e);
                 if (!p || !esEnemigoDragonValido(e)) continue;
-                if (dist(d.x, d.y, p.x, p.y) < 200) esqueletosCerca++;
+                if (dist(d.x, d.y, p.x, p.y) < 150) esqueletosCerca++;
             }
-            if (esqueletosCerca >= 3) {
+            if (esqueletosCerca >= 5 && Math.random() < 0.35) {
+                d.escapeCooldown = 45000;
                 iniciarVueloDragon(d, ahora);
                 return;
             }
