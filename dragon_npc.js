@@ -58,7 +58,7 @@ const CONFIG_DRAGON = {
     LANZA_DELAY_MS: 4400,  // la lluvia y el rugido (~5s) terminan juntos: impacto casi al final
     LANZA_DURACION_MS: 5000, // el casteo dura lo que dura el sonido dragonreturn (~5.06s)
     // ═══ CONO DE FUEGO: aliento de dragón en cono continuo (nivel 40) ═══
-    NIVEL_CONO: 40,
+    NIVEL_CONO: 35,
     CONO_COOLDOWN: 14000,
     CONO_CHANCE: 0.15,       // probabilidad por ventana de combate (de vez en cuando)
     CONO_DURACION: 2600,     // ms que dura el aliento
