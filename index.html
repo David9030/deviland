@@ -4114,8 +4114,8 @@ function actualizarVisualDragon(data) {
     if (!data.isAlive) {
         if (v?.sprite?.active) {
             const key = `dragon_dead_${dirArchivoDragon(data.dir)}`;
+            v.sprite.estaAtacando = false; // soltar flag de ataque para que al revivir no quede tildado
             if (escena.anims.exists(key) && v.sprite.anims.currentAnim?.key !== key) {
-                v.sprite.estaAtacando = false;
                 v.sprite.play(key, true);
             }
             v.nombre?.setVisible(false);
@@ -4231,6 +4231,12 @@ function actualizarVisualDragon(data) {
     } else if (v.resplandor) {
         const glow = v.resplandor; v.resplandor = null;
         if (glow.active) escena.tweens.add({ targets: glow, alpha: 0, duration: 350, onComplete: () => glow.destroy() });
+    }
+    // Recuperación: si murió a mitad de ataque/fuego la flag queda colgada y el
+    // sprite no puede cambiar de animación → soltarla cuando ya no está en anim de acción
+    const keyAnimSprite = sprite.anims.currentAnim?.key || '';
+    if (sprite.estaAtacando && !keyAnimSprite.startsWith('dragon_attack') && !keyAnimSprite.startsWith('dragon_fire') && !keyAnimSprite.startsWith('dragon_herida')) {
+        sprite.estaAtacando = false;
     }
     if (!sprite.estaAtacando) {
         const key = animKeyDragon(data);
@@ -12914,11 +12920,9 @@ Object.keys(skinTelaAnimsPreload).forEach(anim => {
 for (let i = 1; i <= 11; i++) {
     this.load.image(`photon_frame_${i}`, `Photon/${i}.png`);
 }
-    // ═══ Explosion: 12 frames individuales desde carpeta explosion/ (4 filas x 3 cols) ═══
+    // ═══ Explosion: 12 frames individuales desde carpeta explosion/ ═══
     for (let f = 0; f < 12; f++) {
-        const row = Math.floor(f / 3) + 1;
-        const col = (f % 3) + 1;
-        this.load.image(`explosion_frame_${f + 1}`, `explosion/explosion (1)_r${row}_c${col}.png`);
+        this.load.image(`explosion_frame_${f + 1}`, `explosion/0 (${f + 1}).png`);
     }
 // ---------------------------------------------------------------
 // --- PASO 9: Frames de "Absoluto" (19 frames) ---
