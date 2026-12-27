@@ -53,7 +53,7 @@ const CONFIG_DRAGON = {
     LEVANTAR_DUR_SUBIR: 1100,    // ms de ascenso del enemigo
     LEVANTAR_DUR_ALTO: 500,      // ms en la cima
     LEVANTAR_DUR_BAJAR: 350,     // ms de caída rápida (muere al tocar suelo)
-    LEVANTAR_ALTURA_PX: 140,     // qué tan alto se eleva visualmente
+    LEVANTAR_ALTURA_PX: 300,     // qué tan alto se eleva visualmente
     // Peso mínimo de escala del dragón para levantar cada tipo de enemigo
     LEVANTAR_PESO: { esqueleto: 0.28, elemental: 0.35, invocador: 0.50 },
     PARABOLA_COOLDOWN: 30000,
@@ -943,6 +943,7 @@ function actualizarDragones(delta) {
         if (d.parabolaCooldown > 0) d.parabolaCooldown -= delta;
         if (d.dashCooldown > 0) d.dashCooldown -= delta;
         if (d.levanteCooldown > 0) d.levanteCooldown -= delta;
+        if (d.fireCooldown > 0) d.fireCooldown -= delta;
         if (d.escapeCooldown > 0) d.escapeCooldown -= delta;
 
         // En pleno vuelo alto: solo actualizar altura/posición, sin IA de combate
