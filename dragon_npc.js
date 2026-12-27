@@ -190,6 +190,7 @@ function datosDragon(d) {
         defMagica: Math.round(d.stats?.defensaMagica || 0),
         vueloAltura: d.volando ? d.volando.altura : 0,
         vueloOculto: !!(d.volando && d.volando.oculto),
+        levanteAltura: d.levanteAltura || 0,
         enParabola: !!d.enParabola,
         enRetirada: !!d.enRetirada,
         cooldown: d.isAlive ? 0 : Math.max(0, Math.ceil(((d.respawnAt || 0) - Date.now()) / 1000))
@@ -538,6 +539,20 @@ function actualizarLevanteDragon(d, ahora) {
     const tSubir = C.LEVANTAR_DUR_SUBIR, tAlto = tSubir + C.LEVANTAR_DUR_ALTO;
     const tTotal = tAlto + C.LEVANTAR_DUR_BAJAR;
     const t = ahora - L.inicio;
+    // El dragón sube CON el enemigo y crece (levanteAltura 0-1)
+    if (t <= tSubir) {
+        const pLev = t / tSubir;
+        const eLev = pLev * pLev * (3 - 2 * pLev);
+        const alturaLev = C.LEVANTAR_ALTURA_PX * eLev;
+        d.y = L.y0 - alturaLev + 40;
+        d.levanteAltura = eLev;
+    } else if (t < tTotal) {
+        d.y = L.y0 - C.LEVANTAR_ALTURA_PX + 40;
+        d.levanteAltura = 1;
+    } else {
+        d.levanteAltura = 0;
+    }
+    emitirMovimientoDragon(d, true);
     // En el momento de soltar: el enemigo cae rápido y muere al tocar el suelo
     if (t >= tAlto && !L.dropEmitido) {
         L.dropEmitido = true;
@@ -546,15 +561,21 @@ function actualizarLevanteDragon(d, ahora) {
     if (t >= tTotal) {
         d.enLevante = null;
         d.isMoving = false; d.anim = 'idle';
+        d.levanteAltura = 0;
         const objetivo = enemigosParaDragon(d).find(e => e.id === L.objetivoId);
         if (objetivo && objetivo.isAlive !== false) {
             // Daño letal: al tocar el suelo el enemigo muere automáticamente
             aplicarDanioDragonAEnemigo(d, objetivo, null, false, 99999);
         }
-        emitirMovimientoDragon(d, true);
+        // Después de matar, decidir si baja o vuela (50/50)
+        if (Math.random() < 0.5) {
+            d.y = L.y0;
+            emitirMovimientoDragon(d, true);
+        } else {
+            iniciarVueloDragon(d, ahora);
+        }
     }
 }
-
 function getDist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
 
 // ── Aliento de fuego (AoE) ──
@@ -733,7 +754,8 @@ function emitirMovimientoDragon(d, forzar = false) {
         dir: d.dir, isMoving: !!d.isMoving, anim: d.anim || 'idle', mapa: d.mapa,
         velocidadAnim: d.velocidadAnim || 1,
         vueloAltura: d.volando ? d.volando.altura : 0,
-        vueloOculto: !!(d.volando && d.volando.oculto)
+        vueloOculto: !!(d.volando && d.volando.oculto),
+        levanteAltura: d.levanteAltura || 0
     });
 }
 

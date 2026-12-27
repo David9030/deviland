@@ -4121,9 +4121,11 @@ function actualizarVisualDragon(data) {
     if (v && (!v.sprite?.active || v.sprite.scene !== escena)) { destruirVisualDragon(data); v = null; }
     // ═══ Escala: nivel (server) × crecimiento por altura de vuelo ═══
     const alturaVuelo = Math.max(0, Math.min(1, data.vueloAltura || 0));
+    const alturaLevante = Math.max(0, Math.min(1, data.levanteAltura || 0));
+    const alturaTotal = Math.max(alturaVuelo, alturaLevante);
     const oculto = false; // en el aire no desaparece: se mantiene visible en la cima
     const escalaBase = data.escala || 0.3;
-    const escala = escalaBase * (1 + alturaVuelo * 1.2);   // crece mucho al subir, vuelve al bajar
+    const escala = escalaBase * (1 + alturaTotal * 1.2);   // crece mucho al subir, vuelve al bajar
     const offBarra   = Math.round(escala * 200);
     const barraAncho = Math.round(escala * 190);
     const barraAlto  = Math.max(5, Math.round(escala * 14));
