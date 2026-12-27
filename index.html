@@ -4252,6 +4252,45 @@ function actualizarVisualDragon(data) {
     if (!keyAnimActual.startsWith('dragon_fire')) sprite.rotation = 0;
 }
 
+// ═══ MUERTE VIOLENTA: el jugador sale volando como trapo + sangre sutil + charco que crece ═══
+function efectoMuerteJugador(escena, sp, x, y) {
+    if (!escena || !sp || !sp.active) return;
+    const dirX = sp.lastDir === 'Izquierda' ? -1 : sp.lastDir === 'Derecha' ? 1 : (Math.random() < 0.5 ? -1 : 1);
+    // 1) Salita volando: se desliza hacia atrás, pica arriba y cae al suelo
+    const landX = x + dirX * (50 + Math.random() * 35);
+    const peakY = y - (50 + Math.random() * 30);
+    const landRot = (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * 0.15);
+    escena.tweens.add({ targets: sp, x: landX, duration: 420, ease: 'Quad.easeOut' });
+    escena.tweens.add({
+        targets: sp, y: peakY, duration: 200, ease: 'Quad.easeOut',
+        onComplete: () => escena.tweens.add({ targets: sp, y: y + 4, duration: 240, ease: 'Quad.easeIn' })
+    });
+    escena.tweens.add({
+        targets: sp, rotation: (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.35), duration: 300, ease: 'Quad.easeOut',
+        onComplete: () => escena.tweens.add({ targets: sp, rotation: landRot, duration: 260, ease: 'Sine.easeOut' })
+    });
+    // 2) Sangre: gotas sutiles que salen del cuerpo y caen al piso
+    for (let i = 0; i < 12; i++) {
+        const p = escena.add.circle(x + (Math.random() - 0.5) * 22, y - 10 - Math.random() * 16, 1.6 + Math.random() * 2.6, 0x7a0e0e, 0.75).setDepth(8999);
+        const vx = (Math.random() - 0.5) * 170;
+        const vy = -70 - Math.random() * 150;
+        escena.tweens.add({
+            targets: p,
+            x: p.x + vx * 0.55, y: p.y + vy * 0.55 + 130,
+            alpha: 0, scale: 0.25,
+            duration: 480 + Math.random() * 320, ease: 'Quad.easeIn',
+            onComplete: () => p.destroy()
+        });
+    }
+    // 3) Charco: aparece cuando el cuerpo toca el suelo y crece lento
+    escena.time.delayedCall(380, () => {
+        const pr = escena.add.ellipse(x + dirX * 20, y + 5, 10, 5, 0x6b0d0d, 0).setDepth(y - 1);
+        escena.tweens.add({ targets: pr, alpha: 0.30, scaleX: 4.5 + Math.random() * 2, scaleY: 2.0 + Math.random() * 0.8, duration: 2800, ease: 'Sine.easeOut' });
+        const pr2 = escena.add.ellipse(x + dirX * 20 + (Math.random() - 0.5) * 26, y + 7, 7, 4, 0x5c0b0b, 0).setDepth(y - 1);
+        escena.tweens.add({ targets: pr2, alpha: 0.22, scaleX: 3 + Math.random() * 1.5, scaleY: 1.6, duration: 3200, ease: 'Sine.easeOut', delay: 250 });
+    });
+}
+
 // ═══ LEVANTAR: el dragón alza un enemigo — crece en el aire y muere al caer ═══
 function spriteEnemigoPorIdLevante(id, mapa) {
     const buscarEnGrupo = (grp) => {
@@ -5032,6 +5071,7 @@ function matarJugadorRemotoNevado(escena, data) {
     } else {
         mostrarCadaverJugadorNevado(jugador);
     }
+    efectoMuerteJugador(escena, jugador, jugador.x, jugador.y);
 }
 
 function revivirJugadorRemotoNevado(escena, data) {
@@ -8409,6 +8449,7 @@ function actualizarStatsUI() {
             if (escenaNevadoMuerte && escenaNevadoMuerte.morirAvatarNevado) escenaNevadoMuerte.morirAvatarNevado();
         }
         if (socket && socket.connected) socket.emit('playerMurio', { id: socket.id });
+        efectoMuerteJugador(currentScene, player, player.x, player.y);
         if (muerteTimer) clearTimeout(muerteTimer);
         muerteTimer = setTimeout(() => { revivirJugadorEnPosicion(857, 1197); }, 180000);
     }
@@ -16462,6 +16503,7 @@ socket.on('playerDeath', (data) => {
             
             
             // ═══ FIX: NO ocultar, dejar visible como cadáver ═══
+            efectoMuerteJugador(currentScene, other, other.x, other.y);
             other.once('animationcomplete', () => {
                 if (!other || !other.active) return;
                 if (other._respawnLlegado) return;   // FIX: ya revivió, no crear cadáver
