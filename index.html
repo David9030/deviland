@@ -8003,6 +8003,23 @@ function actualizarStatsUI() {
     if (bSet.atkOscuridadPct) ataqueMagico = Math.floor(ataqueMagico * (1 + bSet.atkOscuridadPct / 100));
     if (bSet.defFisicaPct) defensaFisica = Math.floor(defensaFisica * (1 + bSet.defFisicaPct / 100));
     if (bSet.defMagicaPct) defensaMagica = Math.floor(defensaMagica * (1 + bSet.defMagicaPct / 100));
+    // ═══ BONUS DEL DRAGÓN BEBÉ (por nivel) ═══
+    if (window.tieneDragonBebe) {
+        const _nivelDragon = playerStats.level || 1;
+        const _bonusVidaDragon = 1 + (_nivelDragon * 0.05);
+        const _bonusDefFisDragon = 1 + (_nivelDragon * 0.02);
+        const _bonusDefMagDragon = 1 + (_nivelDragon * 0.02);
+        const _bonusAtkDragon = 1 + (_nivelDragon * 0.02);
+        hpTotal = Math.round(hpTotal * _bonusVidaDragon);
+        defensaFisica = Math.round(defensaFisica * _bonusDefFisDragon);
+        defensaMagica = Math.round(defensaMagica * _bonusDefMagDragon);
+        if (pClassName === 'MAGO' || pClassName === 'NECROMANCER') {
+            ataqueMagico = Math.round(ataqueMagico * _bonusAtkDragon);
+        } else {
+            ataqueFisico = Math.round(ataqueFisico * _bonusAtkDragon);
+        }
+    }
+    // ═══ FIN BONUS DRAGÓN ═══
     playerMaxHP = hpTotal; playerMaxMana = manaTotal;
     playerMaxAguante = Math.floor((classStats[pClassName]?.aguante || 100) * (1 + (bSet.aguantePct || 0) / 100));
     if (playerHP > playerMaxHP) playerHP = playerMaxHP;
