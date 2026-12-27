@@ -12650,10 +12650,11 @@ function reproducirEfectoMeteoro(targetX, targetY, opts) {
     const duracionCaida = opts.duracionCaida || 1200;
     const onImpacto     = opts.onImpacto     || null;
 
-    // Calcular desde donde aparece (arriba de la camara)
+    // Calcular desde donde aparece: SIEMPRE fuera de la pantalla por arriba,
+    // usando el borde superior real de la camara (worldView) — funciona con cualquier zoom
     const cam = currentScene.cameras.main;
-    const alturaCamara = cam.height / cam.zoom;
-    const startY = targetY - (alturaCamara * 0.8);
+    const bordeSuperior = cam.worldView ? cam.worldView.y : cam.scrollY;
+    const startY = Math.min(bordeSuperior - 180, targetY - 400);
     const startX = targetX;
 
     // Sombra en el suelo (crece mientras cae)
@@ -13489,9 +13490,7 @@ const clerigoAnimsConfig = {
         });
     });
     // Cono de fuego (aliento de dragón): sheet OpenVFX, 30 frames @15fps en loop mientras canaliza
-    const ftFrames = [];
-    for (let i = 0; i < 30; i++) ftFrames.push(i);
-    this.anims.create({ key: 'flamethrower_cono', frames: ftFrames, frameRate: 15, repeat: -1 });
+    this.anims.create({ key: 'flamethrower_cono', frames: this.anims.generateFrameNumbers('flamethrower_toon', { start: 0, end: 29 }), frameRate: 15, repeat: -1 });
         // ═══ Animación Espadas Giratorias ═══
     const espadasGiratoriasFrames = [];
     for (let i = 1; i <= 9; i++) {
