@@ -13211,7 +13211,7 @@ function create() {
         try {
             window._openVfxHost = OpenVFX.mountPhaser(this.game, {
                 camera: () => (window.currentScene && window.currentScene.cameras) ? window.currentScene.cameras.main : this.cameras.main,
-                theme: OpenVFX.toon,
+                theme: OpenVFX.neon || OpenVFX.toon,
                 effects: OpenVFX.EFFECTS,
                 elements: OpenVFX.ELEMENTS,
                 sounds: false
