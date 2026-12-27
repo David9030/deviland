@@ -13049,6 +13049,7 @@ dragonNPC.init(io, {
   daniarEsqueleto: daniarEsqueleto,
   daniarInvocador: daniarInvocador,
   daniarDemonlord: daniarDemonlord,
+  aplicarQuemadura: aplicarQuemadura,
   daniarElementalNevado: (id, dano, tipo, elemento, atacanteId) => {
     const el = (elementales || []).find(e => e.id === id) || elementalesInvocados.get(id);
     if (el) aplicarDanioElemental(el, atacanteId, dano);

@@ -4224,7 +4224,7 @@ function spriteEnemigoPorIdLevante(id, mapa) {
 }
 
 const levantesDragones = new Map(); // 'mapa:targetId' -> { sprite, t0, offsetActual, baseScale, baseDepth }
-const LEV_DUR = { subir: 1100, alto: 500, bajar: 350, altura: 140 };
+const LEV_DUR = { subir: 1100, alto: 500, bajar: 350, altura: 300 };
 
 function iniciarLevanteVisual(data) {
     const sp = spriteEnemigoPorIdLevante(data.targetId, data.mapa);
@@ -16652,7 +16652,8 @@ socket.on('demonlordAtkVisual', (d) => {
 
     // HECHIZO DEL DEMONLORD: explosión (fuego + daño)
     socket.on('demonlordHechizoExplosion', (data) => {
-        if (!currentScene || !demonlord_sprite || demonlord_sprite.estaMuerto) return;
+        if (!currentScene) return;
+        if (!data.esDragon && (!demonlord_sprite || demonlord_sprite.estaMuerto)) return;
         const { x, y, radio } = data;
         // FIX: limpiar flags de casteo
         if (demonlord_sprite) {

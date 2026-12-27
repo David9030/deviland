@@ -638,7 +638,24 @@ function lanzarFireballDragon(d, objetivo) {
             return;
         }
         aplicarDanioDragonAEnemigo(d, objetivoActual, 'fuego', true);
-        _ctx.io.emit('dragonFireballHit', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa });
+        _ctx.io.emit('dragonFireballHit', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa })
+        // FLAMA en impacto (25% chance): explosion area + 50% quemar
+        if (Math.random() < 0.25) {
+            console.log('[DRAGON] ' + d.nombre + ' FLAMA en impacto del fireball');
+            const _radioFlama = CONFIG_DRAGON.RADIO_FUEGO;
+            _ctx.io.emit('demonlordHechizoExplosion', { x: Math.round(posActual.x), y: Math.round(posActual.y), radio: _radioFlama, dano: 0, hipnotizado: false, esDragon: true });
+            for (const _e of enemigosParaDragon(d)) {
+                if (!esEnemigoDragonValido(_e)) continue;
+                const _p = posicionEnemigoDragon(_e);
+                if (!_p) continue;
+                if (dist(posActual.x, posActual.y, _p.x, _p.y) <= _radioFlama) {
+                    aplicarDanioDragonAEnemigo(d, _e, 'fuego', true);
+                    if (Math.random() < 0.5 && _ctx.aplicarQuemadura) {
+                        _ctx.aplicarQuemadura(_e.id, 500, 5, d.ownerId);
+                    }
+                }
+            }
+        }
     }, CONFIG_DRAGON.FIREBALL_DELAY_MS);
 }
 
