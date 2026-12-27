@@ -1,0 +1,1113 @@
+// ═══════════════════════════════════════════════════════════
+// DRAGÓN BEBÉ — Mascota permanente del jugador.
+// Nace de incubar el "Huevo de Dragón" (24h online, pausa al desconectar).
+// IA épica: sigue al dueño, caza enemigos, ataque cuerpo a cuerpo
+// y aliento de fuego en área. Servidor autoritativo.
+// ═══════════════════════════════════════════════════════════
+
+let _ctx = null;
+const dragones = new Map();   // id -> dragon
+const _bajasPropias = new Set(); // ownerIds cuyo daño está resolviendo el propio dragón (evita doble EXP)
+let _nextDragonId = 1;
+
+const CONFIG_DRAGON = {
+    ESCALA_HP: 0.9,        // fracción del maxHp del dueño
+    ESCALA_DANO_FIS: 0.55, // fracción del ataque físico del dueño
+    ESCALA_DANO_MAG: 0.35, // fracción del ataque mágico del dueño (aliento)
+    ESCALA_DEF: 0.65,      // fracción de las defensas del dueño
+    VELOCIDAD_BASE: 120,
+    RANGO_DETECCION: 430,
+    RANGO_AUTONOMO: 480,   // solo auto-objetivos dentro de este radio (sin entrar a la zona)
+    RANGO_ATAQUE: 60,
+    RANGO_FUEGO: 300,
+    RADIO_FUEGO: 85,
+    COOLDOWN_ATAQUE: 950,
+    COOLDOWN_FUEGO: 8000,
+    FUEGO_DELAY_MS: 450,
+    ATAQUE_DELAY_MS: 300,
+    SEGUIMIENTO: 74,       // distancia a la que flanquea al dueño
+    TELEPORT_DIST: 1500,
+    VISION_OWNER: 950,     // no persigue enemigos más lejos que esto del dueño
+    RESPAWN: 45000,
+    // ═══ CRECIMIENTO POR NIVEL ═══
+    ESCALA_BASE: 0.30,     // dragón chiquito al nacer (~77px)
+    ESCALA_POR_NIVEL: 0.012, // +1.2% de sprite por nivel (suave, no brusco)
+    ESCALA_MAX: 0.92,
+    STAT_POR_NIVEL: 0.05,  // +5% stats por nivel (tope x3)
+    STAT_MAX_MULT: 3,
+    // Stats propios del dragón (independientes del jugador): base de recién nacido
+    STATS_BASE: { maxHp: 200, ataqueFisico: 18, ataqueMagico: 12, defensaFisica: 9, defensaMagica: 7 },
+    // ═══ Habilidades por nivel ═══
+    NIVEL_ATTACK2: 5,      // aprende el segundo ataque cuerpo a cuerpo
+    NIVEL_FIREBALL: 10,    // aprende fireball (proyectil de fuego)
+    NIVEL_FLAMA: 20,       // aprende el aliento de fuego en área
+    COOLDOWN_FIREBALL: 4000,
+    FIREBALL_DELAY_MS: 420,
+    // ═══ PARABOLA: maniobra de flanqueo con daño doble ═══
+    PARABOLA_CHANCE: 0.05,        // probabilidad al estar en rango de ataque
+    // ═══ LEVANTAR: agarra un enemigo, lo alza al cielo y lo suelta — muere al caer ═══
+    NIVEL_LEVANTAR: 15,        // se aprende al llegar a nivel 15
+    LEVANTAR_CHANCE: 0.10,       // probabilidad por golpe en rango
+    LEVANTAR_COOLDOWN: 20000,
+    LEVANTAR_DUR_SUBIR: 1100,    // ms de ascenso del enemigo
+    LEVANTAR_DUR_ALTO: 500,      // ms en la cima
+    LEVANTAR_DUR_BAJAR: 350,     // ms de caída rápida (muere al tocar suelo)
+    LEVANTAR_ALTURA_PX: 140,     // qué tan alto se eleva visualmente
+    // Peso mínimo de escala del dragón para levantar cada tipo de enemigo
+    LEVANTAR_PESO: { esqueleto: 0.28, elemental: 0.35, invocador: 0.50 },
+    PARABOLA_COOLDOWN: 30000,
+    PARABOLA_DURACION: 900,      // ms de vuelo (ligero y rápido)
+    PARABOLA_ARCO: 80,           // altura visual del arco
+    PARABOLA_DANO_MULT: 2,
+    PARABOLA_VELOCIDAD_ANIM: 2.4,// aleteo más rápido durante el vuelo
+    PARABOLA_DIST_ATRAS: 55,     // qué tan atrás del enemigo aterriza
+    // ═══ DASH: attack2 puede lanzarse desde lejos volando rápido ═══
+    DASH_RANGO: 420,             // distancia máxima para el dash
+    DASH_PROB: 0.08,             // probabilidad de dash al perseguir con attack2 listo
+    DASH_COOLDOWN: 10000,        // el dash no puede repetirse antes de 10s
+    KNOCKBACK_DIST: 240,         // cuánto empuja attack2 al enemigo
+    ATTACK2_EMPUJE_CHANCE: 0.15, // attack2 solo empuja el 15% de las veces
+    KNOCKBACK_MIN_NIVEL: 25,     // demonlord solo cede con dragón grande/nivel alto
+    KNOCKBACK_MIN_ESCALA: 0.85,
+    // ═══ VUELO ═══
+    VUELO_COOLDOWN_MIN: 20000,
+    VUELO_COOLDOWN_VAR: 15000,
+    VUELO_DUR_SUBIR: 2200,
+    VUELO_DUR_ALTO: 2000,
+    VUELO_DUR_BAJAR: 2400,
+    VUELO_ALTURA_PX: 300,  // qué tan alto "sube" (en coords del mapa)
+    VUELO_CRECE: 0.18,     // +18% de tamaño visual en el punto más alto
+    EXP_SHARE_JUGADOR: 0.4 // el jugador comparte el 40% de su EXP con su dragón
+};
+
+function escalaDragonPorNivel(nivel) {
+    return Math.min(CONFIG_DRAGON.ESCALA_MAX, CONFIG_DRAGON.ESCALA_BASE + Math.max(0, (nivel || 1) - 1) * CONFIG_DRAGON.ESCALA_POR_NIVEL);
+}
+
+function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
+function dirEspanol(dx, dy) {
+    if (Math.abs(dx) > Math.abs(dy)) return dx >= 0 ? 'Derecha' : 'Izquierda';
+    return dy >= 0 ? 'Abajo' : 'Arriba';
+}
+
+// ── Init ──
+function init(io, ctx) {
+    _ctx = { io, ...ctx, dragones: dragones };
+    setInterval(() => actualizarDragones(150), 150);
+}
+
+// ── Stats: escalan con el dueño + puntos por nivel ──
+// Crecimiento recomendado por nivel: la vida es lo que más crece (mascota tanque),
+// luego el daño, y las defensas un poco menos. Todo con tope ×3.
+function multNivelDragon(d, stat) {
+    const porNivel = stat === 'hp' ? 0.07 : 0.05;
+    return Math.min(CONFIG_DRAGON.STAT_MAX_MULT, 1 + Math.max(0, (d.nivel || 1) - 1) * porNivel);
+}
+
+function actualizarStatsDragon(d) {
+    // Stats 100% propios del dragón: base de cría + crecimiento por nivel.
+    // Ya no dependen de los stats del jugador.
+    const C = CONFIG_DRAGON;
+    const base = C.STATS_BASE;
+    const multHp = multNivelDragon(d, 'hp');
+    const multAtk = multNivelDragon(d, 'ataque');
+    const multDef = multNivelDragon(d, 'defensa');
+    const anteriorMaxHp = d.maxHp;
+    d.maxHp = Math.max(50, Math.floor(base.maxHp * multHp));
+    if (!d.stats) d.stats = {};
+    Object.assign(d.stats, {
+        ataqueFisico: Math.max(1, Math.floor(base.ataqueFisico * multAtk)),
+        ataqueMagico: Math.max(1, Math.floor(base.ataqueMagico * multAtk)),
+        defensaFisica: Math.max(0, Math.floor(base.defensaFisica * multDef)),
+        defensaMagica: Math.max(0, Math.floor(base.defensaMagica * multDef)),
+        velocidad: C.VELOCIDAD_BASE
+    });
+    if (!d.isAlive) { d.hp = 0; return; }
+    if (!d.hp || d.maxHp > anteriorMaxHp) d.hp += Math.max(0, d.maxHp - anteriorMaxHp);
+    d.hp = Math.min(d.hp, d.maxHp);
+}
+
+// ═══ EXP del dragón: recibe la misma EXP que el jugador ═══
+function expNecesariaDragon(d) { return (d.nivel || 1) * 100; }
+
+function nivelSubioDragon(d) {
+    actualizarStatsDragon(d);
+    // Persistir progreso en el inventario del dueño
+    try {
+        const inv = _ctx.getInventario ? _ctx.getInventario(d.ownerId) : null;
+        if (inv) { inv.datosDragon = { nivel: d.nivel, exp: d.exp }; }
+    } catch (e) {}
+    _ctx.io.emit('dragonLevelUp', {
+        id: d.id, ownerId: d.ownerId, nivel: d.nivel,
+        x: Math.round(d.x), y: Math.round(d.y), mapa: d.mapa,
+        exp: d.exp, expNecesaria: expNecesariaDragon(d),
+        escala: escalaDragonPorNivel(d.nivel)
+    });
+    _ctx.io.to(d.ownerId).emit('mensaje', `¡Tu dragón bebé subió al nivel ${d.nivel}! Creció un poquito.`);
+    _ctx.io.to(d.ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `¡${d.nombre} subió al nivel ${d.nivel}!` });
+}
+
+// EXP que vale cada baja según el tipo de enemigo (misma escala que la del jugador)
+function expBajaDragon(objetivo) {
+    const C = (_ctx && _ctx.CONFIG) || {};
+    const mz = (x, y, mapa) => (_ctx.multZonaDificultad ? _ctx.multZonaDificultad(x, y, mapa || 'principal') : 1);
+    const x = objetivo.x || 0, y = objetivo.y || 0;
+    if (objetivo.id === 'demonlord') {
+        return Math.floor(((C.DEMONLORD && C.DEMONLORD.EXP) || 500) * mz(x, y, 'principal'));
+    }
+    if (getInvocadores().some(i => i.id === objetivo.id)) {
+        return Math.floor(((C.INVOCADOR && C.INVOCADOR.EXP) || 300) * mz(x, y, 'principal'));
+    }
+    if (objetivo.mapa === 'nevado' || getElementales().some(e => e.id === objetivo.id)) {
+        return Math.floor(((C.ELEMENTAL && C.ELEMENTAL.EXP) || 260) * mz(x, y, 'nevado'));
+    }
+    // Esqueleto (u otro enemigo del mapa principal)
+    return Math.floor(((C.SKELETON && C.SKELETON.EXP) || 50) * mz(x, y, objetivo.mapa || 'principal'));
+}
+
+function sumarExpDragon(d, exp) {
+    if (!d || !d.isAlive || !exp || exp <= 0) return;
+    d.exp = (d.exp || 0) + Math.floor(exp);
+    while (d.exp >= expNecesariaDragon(d)) {
+        d.exp -= expNecesariaDragon(d);
+        d.nivel = (d.nivel || 1) + 1;
+        nivelSubioDragon(d);
+        emitirDragon(d, 'dragonState'); // refrescar nivel/exp en el HUD
+    }
+}
+
+function datosDragon(d) {
+    return {
+        id: d.id, ownerId: d.ownerId, nombre: d.nombre,
+        x: Math.round(d.x), y: Math.round(d.y), dir: d.dir, isMoving: !!d.isMoving,
+        anim: d.anim || 'idle',
+        hp: Math.round(d.hp), maxHp: d.maxHp, isAlive: d.isAlive, mapa: d.mapa,
+        escala: escalaDragonPorNivel(d.nivel),
+        nivel: d.nivel || 1, exp: d.exp || 0, expNecesaria: expNecesariaDragon(d),
+        atkFisico: Math.round(d.stats?.ataqueFisico || 0),
+        atkMagico: Math.round(d.stats?.ataqueMagico || 0),
+        defFisica: Math.round(d.stats?.defensaFisica || 0),
+        defMagica: Math.round(d.stats?.defensaMagica || 0),
+        vueloAltura: d.volando ? d.volando.altura : 0,
+        vueloOculto: !!(d.volando && d.volando.oculto),
+        enParabola: !!d.enParabola,
+        enRetirada: !!d.enRetirada,
+        cooldown: d.isAlive ? 0 : Math.max(0, Math.ceil(((d.respawnAt || 0) - Date.now()) / 1000))
+    };
+}
+
+function emitirDragon(d, evento = 'dragonNew', destino = null) {
+    const datos = datosDragon(d);
+    if (destino) _ctx.io.to(destino).emit(evento, datos);
+    else _ctx.io.emit(evento, datos);
+}
+
+// ── Crear / eliminar ──
+function crearDragon(ownerId) {
+    const j = _ctx.players[ownerId];
+    if (!j) return null;
+    eliminarDragonesDeJugador(ownerId);
+    const pos = _ctx.posicionDeJugador(ownerId);
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return null;
+    const d = {
+        id: `dragon_${ownerId}`,
+        ownerId,
+        esDragon: true,
+        nombre: `Dragón Bebé de ${j.name}`,
+        x: pos.x, y: pos.y + 70,
+        mapa: _ctx.mapaDeJugador(ownerId),
+        dir: 'Abajo',
+        hp: 1, maxHp: 1, isAlive: true, isMoving: false,
+        anim: 'idle',
+        stats: {}, buffs: {},
+        attackCooldown: 0, fireCooldown: 4000, fireballCooldown: 0, attackVariant: 1,
+        velocidadAnim: 1,
+        parabolaCooldown: 0, enParabola: null,
+        enDash: null,
+        respawnAt: 0, respawnTimer: null,
+        targetId: null,
+        nivel: 1, exp: 0,
+        volando: null, proximoVuelo: Date.now() + 15000 + Math.random() * 15000,
+        _ultimoEnvio: 0, _estadoEnviado: '', _hpEnviada: -1,
+        _proximoIdle: 0
+    };
+    // Restaurar nivel/exp persistidos del dueño
+    try {
+        const inv = _ctx.getInventario ? _ctx.getInventario(ownerId) : null;
+        const dd = inv && inv.datosDragon;
+        if (dd && Number.isFinite(dd.nivel)) { d.nivel = Math.max(1, dd.nivel | 0); d.exp = Math.max(0, dd.exp | 0); }
+    } catch (e) {}
+    dragones.set(d.id, d);
+    actualizarStatsDragon(d);
+    d.hp = d.maxHp;
+    emitirDragon(d);
+    _ctx.io.emit('dragonInvocado', { id: d.id, ownerId, x: Math.round(d.x), y: Math.round(d.y), mapa: d.mapa });
+    return d;
+}
+
+function eliminarDragon(id) {
+    const d = dragones.get(id);
+    if (!d) return;
+    clearTimeout(d.respawnTimer);
+    dragones.delete(id);
+    _ctx.io.emit('dragonDestroy', { id: d.id, ownerId: d.ownerId });
+}
+
+function eliminarDragonesDeJugador(ownerId) {
+    for (const d of [...dragones.values()]) if (d.ownerId === ownerId) eliminarDragon(d.id);
+}
+
+function encontrarDragon(id) { return dragones.get(id) || null; }
+// 0 = en el suelo, 1 = en la cima. El melee enemigo solo conecta cerca del suelo.
+function alturaVueloDragon(id) {
+    const d = dragones.get(id);
+    return d && d.volando ? (d.volando.altura || 0) : 0;
+}
+
+// Retirada bajo orden del dueño (click derecho): el dragón deja de combatir,
+// cancela vuelo/parábola/dash y vuelve pegado al dueño hasta nueva orden.
+function retirarDragon(ownerId) {
+    const d = [...dragones.values()].find(x => x.ownerId === ownerId);
+    if (!d || !d.isAlive) return false;
+    d.enRetirada = !d.enRetirada;
+    if (d.enRetirada) {
+        d.volando = false; d.enParabola = false; d.enDash = false;
+        d.targetId = null; d.ordenAtacarId = null; d._idleDestino = null;
+        d.anim = 'idle';
+    }
+    emitirDragon(d, 'dragonState');
+    return d.enRetirada;
+}
+
+// Orden de ataque del dueño (click derecho sobre un enemigo): el dragón sale de
+// retirada si estaba, fija ese objetivo y lo persigue aunque esté lejos.
+function ordenarAtaqueDragon(ownerId, targetId) {
+    const d = [...dragones.values()].find(x => x.ownerId === ownerId);
+    if (!d || !d.isAlive || targetId == null) return false;
+    d.enRetirada = false;
+    d.ordenAtacarId = targetId;
+    d.targetId = targetId;
+    d.volando = false; d.enParabola = false; d.enDash = false;
+    emitirDragon(d, 'dragonState');
+    return true;
+}
+
+// ── Curar / buff (Clérigo) ──
+function curarDragon(id, curacion) {
+    const d = dragones.get(id);
+    if (!d || !d.isAlive) return 0;
+    const antes = d.hp;
+    d.hp = Math.min(d.maxHp, d.hp + Math.max(0, Math.floor(curacion)));
+    const real = d.hp - antes;
+    emitirDragon(d, 'dragonState');
+    return real;
+}
+
+function aplicarBuffDragon(id, tipo, datosBuff) {
+    const d = dragones.get(id);
+    if (!d || !d.isAlive) return false;
+    if (!d.buffs) d.buffs = {};
+    d.buffs[tipo] = datosBuff;
+    emitirDragon(d, 'dragonState');
+    return true;
+}
+
+// El jugador comparte una fracción de su EXP con su dragón (llamado desde darExpAJugadorYEquipo).
+// Si la EXP viene de una baja del propio dragón, se ignora: esa ya suma el 100% aparte.
+function ganarExpDragon(ownerId, exp) {
+    if (_bajasPropias.has(ownerId)) return;
+    const d = [...dragones.values()].find(x => x.ownerId === ownerId && x.isAlive);
+    if (!d) return;
+    sumarExpDragon(d, Math.floor(exp * CONFIG_DRAGON.EXP_SHARE_JUGADOR));
+}
+
+// ── Daño recibido ──
+function daniarDragon(id, dano, tipo = 'fisico', elemento = null, atacanteId = null, esCritico = false) {
+    const d = dragones.get(id);
+    if (!d || !d.isAlive) return 0;
+    let real = Math.max(0, Math.floor(dano - (d.stats.defensaFisica || 0)));
+    if (tipo === 'magico') real = Math.max(0, Math.floor(dano - (d.stats.defensaMagica || 0)));
+    const bdef = _ctx.buffActivo ? _ctx.buffActivo(d, tipo === 'magico' ? 'defMagica' : 'defFisica') : null;
+    if (bdef) real = Math.floor(real * (1 - bdef.valor));
+    const bor = _ctx.buffActivo ? _ctx.buffActivo(d, 'oracion') : null;
+    if (bor) real = Math.floor(real * (1 - (bor.defBonus || 0)));
+    d.hp = Math.max(0, d.hp - real);
+    if (atacanteId) { d.ultimoAtacanteId = atacanteId; d._ultimoDanioEn = Date.now(); }
+    _ctx.io.emit('dragonDamaged', { id: d.id, ownerId: d.ownerId, hp: Math.round(d.hp), maxHp: d.maxHp, dmg: real, x: Math.round(d.x), y: Math.round(d.y), mapa: d.mapa, esCritico: !!esCritico });
+    if (d.hp <= 0) {
+        d.isAlive = false;
+        d.isMoving = false;
+        d.anim = 'dead';
+        d.respawnAt = Date.now() + CONFIG_DRAGON.RESPAWN;
+        _ctx.io.emit('dragonDeath', { id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y), mapa: d.mapa });
+        clearTimeout(d.respawnTimer);
+        d.respawnTimer = setTimeout(() => {
+            if (dragones.get(d.id) !== d || d.isAlive) return;
+            const owner = _ctx.players[d.ownerId];
+            if (!owner || !owner.isAlive) return;
+            const pos = _ctx.posicionDeJugador(d.ownerId);
+            if (!pos) return;
+            d.x = pos.x; d.y = pos.y + 70; d.mapa = _ctx.mapaDeJugador(d.ownerId);
+            d.isAlive = true; d.isMoving = false; d.buffs = {}; d.targetId = null;
+            d.attackCooldown = 0; d.fireCooldown = 3000; d.anim = 'idle';
+            actualizarStatsDragon(d);
+            d.hp = d.maxHp;
+            emitirDragon(d);
+            emitirDragon(d, 'dragonReturn');
+            _ctx.io.to(d.ownerId).emit('mensaje', 'Tu dragón bebé se ha recuperado.');
+        }, CONFIG_DRAGON.RESPAWN);
+    }
+    return real;
+}
+
+// ── Enemigos ──
+// Colecciones del server (algunas se reasignan: usar siempre getters)
+function getEsqueletos() { return (_ctx.getEsqueletos ? _ctx.getEsqueletos() : _ctx.esqueletos) || []; }
+function getInvocadores() { return (_ctx.getInvocadores ? _ctx.getInvocadores() : _ctx.invocadores) || []; }
+function getDemonlord() { return _ctx.getDemonlord ? _ctx.getDemonlord() : _ctx.demonlord; }
+function getElementales() { return (_ctx.getElementales ? _ctx.getElementales() : _ctx.elementales) || []; }
+
+function enemigosParaDragon(d) {
+    const enemigos = [];
+    if (d.mapa === 'principal') {
+        getEsqueletos().forEach(e => { if (e.isAlive && !e.isAlly) enemigos.push(e); });
+        getInvocadores().forEach(i => { if (i && i.isAlive) enemigos.push(i); });
+        const dl = getDemonlord();
+        if (dl && dl.isAlive) enemigos.push(dl);
+    } else if (d.mapa === 'nevado') {
+        getElementales().forEach(e => { if (e.isAlive) enemigos.push(e); });
+    }
+    return enemigos;
+}
+
+function posicionEnemigoDragon(o) {
+    if (o && o.id === 'demonlord') { const dl = getDemonlord(); return dl ? { x: dl.x, y: dl.y } : null; }
+    if (o && Number.isFinite(o.x) && Number.isFinite(o.y)) return { x: o.x, y: o.y };
+    return null;
+}
+
+function esEnemigoDragonValido(e) {
+    if (!e || e.isAlive === false) return false;
+    if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x, e.y)) return false;
+    return true;
+}
+
+// Zonas de dificultad (roja/naranja/amarilla): el dragón NO entra por iniciativa
+// propia — solo cruza el borde si el dueño ordenó atacar (o está en represalia).
+function enZonaDificultadDragon(d, x, y) {
+    return (_ctx.multZonaDificultad ? _ctx.multZonaDificultad(x, y, d.mapa || 'principal') : 1) > 1.0001;
+}
+function zonaBloqueaDragon(d, x, y) {
+    // Bloquea solo si el dragón está AFUERA, el destino cae DENTRO de una zona
+    // y el JUGADOR también está afuera. Si el jugador entró a la zona, el dragón lo sigue.
+    if (enZonaDificultadDragon(d, d.x, d.y)) return false;
+    if (!enZonaDificultadDragon(d, x, y)) return false;
+    const op = _ctx.posicionDeJugador ? _ctx.posicionDeJugador(d.ownerId) : null;
+    if (op && enZonaDificultadDragon(d, op.x, op.y)) return false;
+    return true;
+}
+
+// ── Daño del dragón a enemigos ──
+function aplicarDanioDragonAEnemigo(d, objetivo, elemento, esFuego, multDano = 1) {
+    if (!objetivo || objetivo.isAlive === false) return;
+    let dano;
+    if (esFuego) {
+        dano = Math.max(1, Math.floor((d.stats.ataqueMagico || 10) * 1.6 * multDano));
+        const batk = _ctx.buffActivo ? _ctx.buffActivo(d, 'atkMagico') : null;
+        if (batk) dano = Math.floor(dano * (1 + batk.valor));
+        const borF = _ctx.buffActivo ? _ctx.buffActivo(d, 'oracion') : null;
+        if (borF) dano = Math.floor(dano * (1 + (borF.danoBonus || 0)));
+    } else {
+        dano = Math.max(1, Math.floor((d.stats.ataqueFisico || 1) * multDano));
+        const batk = _ctx.buffActivo ? _ctx.buffActivo(d, 'atkFisico') : null;
+        if (batk) dano = Math.floor(dano * (1 + batk.valor));
+        const bor = _ctx.buffActivo ? _ctx.buffActivo(d, 'oracion') : null;
+        if (bor) dano = Math.floor(dano * (1 + (bor.danoBonus || 0)));
+    }
+    const ownerId = d.ownerId;
+    const estabaVivo = objetivo.isAlive !== false;
+    // Marcar que el daño en curso es del dragón: si esto mata, el owner no debe
+    // compartir además el 40% de EXP de jugador por la misma baja.
+    _bajasPropias.add(ownerId);
+    if (objetivo.id === 'demonlord') {
+        _ctx.daniarDemonlord(dano, ownerId, 'mascota');
+    } else if (getInvocadores().some(i => i.id === objetivo.id)) {
+        _ctx.daniarInvocador(objetivo.id, dano, ownerId, 'mascota');
+    } else if (d.mapa === 'nevado') {
+        // Elemental de la ciudad nevada
+        if (_ctx.daniarElementalNevado) _ctx.daniarElementalNevado(objetivo.id, dano, esFuego ? 'magico' : 'fisico', esFuego ? 'fuego' : null, ownerId);
+    } else {
+        _ctx.daniarEsqueleto(objetivo, ownerId, dano, esFuego ? 'fuego' : null, 'mascota');
+        // El enemigo golpeado devuelve el golpe al dragón (atacante cercano), no al dueño.
+        if (objetivo.isAlive) { objetivo.ultimoAtacante = Date.now(); objetivo.ultimoAtacanteId = d.id; }
+    }
+    _bajasPropias.delete(ownerId);
+    // El dragón gana su propia EXP con cada baja que consigue él
+    if (estabaVivo && objetivo.isAlive === false) {
+        sumarExpDragon(d, expBajaDragon(objetivo));
+        _ctx.io.emit('dragonExpGain', { id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y) - 140, mapa: d.mapa, exp: expBajaDragon(objetivo), nivel: d.nivel });
+    }
+}
+
+// ── Empuje de attack2: rechaza al enemigo lejos del dragón ──
+function empujarEnemigoDragon(d, objetivo) {
+    const pos = posicionEnemigoDragon(objetivo);
+    if (!pos) return null;
+    // El demonlord es demasiado pesado: solo cede ante un dragón grande de nivel alto
+    if (objetivo.id === 'demonlord' && ((d.nivel || 1) < CONFIG_DRAGON.KNOCKBACK_MIN_NIVEL || escalaDragonPorNivel(d.nivel) < CONFIG_DRAGON.KNOCKBACK_MIN_ESCALA)) return null;
+    const dx = pos.x - d.x, dy = pos.y - d.y;
+    const dd = Math.hypot(dx, dy) || 1;
+    const nx = Math.min(Math.max(pos.x + dx / dd * CONFIG_DRAGON.KNOCKBACK_DIST, 45), 2955);
+    const maxY = d.mapa === 'nevado' ? (_ctx.CONFIG && _ctx.CONFIG.MAPAS && _ctx.CONFIG.MAPAS.NEVADO ? _ctx.CONFIG.MAPAS.NEVADO.height : 2955) - 45 : 2955;
+    const ny = Math.min(Math.max(pos.y + dy / dd * CONFIG_DRAGON.KNOCKBACK_DIST, 45), maxY);
+    objetivo.x = nx; objetivo.y = ny;
+    return { x: nx, y: ny, dirX: dx / dd, dirY: dy / dd };
+}
+
+// ── Ataque cuerpo a cuerpo ──
+function atacarDragon(d, objetivo) {
+    if (!d.isAlive || !objetivo || objetivo.isAlive === false) return;
+    const pos = posicionEnemigoDragon(objetivo);
+    if (!pos) return;
+    d.dir = dirEspanol(pos.x - d.x, pos.y - d.y);
+    // Recién nacido: solo attack. A partir del nivel 5 alterna con attack2.
+    d.attackVariant = ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_ATTACK2 && d.attackVariant === 1) ? 2 : 1;
+    const variante = d.attackVariant;
+    _ctx.io.emit('dragonAttack', {
+        id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y), dir: d.dir,
+        targetId: objetivo.id, variante, mapa: d.mapa
+    });
+    emitirMovimientoDragon(d, true);
+    const objetivoId = objetivo.id;
+    setTimeout(() => {
+        if (!d.isAlive || dragones.get(d.id) !== d) return;
+        const objetivoActual = enemigosParaDragon(d).find(e => e.id === objetivoId);
+        if (!objetivoActual || objetivoActual.isAlive === false) return;
+        const posActual = posicionEnemigoDragon(objetivoActual);
+        if (!posActual) return;
+        if (getDist(d.x, d.y, posActual.x, posActual.y) > CONFIG_DRAGON.RANGO_ATAQUE + 50) {
+            _ctx.io.emit('dragonMiss', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa });
+            return;
+        }
+        aplicarDanioDragonAEnemigo(d, objetivoActual, null, false);
+        // attack2 a veces expulsa al enemigo lejos (menos demonlord, salvo dragón grande)
+        if (variante === 2 && Math.random() < CONFIG_DRAGON.ATTACK2_EMPUJE_CHANCE) {
+            const empuje = empujarEnemigoDragon(d, objetivoActual);
+            if (empuje) _ctx.io.emit('dragonEmpuje', { id: d.id, x: Math.round(empuje.x), y: Math.round(empuje.y), dirX: empuje.dirX, dirY: empuje.dirY, mapa: d.mapa });
+        }
+        _ctx.io.emit('dragonHit', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa });
+    }, CONFIG_DRAGON.ATAQUE_DELAY_MS);
+}
+
+// ── Levantar enemigo: lo alza al cielo y lo suelta — muere al tocar el suelo ──
+function pesoEnemigoLevante(o) {
+    if (!o || o.id === 'demonlord') return 999;                 // el demonlord no se puede levantar
+    if (getElementales().includes(o)) return CONFIG_DRAGON.LEVANTAR_PESO.elemental;
+    if (getInvocadores().includes(o)) return CONFIG_DRAGON.LEVANTAR_PESO.invocador;
+    return CONFIG_DRAGON.LEVANTAR_PESO.esqueleto;
+}
+
+function puedeLevantarDragon(d, objetivo) {
+    return !!objetivo && objetivo.isAlive !== false
+        && objetivo.id !== 'demonlord'
+        && escalaDragonPorNivel(d.nivel) >= pesoEnemigoLevante(objetivo);
+}
+
+function iniciarLevanteDragon(d, objetivo) {
+    const pos = posicionEnemigoDragon(objetivo);
+    if (!pos) return false;
+    const C = CONFIG_DRAGON;
+    d.enLevante = {
+        inicio: Date.now(), objetivoId: objetivo.id,
+        x0: d.x, y0: d.y, sueloX: pos.x, sueloY: pos.y,
+        dropEmitido: false
+    };
+    d.levanteCooldown = C.LEVANTAR_COOLDOWN;
+    d.isMoving = false; d.anim = 'idle'; d.targetId = null;
+    _ctx.io.emit('dragonLevante', {
+        id: d.id, ownerId: d.ownerId, targetId: objetivo.id,
+        x: Math.round(d.x), y: Math.round(d.y), dir: d.dir, mapa: d.mapa
+    });
+    emitirMovimientoDragon(d, true);
+    return true;
+}
+
+function actualizarLevanteDragon(d, ahora) {
+    const C = CONFIG_DRAGON;
+    const L = d.enLevante;
+    const tSubir = C.LEVANTAR_DUR_SUBIR, tAlto = tSubir + C.LEVANTAR_DUR_ALTO;
+    const tTotal = tAlto + C.LEVANTAR_DUR_BAJAR;
+    const t = ahora - L.inicio;
+    // En el momento de soltar: el enemigo cae rápido y muere al tocar el suelo
+    if (t >= tAlto && !L.dropEmitido) {
+        L.dropEmitido = true;
+        _ctx.io.emit('dragonLevanteDrop', { id: d.id, targetId: L.objetivoId, x: Math.round(L.sueloX), y: Math.round(L.sueloY), mapa: d.mapa });
+    }
+    if (t >= tTotal) {
+        d.enLevante = null;
+        d.isMoving = false; d.anim = 'idle';
+        const objetivo = enemigosParaDragon(d).find(e => e.id === L.objetivoId);
+        if (objetivo && objetivo.isAlive !== false) {
+            // Daño letal: al tocar el suelo el enemigo muere automáticamente
+            aplicarDanioDragonAEnemigo(d, objetivo, null, false, 99999);
+        }
+        emitirMovimientoDragon(d, true);
+    }
+}
+
+function getDist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
+
+// ── Aliento de fuego (AoE) ──
+function respirarFuegoDragon(d, objetivo) {
+    if (!d.isAlive || !objetivo || objetivo.isAlive === false) return;
+    const pos = posicionEnemigoDragon(objetivo);
+    if (!pos) return;
+    d.dir = dirEspanol(pos.x - d.x, pos.y - d.y);
+    d.anim = 'fire';
+    _ctx.io.emit('dragonFire', {
+        id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y),
+        targetX: Math.round(pos.x), targetY: Math.round(pos.y), dir: d.dir, mapa: d.mapa
+    });
+    emitirMovimientoDragon(d, true);
+    const objetivoId = objetivo.id;
+    const tx = pos.x, ty = pos.y;
+    setTimeout(() => {
+        if (!d.isAlive || dragones.get(d.id) !== d) return;
+        // Impacto visual siempre (aunque el objetivo se haya movido)
+        _ctx.io.emit('dragonFireImpact', { x: Math.round(tx), y: Math.round(ty), mapa: d.mapa });
+        let impactos = 0;
+        for (const e of enemigosParaDragon(d)) {
+            if (!esEnemigoDragonValido(e)) continue;
+            const p = posicionEnemigoDragon(e);
+            if (!p) continue;
+            if (dist(tx, ty, p.x, p.y) <= CONFIG_DRAGON.RADIO_FUEGO) {
+                aplicarDanioDragonAEnemigo(d, e, 'fuego', true);
+                impactos++;
+            }
+        }
+        if (!d.isMoving) d.anim = 'idle';
+    }, CONFIG_DRAGON.FUEGO_DELAY_MS);
+}
+
+// ── Fireball (proyectil de fuego, se aprende en nivel 10) ──
+function lanzarFireballDragon(d, objetivo) {
+    if (!d.isAlive || !objetivo || objetivo.isAlive === false) return;
+    const pos = posicionEnemigoDragon(objetivo);
+    if (!pos) return;
+    d.dir = dirEspanol(pos.x - d.x, pos.y - d.y);
+    _ctx.io.emit('dragonFireball', {
+        id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y),
+        targetX: Math.round(pos.x), targetY: Math.round(pos.y), dir: d.dir, mapa: d.mapa
+    });
+    emitirMovimientoDragon(d, true);
+    const objetivoId = objetivo.id;
+    setTimeout(() => {
+        if (!d.isAlive || dragones.get(d.id) !== d) return;
+        const objetivoActual = enemigosParaDragon(d).find(e => e.id === objetivoId);
+        if (!objetivoActual || objetivoActual.isAlive === false) return;
+        const posActual = posicionEnemigoDragon(objetivoActual);
+        if (!posActual || getDist(d.x, d.y, posActual.x, posActual.y) > CONFIG_DRAGON.RANGO_FUEGO + 140) {
+            _ctx.io.emit('dragonFireballMiss', { id: d.id, targetId: objetivoId, x: Math.round(posActual ? posActual.x : d.x), y: Math.round(posActual ? posActual.y : d.y), mapa: d.mapa });
+            return;
+        }
+        aplicarDanioDragonAEnemigo(d, objetivoActual, 'fuego', true);
+        _ctx.io.emit('dragonFireballHit', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa });
+    }, CONFIG_DRAGON.FIREBALL_DELAY_MS);
+}
+
+// ── Dash: attack2 puede lanzarse desde lejos volando rápido hacia el enemigo ──
+function iniciarDashDragon(d, objetivo, dd) {
+    const pos = posicionEnemigoDragon(objetivo);
+    if (!pos) return false;
+    const ux = (pos.x - d.x) / (dd || 1), uy = (pos.y - d.y) / (dd || 1);
+    const stop = Math.max(0, dd - CONFIG_DRAGON.RANGO_ATAQUE * 0.8);
+    d.enDash = {
+        inicio: Date.now(),
+        duracion: Math.max(240, Math.min(650, dd / 1.1)),
+        x0: d.x, y0: d.y,
+        tx: d.x + ux * stop, ty: d.y + uy * stop,
+        objetivoId: objetivo.id
+    };
+    d.isMoving = true; d.anim = 'walk';
+    d.velocidadAnim = 2.0;
+    d.dashCooldown = CONFIG_DRAGON.DASH_COOLDOWN;
+    d.targetId = objetivo.id;
+    d.attackCooldown = CONFIG_DRAGON.COOLDOWN_ATAQUE;
+    _ctx.io.emit('dragonDash', { id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y), dir: d.dir, mapa: d.mapa });
+    emitirMovimientoDragon(d, true);
+    return true;
+}
+
+function actualizarDashDragon(d, ahora) {
+    const p = d.enDash;
+    const t = Math.min(1, (ahora - p.inicio) / p.duracion);
+    d.x = p.x0 + (p.tx - p.x0) * t;
+    d.y = p.y0 + (p.ty - p.y0) * t;
+    const maxY = d.mapa === 'nevado' ? (_ctx.CONFIG && _ctx.CONFIG.MAPAS && _ctx.CONFIG.MAPAS.NEVADO ? _ctx.CONFIG.MAPAS.NEVADO.height : 2955) - 45 : 2955;
+    d.x = Math.min(Math.max(d.x, 45), 2955);
+    d.y = Math.min(Math.max(d.y, 45), maxY);
+    d.dir = dirEspanol(p.tx - p.x0, p.ty - p.y0);
+    d.isMoving = true; d.anim = 'walk';
+    d.velocidadAnim = 2.0;
+    if (t >= 1) {
+        const objetivoId = p.objetivoId;
+        d.enDash = null;
+        d.velocidadAnim = 1;
+        const objetivo = enemigosParaDragon(d).find(e => e.id === objetivoId);
+        if (objetivo && objetivo.isAlive !== false) {
+            d.attackVariant = 1; // fuerza attack2 en el remate
+            atacarDragon(d, objetivo);
+        }
+    }
+}
+
+// ── Parabola: vuelo en arco rápido para flanquear y golpear con daño doble ──
+function iniciarParabolaDragon(d, objetivo) {
+    const pos = posicionEnemigoDragon(objetivo);
+    if (!pos) return false;
+    const dx = pos.x - d.x, dy = pos.y - d.y;
+    const dd = Math.hypot(dx, dy) || 1;
+    // Aterriza "detrás" del enemigo: del lado opuesto a donde venía el dragón
+    const tx = pos.x + (dx / dd) * CONFIG_DRAGON.PARABOLA_DIST_ATRAS;
+    const ty = pos.y + (dy / dd) * CONFIG_DRAGON.PARABOLA_DIST_ATRAS;
+    d.enParabola = { inicio: Date.now(), duracion: CONFIG_DRAGON.PARABOLA_DURACION, x0: d.x, y0: d.y, tx, ty, objetivoId: objetivo.id };
+    d.parabolaCooldown = CONFIG_DRAGON.PARABOLA_COOLDOWN;
+    d.isMoving = true; d.anim = 'walk';
+    d.velocidadAnim = CONFIG_DRAGON.PARABOLA_VELOCIDAD_ANIM;
+    d.targetId = objetivo.id;
+    _ctx.io.emit('dragonParabola', { id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y), dir: d.dir, mapa: d.mapa });
+    emitirMovimientoDragon(d, true);
+    return true;
+}
+
+function actualizarParabolaDragon(d, ahora) {
+    const p = d.enParabola;
+    const t = Math.min(1, (ahora - p.inicio) / p.duracion);
+    d.x = p.x0 + (p.tx - p.x0) * t;
+    const arco = Math.sin(Math.PI * t) * CONFIG_DRAGON.PARABOLA_ARCO;
+    d.y = p.y0 + (p.ty - p.y0) * t - arco;
+    const maxY = d.mapa === 'nevado' ? (_ctx.CONFIG && _ctx.CONFIG.MAPAS && _ctx.CONFIG.MAPAS.NEVADO ? _ctx.CONFIG.MAPAS.NEVADO.height : 2955) - 45 : 2955;
+    d.x = Math.min(Math.max(d.x, 45), 2955);
+    d.y = Math.min(Math.max(d.y, 45), maxY);
+    d.dir = dirEspanol(p.tx - p.x0, p.ty - p.y0);
+    d.isMoving = true; d.anim = 'walk';
+    d.velocidadAnim = CONFIG_DRAGON.PARABOLA_VELOCIDAD_ANIM;
+    if (t >= 1) {
+        const objetivoId = p.objetivoId;
+        d.enParabola = null;
+        d.velocidadAnim = 1;
+        remateParabolaDragon(d, objetivoId);
+    }
+}
+
+function remateParabolaDragon(d, objetivoId) {
+    if (!d.isAlive) return;
+    d.attackVariant = d.attackVariant === 1 ? 2 : 1;
+    d.dir = dirEspanol(0, 1);
+    _ctx.io.emit('dragonAttack', {
+        id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y), dir: d.dir,
+        targetId: objetivoId, variante: d.attackVariant, mapa: d.mapa, parabola: true
+    });
+    emitirMovimientoDragon(d, true);
+    setTimeout(() => {
+        if (!d.isAlive || dragones.get(d.id) !== d) return;
+        const objetivo = enemigosParaDragon(d).find(e => e.id === objetivoId);
+        if (!objetivo || objetivo.isAlive === false) return;
+        const pos = posicionEnemigoDragon(objetivo);
+        if (!pos || getDist(d.x, d.y, pos.x, pos.y) > CONFIG_DRAGON.RANGO_ATAQUE + 60) {
+            _ctx.io.emit('dragonMiss', { id: d.id, targetId: objetivoId, x: Math.round(pos ? pos.x : d.x), y: Math.round(pos ? pos.y : d.y), mapa: d.mapa });
+            return;
+        }
+        aplicarDanioDragonAEnemigo(d, objetivo, null, false, CONFIG_DRAGON.PARABOLA_DANO_MULT);
+        _ctx.io.emit('dragonHit', { id: d.id, targetId: objetivoId, x: Math.round(pos.x), y: Math.round(pos.y), mapa: d.mapa, parabola: true });
+    }, CONFIG_DRAGON.ATAQUE_DELAY_MS);
+}
+
+// ── Movimiento / sync ──
+function emitirMovimientoDragon(d, forzar = false) {
+    const ahora = Date.now();
+    if (!forzar && ahora - d._ultimoEnvio < 110) return;
+    d._ultimoEnvio = ahora;
+    _ctx.io.emit('dragonMoved', {
+        id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y),
+        dir: d.dir, isMoving: !!d.isMoving, anim: d.anim || 'idle', mapa: d.mapa,
+        velocidadAnim: d.velocidadAnim || 1,
+        vueloAltura: d.volando ? d.volando.altura : 0,
+        vueloOculto: !!(d.volando && d.volando.oculto)
+    });
+}
+
+function moverDragonHacia(d, destinoX, destinoY, velocidad, delta) {
+    const dx = destinoX - d.x, dy = destinoY - d.y;
+    const dd = Math.hypot(dx, dy);
+    if (dd < 2) return false;
+    const paso = Math.min(dd, velocidad * delta / 1000);
+    const maxY = d.mapa === 'nevado' ? (_ctx.CONFIG && _ctx.CONFIG.MAPAS && _ctx.CONFIG.MAPAS.NEVADO ? _ctx.CONFIG.MAPAS.NEVADO.height : 2955) - 45 : 2955;
+    d.x = Math.min(Math.max(d.x + dx / dd * paso, 45), 2955);
+    d.y = Math.min(Math.max(d.y + dy / dd * paso, 45), maxY);
+    d.dir = dirEspanol(dx, dy);
+    d.isMoving = true;
+    return true;
+}
+
+function posicionSeguimientoDragon(owner, posOwner) {
+    // Flanquea detrás del dueño según su dirección (posOwner ya viene de posicionDeJugador → correcto en Nevada)
+    const px = posOwner ? posOwner.x : owner.x;
+    const py = posOwner ? posOwner.y : owner.y;
+    const distancia = CONFIG_DRAGON.SEGUIMIENTO + 14;
+    switch (owner.dir) {
+        case 'Derecha': return { x: px - distancia, y: py + 10 };
+        case 'Izquierda': return { x: px + distancia, y: py + 10 };
+        case 'Arriba': return { x: px, y: py + distancia };
+        default: return { x: px, y: py + distancia };
+    }
+}
+
+// ── Vuelo: sube alto, "desaparece" y baja de nuevo ──
+function iniciarVueloDragon(d, ahora) {
+    const C = CONFIG_DRAGON;
+    // La cima es una exploración: vuela LEJOS por el cielo, no solo encima del dueño
+    const dirVuelo = Math.random() < 0.5 ? -1 : 1;
+    const alcance = 500 + Math.random() * 900;
+    d.volando = {
+        inicio: ahora,
+        x0: d.x, y0: d.y,
+        tx: Math.min(Math.max(d.x + dirVuelo * alcance, 60), 2940),
+        apexY: Math.max(80, d.y - C.VUELO_ALTURA_PX),
+        altura: 0, oculto: false,
+        durAlto: 5000 + Math.random() * 4000,  // 5-9s de exploración en la cima
+        scout: null, visto: null
+    };
+    d.isMoving = true;
+    d.anim = 'idle';
+    d.targetId = null;
+    emitirMovimientoDragon(d, true);
+    _ctx.io.to(d.ownerId).emit('mensaje', `${d.nombre} vuela alto...`);
+}
+
+function actualizarVueloDragon(d, ahora, delta) {
+    const C = CONFIG_DRAGON;
+    const v = d.volando;
+    const t = ahora - v.inicio;
+    const tSubir = C.VUELO_DUR_SUBIR, tAlto = tSubir + (v.durAlto || C.VUELO_DUR_ALTO), tTotal = tAlto + C.VUELO_DUR_BAJAR;
+    if (t <= tSubir) {
+        const p = t / tSubir;
+        const e = p * p * (3 - 2 * p); // smoothstep
+        v.altura = e;
+        d.y = v.y0 + (v.apexY - v.y0) * e;
+        // Deriva suave hacia el rumbo de exploración mientras sube
+        d.x += (v.tx - v.x0) * 0.0004 * delta * Math.sign(v.tx - v.x0 || 1);
+        d.oculto = false;
+        d.velocidadAnim = 1;
+    } else if (t <= tAlto) {
+        // ═══ CIMA / EXPLORACIÓN: vuela por el cielo con ritmo variable y pausas ═══
+        v.altura = 1;
+        d.oculto = false;
+        d.y = v.apexY + Math.sin(t / 300) * 6; // flotación sutil
+        if (!v.scout) v.scout = { proxCambio: 0, proxScan: 0, velMult: 1, pausaHasta: 0 };
+        const sc = v.scout;
+        if (ahora >= sc.pausaHasta) {
+            // Cambia de ritmo cada ~0.7-1.6s: lento, rápido, o pausa para planear
+            if (ahora >= sc.proxCambio) {
+                sc.proxCambio = ahora + 700 + Math.random() * 900;
+                sc.velMult = 0.4 + Math.random() * 0.95;   // ×0.4 lento → ×1.35 rápido
+                if (Math.random() < 0.3) sc.pausaHasta = ahora + 500 + Math.random() * 1200;
+            }
+            // Avanza hacia tx; al llegar elige otro rumbo lejano (recorre el cielo)
+            if (Math.abs(v.tx - d.x) < 40) {
+                const dirX = Math.random() < 0.5 ? -1 : 1;
+                v.tx = Math.min(Math.max(d.x + dirX * (400 + Math.random() * 800), 60), 2940);
+            }
+            const pasoX = C.VELOCIDAD_BASE * sc.velMult * (delta / 1000);
+            const restX = v.tx - d.x;
+            d.x += Math.sign(restX) * Math.min(Math.abs(restX), pasoX);
+            d.velocidadAnim = sc.velMult > 0.95 ? 1.5 : 0.85; // walk rápido o lento
+        } else {
+            d.velocidadAnim = 0.55; // planeando quieto en la cima
+        }
+        // ═══ Explorar: busca enemigos cerca para ir a atacarlos al bajar ═══
+        if (!v.visto && ahora >= sc.proxScan) {
+            sc.proxScan = ahora + 400;
+            let mejor = null, md = 700;
+            for (const e of enemigosParaDragon(d)) {
+                const p = posicionEnemigoDragon(e);
+                if (!p || !esEnemigoDragonValido(e)) continue;
+                const dd = dist(d.x, v.y0, p.x, p.y); // proyecta la posición al suelo
+                if (dd < md) { md = dd; mejor = e; }
+            }
+            if (mejor) v.visto = mejor.id;
+        }
+    } else {
+        const p = Math.min(1, (t - tAlto) / C.VUELO_DUR_BAJAR);
+        const e = p * p * (3 - 2 * p);
+        v.altura = 1 - e;
+        d.oculto = false;
+        d.y = v.apexY + (v.y0 - v.apexY) * e;
+        // Al bajar sigue derivando suave hacia el último rumbo
+        d.x += (v.tx - d.x) * 0.0006 * delta;
+        d.velocidadAnim = 1;
+    }
+    d.x = Math.min(Math.max(d.x, 45), 2955);
+    d.y = Math.min(Math.max(d.y, 45), 2955);
+    // Dirección solo si se movió de verdad (el bob de la cima no debe cambiarla)
+    const fdx = d.x - (v._prevX ?? d.x), fdy = d.y - (v._prevY ?? d.y);
+    if (Math.abs(fdx) > 1.5 || Math.abs(fdy) > 1.5) d.dir = dirEspanol(fdx, fdy);
+    v._prevX = d.x; v._prevY = d.y;
+    d.isMoving = true;
+    d.anim = 'walk'; // en vuelo usa las animaciones de walk por dirección
+    if (t >= tTotal) {
+        // Si avistó un enemigo en el cielo, va directo a atacarlo al aterrizar
+        if (v.visto) { d.ordenAtacarId = v.visto; d.targetId = v.visto; }
+        d.volando = null;
+        d.isMoving = false;
+        d.anim = 'idle';
+        d.proximoVuelo = ahora + C.VUELO_COOLDOWN_MIN + Math.random() * C.VUELO_COOLDOWN_VAR;
+        emitirMovimientoDragon(d, true);
+        emitirDragon(d, 'dragonState');
+    }
+}
+
+// ── IA principal ──
+function actualizarDragones(delta) {
+    if (!_ctx) return;
+    const ahora = Date.now();
+    for (const d of [...dragones.values()]) {
+        if (!d.isAlive) {
+            if (ahora - (d._ultimoEnvio || 0) > 1000) { d._ultimoEnvio = ahora; emitirDragon(d, 'dragonState'); }
+            continue;
+        }
+        const owner = _ctx.players[d.ownerId];
+        if (!owner) { eliminarDragon(d.id); continue; }   // dueño offline → el dragón se retira
+        d.mapa = _ctx.mapaDeJugador(d.ownerId);
+        if (!d._proxStats || ahora - d._proxStats > 10000) { d._proxStats = ahora; actualizarStatsDragon(d); }
+        d.velocidadAnim = 1;
+        if (d.attackCooldown > 0) d.attackCooldown -= delta;
+        if (d.fireCooldown > 0) d.fireCooldown -= delta;
+        if (d.fireballCooldown > 0) d.fireballCooldown -= delta;
+        if (d.parabolaCooldown > 0) d.parabolaCooldown -= delta;
+        if (d.dashCooldown > 0) d.dashCooldown -= delta;
+        if (d.levanteCooldown > 0) d.levanteCooldown -= delta;
+
+        // En pleno vuelo alto: solo actualizar altura/posición, sin IA de combate
+        if (d.volando) {
+            actualizarVueloDragon(d, ahora, delta);
+            emitirMovimientoDragon(d);
+            continue;
+        }
+
+        // En parabola de flanqueo: volando en arco hacia atrás del enemigo
+        if (d.enParabola) {
+            actualizarParabolaDragon(d, ahora);
+            emitirMovimientoDragon(d);
+            continue;
+        }
+
+        // En dash de attack2: vuelo recto rápido hacia el enemigo
+        if (d.enDash) {
+            actualizarDashDragon(d, ahora);
+            emitirMovimientoDragon(d);
+            continue;
+        }
+
+        // Levantando un enemigo al cielo
+        if (d.enLevante) {
+            actualizarLevanteDragon(d, ahora);
+            emitirMovimientoDragon(d);
+            continue;
+        }
+
+        const posOwner = _ctx.posicionDeJugador(d.ownerId);
+        if (!posOwner || !Number.isFinite(posOwner.x) || !Number.isFinite(posOwner.y)) {
+            d.isMoving = false;
+            emitirMovimientoDragon(d, true);
+            continue;
+        }
+        let distOwner = dist(d.x, d.y, posOwner.x, posOwner.y);
+        if (distOwner > CONFIG_DRAGON.TELEPORT_DIST) {
+            d.x = posOwner.x; d.y = posOwner.y + 70; d.mapa = _ctx.mapaDeJugador(d.ownerId);
+            distOwner = 70;
+            emitirMovimientoDragon(d, true);
+        }
+
+        // RETIRADA: el dueño ordenó volver — sin combates ni vuelo, pegado al dueño.
+        // Histéresis: solo retoma caminar si el dueño se aleja de verdad (>80px);
+        // si ya está quieto cerca, queda en idle aunque el dueño se mueva un poco.
+        if (d.enRetirada) {
+            d.targetId = null;
+            const debeAcercarse = distOwner > (d.isMoving ? 45 : 80);
+            if (debeAcercarse) {
+                d.anim = 'walk';
+                d.velocidadAnim = distOwner > 340 ? 1.3 : 1;
+                moverDragonHacia(d, posOwner.x, posOwner.y + 40, (d.stats.velocidad || CONFIG_DRAGON.VELOCIDAD_BASE) * 0.9, delta);
+            } else {
+                d.isMoving = false;
+                d.anim = 'idle';
+                d.dir = dirEspanol(posOwner.x - d.x, posOwner.y - d.y);
+            }
+            if (d.isMoving) { d._estadoEnviado = 'moving'; emitirMovimientoDragon(d); }
+            else if (d._estadoEnviado !== 'idle' || ahora - d._ultimoEnvio > 1000) { d._estadoEnviado = 'idle'; emitirMovimientoDragon(d, true); }
+            if (d._hpEnviada !== Math.round(d.hp) || ahora - d._ultimoEnvio > 900) { d._hpEnviada = Math.round(d.hp); emitirDragon(d, 'dragonState'); }
+            continue;
+        }
+
+        // Buscar objetivo: enemigo cercano al dragón y no demasiado lejos del dueño.
+        // Si el dueño ordenó atacar uno específico (click derecho sobre él), se
+        // persigue aunque esté fuera del rango de detección normal.
+        let objetivo = null;
+        if (d.ordenAtacarId != null) {
+            objetivo = enemigosParaDragon(d).find(e => String(e.id) === String(d.ordenAtacarId) && esEnemigoDragonValido(e));
+            if (!objetivo) d.ordenAtacarId = null;   // el objetivo ya no existe
+        }
+        if (!objetivo) objetivo = enemigosParaDragon(d).find(e => e.id === d.targetId && esEnemigoDragonValido(e));
+        // Represalia: si lo golpearon hace poco, se defiende del agresor
+        if (!objetivo && d.ultimoAtacanteId && (ahora - (d._ultimoDanioEn || 0)) < 8000) {
+            objetivo = enemigosParaDragon(d).find(e => String(e.id) === String(d.ultimoAtacanteId) && esEnemigoDragonValido(e));
+        }
+        const valido = cand => {
+            const p = posicionEnemigoDragon(cand);
+            return p && esEnemigoDragonValido(cand)
+                && dist(d.x, d.y, p.x, p.y) <= CONFIG_DRAGON.RANGO_DETECCION + 140
+                && dist(posOwner.x, posOwner.y, p.x, p.y) < CONFIG_DRAGON.VISION_OWNER;
+        };
+        if (objetivo && d.ordenAtacarId == null && !valido(objetivo)) objetivo = null;
+        // Auto-combate LIMITADO: solo ve enemigos cercanos (sin entrar a la zona).
+        // Si están lejos no camina hacia ellos — los espera o los bombardea a distancia.
+        let esAutonomo = false;
+        if (!objetivo) {
+            let mejor = CONFIG_DRAGON.RANGO_AUTONOMO;
+            for (const cand of enemigosParaDragon(d)) {
+                const p = posicionEnemigoDragon(cand);
+                if (!p || !esEnemigoDragonValido(cand)) continue;
+                const dd = dist(d.x, d.y, p.x, p.y);
+                if (dd < mejor && dist(posOwner.x, posOwner.y, p.x, p.y) < CONFIG_DRAGON.VISION_OWNER) { objetivo = cand; mejor = dd; esAutonomo = true; }
+            }
+        }
+        // Represalia u orden no son "autónomos"
+        if (objetivo && (d.ordenAtacarId != null || (d.ultimoAtacanteId && String(objetivo.id) === String(d.ultimoAtacanteId) && (ahora - (d._ultimoDanioEn || 0)) < 8000))) esAutonomo = false;
+        d.targetId = objetivo ? objetivo.id : null;
+        d.isMoving = false;
+
+        if (objetivo) {
+            const p = posicionEnemigoDragon(objetivo);
+            const dd = dist(d.x, d.y, p.x, p.y);
+            if (dd > CONFIG_DRAGON.RANGO_ATAQUE) {
+                if (esAutonomo) {
+                    // Auto-combate a distancia: NO camina hacia la zona del enemigo.
+                    // Solo usa sus skills de rango si el objetivo está al alcance;
+                    // si no, se queda quieto junto al dueño esperándolo.
+                    d.anim = 'idle';
+                    d.dir = dirEspanol(p.x - d.x, p.y - d.y);
+                    if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
+                        d.fireballCooldown = CONFIG_DRAGON.COOLDOWN_FIREBALL;
+                        lanzarFireballDragon(d, objetivo);
+                    } else if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FLAMA && d.fireCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
+                        d.fireCooldown = CONFIG_DRAGON.COOLDOWN_FUEGO;
+                        respirarFuegoDragon(d, objetivo);
+                    }
+                } else if (zonaBloqueaDragon(d, p.x, p.y)) {
+                    // Zona de dificultad: el dragón se detiene en el borde y solo
+                    // ataca a distancia desde ahí (no entra si el jugador no entró)
+                    d.anim = 'idle';
+                    d.dir = dirEspanol(p.x - d.x, p.y - d.y);
+                    if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
+                        d.fireballCooldown = CONFIG_DRAGON.COOLDOWN_FIREBALL;
+                        lanzarFireballDragon(d, objetivo);
+                    } else if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FLAMA && d.fireCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
+                        d.fireCooldown = CONFIG_DRAGON.COOLDOWN_FUEGO;
+                        respirarFuegoDragon(d, objetivo);
+                    }
+                } else {
+                // Perseguir: si ya sabe attack2, a veces hace dash rápido desde lejos
+                if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_ATTACK2 && d.attackCooldown <= 0 && (d.dashCooldown || 0) <= 0 && dd <= CONFIG_DRAGON.DASH_RANGO && Math.random() < CONFIG_DRAGON.DASH_PROB) {
+                    if (iniciarDashDragon(d, objetivo, dd)) continue;
+                }
+                // Perseguir: camina lento; la velocidad alta es solo para el dash de attack2
+                d.anim = 'walk';
+                d.velocidadAnim = 1.0;
+                moverDragonHacia(d, p.x, p.y, (d.stats.velocidad || CONFIG_DRAGON.VELOCIDAD_BASE) * 0.4, delta);
+                }
+            } else {
+                // En rango: a veces hace parabola de flanqueo (daño doble al aterrizar).
+                // El chequeo va dentro del ataque: una tirada por golpe, no por tick.
+                d.anim = 'idle';
+                d.dir = dirEspanol(p.x - d.x, p.y - d.y);
+                if (d.attackCooldown <= 0) {
+                    d.attackCooldown = CONFIG_DRAGON.COOLDOWN_ATAQUE;
+                    // Levantar enemigo al cielo (10%): si el dragón es lo bastante grande
+                    if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_LEVANTAR && (d.levanteCooldown || 0) <= 0 && Math.random() < CONFIG_DRAGON.LEVANTAR_CHANCE && puedeLevantarDragon(d, objetivo)) {
+                        if (iniciarLevanteDragon(d, objetivo)) continue;
+                    }
+                    if (d.parabolaCooldown <= 0 && Math.random() < CONFIG_DRAGON.PARABOLA_CHANCE) {
+                        if (iniciarParabolaDragon(d, objetivo)) continue;
+                    }
+                    atacarDragon(d, objetivo);
+                }
+                if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FIREBALL && d.fireballCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
+                    d.fireballCooldown = CONFIG_DRAGON.COOLDOWN_FIREBALL;
+                    lanzarFireballDragon(d, objetivo);
+                }
+                if ((d.nivel || 1) >= CONFIG_DRAGON.NIVEL_FLAMA && d.fireCooldown <= 0 && dd <= CONFIG_DRAGON.RANGO_FUEGO) {
+                    d.fireCooldown = CONFIG_DRAGON.COOLDOWN_FUEGO;
+                    respirarFuegoDragon(d, objetivo);
+                }
+            }
+        } else {
+            // Sin enemigos: seguir al dueño. El dragón puede despegar libremente
+            // cuando está en cooldown de vuelo, sin importar su tamaño/nivel.
+            const destino = posicionSeguimientoDragon(owner, posOwner);
+            if (ahora >= (d.proximoVuelo || 0)) {
+                iniciarVueloDragon(d, ahora);
+                emitirMovimientoDragon(d);
+                continue;
+            }
+            if (distOwner > CONFIG_DRAGON.SEGUIMIENTO + 12) {
+                if (zonaBloqueaDragon(d, destino.x, destino.y)) {
+                    // El dueño va hacia una zona de dificultad: el dragón espera en el borde
+                    d.anim = 'idle';
+                    d.dir = dirEspanol(posOwner.x - d.x, posOwner.y - d.y);
+                } else {
+                d.anim = 'walk';
+                d.velocidadAnim = distOwner > 340 ? 1.1 : 1; // alcanza al dueño un poco más rápido si está lejos
+                moverDragonHacia(d, destino.x, destino.y, (d.stats.velocidad || CONFIG_DRAGON.VELOCIDAD_BASE) * (distOwner > 340 ? 1.0 : 0.75), delta);
+                }
+            } else {
+                // Idle tranquilo con algún paso corto de vez en cuando
+                if (ahora >= (d._proximoIdle || 0)) {
+                    d._proximoIdle = ahora + 9000 + Math.random() * 12000;
+                    const ang = Math.random() * Math.PI * 2;
+                    const radio = 20 + Math.random() * 40;
+                    d._idleDestino = { x: d.x + Math.cos(ang) * radio, y: d.y + Math.sin(ang) * radio, fin: ahora + 1400 + Math.random() * 1400 };
+                }
+                if (d._idleDestino && ahora < d._idleDestino.fin) {
+                    if (zonaBloqueaDragon(d, d._idleDestino.x, d._idleDestino.y)) { d._idleDestino = null; d.anim = 'idle'; }
+                    else {
+                        d.anim = 'walk';
+                        if (!moverDragonHacia(d, d._idleDestino.x, d._idleDestino.y, (d.stats.velocidad || 120) * 0.45, delta)) d._idleDestino = null;
+                    }
+                } else {
+                    d.anim = 'idle';
+                    d._idleDestino = null;
+                }
+            }
+        }
+
+        if (d.isMoving) {
+            d._estadoEnviado = 'moving';
+            emitirMovimientoDragon(d);
+        } else if (d._estadoEnviado !== 'idle' || ahora - d._ultimoEnvio > 1000) {
+            d._estadoEnviado = 'idle';
+            emitirMovimientoDragon(d, true);
+        }
+        if (d._hpEnviada !== Math.round(d.hp) || ahora - d._ultimoEnvio > 900) {
+            d._hpEnviada = Math.round(d.hp);
+            emitirDragon(d, 'dragonState');
+        }
+    }
+}
+
+module.exports = {
+    init, actualizarDragones, dragones, CONFIG_DRAGON,
+    crearDragon, eliminarDragon, eliminarDragonesDeJugador,
+    encontrarDragon, alturaVueloDragon, actualizarStatsDragon, datosDragon, retirarDragon, ordenarAtaqueDragon,
+    daniarDragon, curarDragon, aplicarBuffDragon, sumarExpDragon, ganarExpDragon
+};

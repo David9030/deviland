@@ -323,6 +323,16 @@ function aliadosCercanos(g, radio, filtro){
     if (filtro && !filtro(elemental, d)) continue;
     aliados.push(elemental);
   }
+  // Dragones aliados: el clérigo también los cura y buffea como a los ciudadanos
+  const dragones = (_ctx.dragonNPC && _ctx.dragonNPC.dragones) || new Map();
+  for (const dr of dragones.values()){
+    if (!dr || !dr.isAlive || dr.hp <= 0 || dr.mapa !== 'principal') continue;
+    if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(dr.x, dr.y)) continue;
+    const d = dist(g.x, g.y, dr.x, dr.y);
+    if (d > radio) continue;
+    if (filtro && !filtro(dr, d)) continue;
+    aliados.push(dr);
+  }
   return aliados;
 }
 
@@ -338,34 +348,46 @@ function jugadorAliadoCercano(g, radio, filtro){
 function curarJugador(g, target){
   const ahora = Date.now();
   const curacion = Math.floor(target.maxHp * 0.30);
-  const hpAntes = target.hp;
-  target.hp = Math.min(target.maxHp, target.hp + curacion);
-  const real = target.hp - hpAntes;
+  let real;
+  if (target.esDragon && _ctx.dragonNPC) {
+    real = _ctx.dragonNPC.curarDragon(target.id, curacion);
+  } else {
+    const hpAntes = target.hp;
+    target.hp = Math.min(target.maxHp, target.hp + curacion);
+    real = target.hp - hpAntes;
+  }
   _ctx.io.emit('clerigoCuraEffect', {
     curadorId: g.id, curadorNombre: 'Clerigo Guardian',
-    targetId: target.id, targetNombre: target.name,
+    targetId: target.id, targetNombre: target.name || target.nombre,
     x: target.x, y: target.y, curacion: real, mapa: 'principal'
   });
   if (_ctx.emitirStatsAliadoClerigo) _ctx.emitirStatsAliadoClerigo(target);
-  _ctx.io.to(target.esElementalInvocado ? target.ownerId : target.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Clerigo Guardian te curo ' + real + ' HP' });
+  _ctx.io.to(target.ownerId || target.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Clerigo Guardian te curo ' + real + ' HP' });
   g.cooldowns['cura'] = ahora;
 }
 
 function aplicarBuff(g, target, tipo, valor, duracionMs){
-  if (!target.buffs) target.buffs = {};
-  target.buffs[tipo] = { fin: Date.now() + duracionMs, valor: valor };
+  const datosBuff = { fin: Date.now() + duracionMs, valor: valor };
+  if (target.esDragon && _ctx.dragonNPC) {
+    _ctx.dragonNPC.aplicarBuffDragon(target.id, tipo, datosBuff);
+  } else {
+    if (!target.buffs) target.buffs = {};
+    target.buffs[tipo] = datosBuff;
+  }
   _ctx.io.emit('clerigoBuffEffect', {
     curadorId: g.id, curadorNombre: 'Clerigo Guardian',
-    targetId: target.id, targetNombre: target.name,
+    targetId: target.id, targetNombre: target.name || target.nombre,
     tipoBuff: tipo, valor: valor, mapa: 'principal'
   });
   if (_ctx.emitirStatsAliadoClerigo) _ctx.emitirStatsAliadoClerigo(target);
-  _ctx.io.to(target.esElementalInvocado ? target.ownerId : target.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Clerigo Guardian te aplico ' + tipo });
+  _ctx.io.to(target.ownerId || target.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Clerigo Guardian te aplico ' + tipo });
   g.cooldowns[tipo] = Date.now();
 }
 
 function updateClerigo(g, dt){
   if (g.estado === 'DEAD') return;
+  // Mientras el casteo está en animación: plantado en idle, sin caminar
+  if (g.casteoFin && Date.now() < g.casteoFin) { emitirMovimiento(g, false); return; }
   if (!g.estado || g.estado === 'IDLE'){ programarDescanso(g); return; }
   g.cooldownAtaque = (g.cooldownAtaque || 0) - dt;
 
@@ -412,8 +434,8 @@ function updateClerigo(g, dt){
   // ═══════════════════════════════════════════════════════════
   // PRIORIDAD 2: CURAR a aliado herido (<50% HP)
   // ═══════════════════════════════════════════════════════════
-  if (puedeUsar(g, 'cura', 8000)) {
-    const herido = jugadorAliadoCercano(g, g.rangoCura, function(p){ return (p.hp / p.maxHp) < 0.5; });
+  if (puedeUsar(g, 'cura', 5000)) {
+    const herido = jugadorAliadoCercano(g, g.rangoCura, function(p){ return (p.hp / p.maxHp) < 0.6; });
     if (herido) {
       const dHerido = dist(g.x, g.y, herido.x, herido.y);
       g.dir = dirDesde(herido.x - g.x, herido.y - g.y);
@@ -424,6 +446,7 @@ function updateClerigo(g, dt){
         return;
       }
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_cura', targetId: herido.id, dir: g.dir });
+      g.casteoFin = Date.now() + 850; // plantado en idle durante la animación de casteo
       curarJugador(g, herido);
       return;
     }
@@ -437,6 +460,7 @@ function updateClerigo(g, dt){
       if (!g.buffs) g.buffs = {};
       g.buffs.atkMagico = { fin: Date.now() + 15000, valor: 0.25 };
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_atkmag', targetId: g.id, dir: g.dir });
+      g.casteoFin = Date.now() + 850; // plantado en idle durante la animación de casteo
       _ctx.io.emit('clerigoBuffEffect', { curadorId: g.id, curadorNombre: 'Clerigo Guardian', targetId: g.id, targetNombre: 'Clerigo Guardian', tipoBuff: 'atkMagico', valor: 0.25, mapa: 'principal' });
       console.log('[GUARDIA] ' + g.id + ' se auto-buffeo con atkMagico (+25% dano)');
       return;
@@ -446,10 +470,10 @@ function updateClerigo(g, dt){
   // ═══════════════════════════════════════════════════════════
   // PRIORIDAD 4: BUFF a aliados en combate sin buff
   // ═══════════════════════════════════════════════════════════
-  if (puedeUsar(g, 'atkFisico', 20000)) {
+  if (puedeUsar(g, 'atkFisico', 12000)) {
     const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
-      return (p.esElementalInvocado || p.enCombate) && !p.buffs?.atkFisico &&
-        (p.esElementalInvocado || p.className === 'CABALLERO' || p.className === 'WARRIOR' || p.className === 'BARBARO');
+      return (p.esElementalInvocado || p.esDragon || p.enCombate) && !p.buffs?.atkFisico &&
+        (p.esDragon || p.esElementalInvocado || p.className === 'CABALLERO' || p.className === 'WARRIOR' || p.className === 'BARBARO');
     });
     if (obj) {
       const dObj = dist(g.x, g.y, obj.x, obj.y);
@@ -461,15 +485,16 @@ function updateClerigo(g, dt){
         return;
       }
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_atkfis', targetId: obj.id, dir: g.dir });
+      g.casteoFin = Date.now() + 850; // plantado en idle durante la animación de casteo
       aplicarBuff(g, obj, 'atkFisico', 0.25, 15000);
       return;
     }
   }
 
-  if (puedeUsar(g, 'buffMagicoAliado', 20000)) {
+  if (puedeUsar(g, 'buffMagicoAliado', 12000)) {
     const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
-      return (p.esElementalInvocado || p.enCombate) && !p.buffs?.atkMagico &&
-        (p.esElementalInvocado || p.className === 'MAGO' || p.className === 'NECROMANCER' || p.className === 'CLERIGO');
+      return (p.esElementalInvocado || p.esDragon || p.enCombate) && !p.buffs?.atkMagico &&
+        (p.esDragon || p.esElementalInvocado || p.className === 'MAGO' || p.className === 'NECROMANCER' || p.className === 'CLERIGO');
     });
     if (obj && obj.id !== g.id) {
       const dObj = dist(g.x, g.y, obj.x, obj.y);
@@ -481,14 +506,15 @@ function updateClerigo(g, dt){
         return;
       }
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_atkmag', targetId: obj.id, dir: g.dir });
+      g.casteoFin = Date.now() + 850; // plantado en idle durante la animación de casteo
       aplicarBuff(g, obj, 'atkMagico', 0.25, 15000);
       return;
     }
   }
 
-  if (puedeUsar(g, 'deffis', 20000)) {
+  if (puedeUsar(g, 'deffis', 12000)) {
     const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
-      return (p.esElementalInvocado || p.enCombate) && !p.buffs?.defFisica;
+      return (p.esElementalInvocado || p.esDragon || p.enCombate) && !p.buffs?.defFisica;
     });
     if (obj) {
       const dObj = dist(g.x, g.y, obj.x, obj.y);
@@ -500,14 +526,15 @@ function updateClerigo(g, dt){
         return;
       }
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_deffis', targetId: obj.id, dir: g.dir });
+      g.casteoFin = Date.now() + 850; // plantado en idle durante la animación de casteo
       aplicarBuff(g, obj, 'defFisica', 0.20, 15000);
       return;
     }
   }
 
-  if (puedeUsar(g, 'defmag', 20000)) {
+  if (puedeUsar(g, 'defmag', 12000)) {
     const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
-      return (p.esElementalInvocado || p.enCombate) && !p.buffs?.defMagica;
+      return (p.esElementalInvocado || p.esDragon || p.enCombate) && !p.buffs?.defMagica;
     });
     if (obj) {
       const dObj = dist(g.x, g.y, obj.x, obj.y);
@@ -519,6 +546,7 @@ function updateClerigo(g, dt){
         return;
       }
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_buff_defmag', targetId: obj.id, dir: g.dir });
+      g.casteoFin = Date.now() + 850; // plantado en idle durante la animación de casteo
       aplicarBuff(g, obj, 'defMagica', 0.20, 15000);
       return;
     }
@@ -527,15 +555,22 @@ function updateClerigo(g, dt){
   // ═══════════════════════════════════════════════════════════
   // PRIORIDAD 5: ORACION si hay 2+ aliados en combate
   // ═══════════════════════════════════════════════════════════
-  if (puedeUsar(g, 'oracion', 30000)) {
-    const aliadosCombate = aliadosCercanos(g, g.rangoBuff, function(p){ return p.esElementalInvocado || p.enCombate; });
+  if (puedeUsar(g, 'oracion', 18000)) {
+    const aliadosCombate = aliadosCercanos(g, g.rangoBuff, function(p){ return p.esElementalInvocado || p.esDragon || p.enCombate; });
     if (aliadosCombate.length >= 2) {
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_oracion', dir: g.dir });
+      g.casteoFin = Date.now() + 850; // plantado en idle durante la animación de casteo
       const afectados = aliadosCercanos(g, g.rangoBuff);
+      const finOracion = Date.now() + 10000;
       for (const p of afectados) {
-        if (!p.buffs) p.buffs = {};
-        p.buffs.oracion = { fin: Date.now() + 10000, danoBonus: 0.20, defBonus: 0.15 };
-        if (_ctx.emitirStatsAliadoClerigo) _ctx.emitirStatsAliadoClerigo(p);
+        const datosOracion = { fin: finOracion, danoBonus: 0.20, defBonus: 0.15 };
+        if (p.esDragon && _ctx.dragonNPC) {
+          _ctx.dragonNPC.aplicarBuffDragon(p.id, 'oracion', datosOracion);
+        } else {
+          if (!p.buffs) p.buffs = {};
+          p.buffs.oracion = datosOracion;
+          if (_ctx.emitirStatsAliadoClerigo) _ctx.emitirStatsAliadoClerigo(p);
+        }
       }
       _ctx.io.emit('clerigoOracionEffect', { curadorId: g.id, curadorNombre: 'Clerigo Guardian', afectados: afectados.map(p => p.id), x: g.x, y: g.y, mapa: 'principal' });
       console.log('[GUARDIA] ' + g.id + ' uso ORACION (' + aliadosCombate.length + ' aliados en combate)');
@@ -559,8 +594,8 @@ function updateClerigo(g, dt){
       return;
     }
     g.dir = dirDesde(enemigo.x - g.x, enemigo.y - g.y);
-    if (g.cooldownAtaque <= 0 && puedeUsar(g, 'photon', 4000)) {
-      g.cooldownAtaque = 4000; // 4s de cooldown (antes 2000)
+    if (g.cooldownAtaque <= 0 && puedeUsar(g, 'photon', 3000)) {
+      g.cooldownAtaque = 3000; // 3s de cooldown
       const enemigoRef = enemigo;
       let dmgPhoton = 40;
       if (g.buffs && g.buffs.atkMagico && Date.now() < g.buffs.atkMagico.fin) {
@@ -568,6 +603,7 @@ function updateClerigo(g, dt){
       }
       const RADIO_EXPLOSION = 60;
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_photon', targetId: enemigoRef.id, dir: g.dir });
+      g.casteoFin = Date.now() + 850; // plantado en idle durante la animación de casteo
       setTimeout(function(){
         if (!g || g.estado === 'DEAD') return;
         if (!enemigoRef || enemigoRef.isAlive === false) return;

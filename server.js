@@ -12,6 +12,11 @@ const path = require('path');
 
 const fs = require('fs');
 const guardiasNPC = require('./guardias_npc');
+const dragonNPC = require('./dragon_npc');
+
+// Dragón volando: por debajo de esta altura el melee enemigo aún conecta; por encima solo le pegan proyectiles
+const ALTURA_DRAGON_SIN_MELEE = 0.35;
+const dragonEnElAire = (id) => (dragonNPC.alturaVueloDragon ? dragonNPC.alturaVueloDragon(id) : 0) > ALTURA_DRAGON_SIN_MELEE;
 
 // ═══ MUROS DE LA CIUDAD ═══
 const MUROS_CIUDAD = {
@@ -275,9 +280,9 @@ function posicionSpawnEnemigo() {
 const CONFIG_ZONAS_DIFICULTAD = {
     tam: 3000,
     tipos: {
-        rojo:     { bonus: 10.00, radio: 500, velocidad: 10 },
-        naranja:  { bonus: 5.00, radio: 360, velocidad: 14 },
-        amarillo: { bonus: 2.50, radio: 250, velocidad: 18 }
+        rojo:     { bonus: 10.00, radio: 500, velocidad: 4 },
+        naranja:  { bonus: 5.00, radio: 360, velocidad: 5 },
+        amarillo: { bonus: 2.50, radio: 250, velocidad: 6 }
     },
     cantidad: { rojo: 1, naranja: 2, amarillo: 2 }
 };
@@ -297,17 +302,26 @@ function zonaDificultadPuntoValido(mapa, x, y, radio) {
 }
 function zonaDificultadNuevoDestino(mapa, radio, desde) {
     const tam = CONFIG_ZONAS_DIFICULTAD.tam;
-    // Elige el punto válido MÁS lejano del punto actual: así las zonas recorren todo el mapa
-    // en vez de vagar siempre por la misma región.
+    const m = radio * 0.6;
     let mejor = null, mejorDist = -1;
-    for (let i = 0; i < 80; i++) {
-        const x = Math.random() * tam, y = Math.random() * tam;
-        if (!zonaDificultadPuntoValido(mapa, x, y, radio)) continue;
+    const considerar = (x, y) => {
+        if (!zonaDificultadPuntoValido(mapa, x, y, radio)) return;
         const d = desde ? Math.hypot(x - desde.x, y - desde.y) : Math.random();
         if (d > mejorDist) { mejorDist = d; mejor = { x, y }; }
+    };
+    // DE PUNTA A PUNTA: candidatos sobre los bordes del mapa → la zona cruza
+    // de un extremo al otro. Se elige el borde válido MÁS lejano del actual.
+    for (let i = 0; i < 60; i++) {
+        const lado = Math.floor(Math.random() * 4);
+        if (lado === 0) considerar(m + Math.random() * (tam - 2 * m), m);
+        else if (lado === 1) considerar(m + Math.random() * (tam - 2 * m), tam - m);
+        else if (lado === 2) considerar(m, m + Math.random() * (tam - 2 * m));
+        else considerar(tam - m, m + Math.random() * (tam - 2 * m));
     }
     if (mejor) return mejor;
-    const m = radio * 0.6;
+    // Respaldo: puntos interiores, igual priorizando los más lejanos
+    for (let i = 0; i < 80; i++) considerar(Math.random() * tam, Math.random() * tam);
+    if (mejor) return mejor;
     return { x: m + Math.random() * (tam - 2 * m), y: m + Math.random() * (tam - 2 * m) };
 }
 function crearZonasDificultadMapa(mapa) {
@@ -325,7 +339,9 @@ function crearZonasDificultadMapa(mapa) {
                 id: mapa + '_zona_' + (n++), mapa, tipo,
                 bonus: cfg.bonus, mult: 1 + cfg.bonus, radio: cfg.radio,
                 x: inicio.x, y: inicio.y, tx: destino.x, ty: destino.y,
-                velocidad: cfg.velocidad, cambiarEn: Date.now() + 120000 + Math.random() * 60000
+                velocidad: cfg.velocidad,
+                arranque: Date.now() + Math.random() * 150000, // arranque escalonado: no todas juntas
+                cambiarEn: Date.now() + 60000 + Math.random() * 240000 // retarget desincronizado (1-5 min)
             });
         }
     }
@@ -358,15 +374,16 @@ function moverZonasDificultad(deltaMs) {
     const ahora = Date.now();
     for (const mapa of ['principal', 'nevado']) {
         for (const z of zonasDificultad[mapa]) {
+            if (ahora < (z.arranque || 0)) continue; // aún no arranca su recorrido
             const dx = z.tx - z.x, dy = z.ty - z.y;
             const dist = Math.hypot(dx, dy);
             const paso = z.velocidad * (deltaMs / 1000);
             if (dist <= paso + 4 || ahora >= z.cambiarEn) {
-                // Nuevo destino solo al llegar (o como red de seguridad cada ~2-3 min):
-                // siempre lejos de la posición actual para recorrer todo el mapa.
+                // Nuevo destino solo al llegar (o como red de seguridad cada ~1-5 min):
+                // siempre al borde del mapa, lejos de la posición actual.
                 const destino = zonaDificultadNuevoDestino(mapa, z.radio, { x: z.x, y: z.y });
                 z.tx = destino.x; z.ty = destino.y;
-                z.cambiarEn = ahora + 120000 + Math.random() * 60000;
+                z.cambiarEn = ahora + 60000 + Math.random() * 240000;
             } else if (dist > 0.001) {
                 z.x += (dx / dist) * paso; z.y += (dy / dist) * paso;
             }
@@ -646,9 +663,27 @@ try {
     console.log('Error al cargar baúles:', e.message);
 }
 
+// Limpia items de tier maximo (_5) que quedaron marcados como legendarios (textoDorado)
+// por error. Los legendarios reales terminan en 'leg' o tienen nombre 'legendari'.
+function limpiarTierMaxLegendarios(invObj) {
+    if (!invObj || typeof invObj !== 'object') return;
+    for (const k in invObj) {
+        const inv = invObj[k];
+        if (!inv || !Array.isArray(inv.items)) continue;
+        for (const it of inv.items) {
+            if (!it || !it.textoDorado) continue;
+            const id = String(it.idBase || it.id || '').toLowerCase();
+            const nombre = String(it.nombre || '').toLowerCase();
+            const esTierMax = /_5$/.test(id); // tier maximo = TIER_MAX_MEJORA (5)
+            const esLegendarioReal = /leg$/.test(id) || nombre.includes('legendari');
+            if (esTierMax && !esLegendarioReal) it.textoDorado = false;
+        }
+    }
+}
 try {
     if (!USAR_MONGO && fs.existsSync(INVENTARIOS_FILE)) {
         inventariosJugadores = JSON.parse(fs.readFileSync(INVENTARIOS_FILE, 'utf8'));
+        limpiarTierMaxLegendarios(inventariosJugadores);
         console.log(`Inventarios cargados desde disco (${Object.keys(inventariosJugadores).length} jugadores)`);
     } else if (!USAR_MONGO) {
         console.log('No hay inventarios previos, arrancando de cero');
@@ -3354,8 +3389,11 @@ else emitirStatsJugador(caballeroCercano.id);
     if (tipo === 'fisico') {
         defensa = Math.floor(getPlayerDefenseFisica(objetivoId));
     } else if (tipo === 'magico' && elemento) {
+        // Normalizar nombres de elemento (p.ej. 'hielo' -> 'agua') para que la defensa elemental
+        // aplique a TODO dano elemental real, sin importar como lo nombre cada skill.
+        const elemNorm = (elemento === 'hielo') ? 'agua' : elemento;
         const bsElem = bonusSetsJugador(objetivoId);
-        switch(elemento) {
+        switch(elemNorm) {
             case 'fuego': defensa = Math.floor((j?.stats?.defFuego || 0) + getBonusDefensaCollar(j, 'defFuego')) + (bsElem.defFuego || 0); break;
             case 'agua': defensa = Math.floor((j?.stats?.defAgua || 0) + getBonusDefensaCollar(j, 'defAgua')) + (bsElem.defAgua || 0); break;
             case 'viento': defensa = Math.floor((j?.stats?.defViento || 0) + getBonusDefensaCollar(j, 'defViento')) + (bsElem.defViento || 0); break;
@@ -3410,6 +3448,8 @@ function darExpAJugadorYEquipo(socketId, exp) {
         io.to(socketId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `!Has subido al nivel ${j.level}! (+3 puntos, +1 especialidad)` });
     }
     io.to(socketId).emit('playerExpGain', { id: socketId, exp: exp, totalExp: j.exp, level: j.level, expNecesaria: j.level * 100, puntosDisponibles: j.stats.puntosDisponibles, puntosEspecialidad: j.stats.puntosEspecialidad });
+    // El dragón del jugador comparte una fracción de su EXP
+    try { dragonNPC.ganarExpDragon(socketId, exp); } catch (e) {}
     const t = playerTeam[socketId];
     if (t && teams[t]) {
         teams[t].miembros.forEach(m => {
@@ -3417,6 +3457,7 @@ function darExpAJugadorYEquipo(socketId, exp) {
                 if (players[m].exp === undefined || players[m].exp === null || isNaN(players[m].exp)) players[m].exp = 0;
                 players[m].exp += exp;
                 io.to(m).emit('playerExpGain', { id: m, exp: exp });
+                try { dragonNPC.ganarExpDragon(m, exp); } catch (e) {}
             }
         });
     }
@@ -3506,6 +3547,7 @@ const ITEMS_DATA = {
     anillo_cuarzo_2: { nombre: 'Anillo de Cuarzo++', tipo: 'anillo', icono: 'anillo_cuarzo_img', stats: { antiMaldicion: true, resistMaldicion: 0.75 }, calidad: '++', dropChance: 0.01, textoVerde: false, efectoEspecial: 'antiMaldicion' },
     anillo_cuarzo_1: { nombre: 'Anillo de Cuarzo+', tipo: 'anillo', icono: 'anillo_cuarzo_img', stats: { antiMaldicion: true, resistMaldicion: 0.5 }, calidad: '+', dropChance: 0.02, textoVerde: false, efectoEspecial: 'antiMaldicion' },
     hachadehierroleg: { nombre: 'Hacha Legendaria', tipo: 'espada', icono: 'hachadehierroleg_img', stats: { ataqueFisico: 250, velocidad: -50 }, calidad: 'LEGENDARIA', dropChance: 0.001, textoDorado: true, lootIndicator: 'yellow', efectoEspecial: 'contraGolpe' },
+    huevodedragon: { nombre: 'Huevo de Dragón', tipo: 'huevo', icono: 'huevodedragon_img', stats: {}, calidad: 'LEGENDARIA', dropChance: 0.0, textoDorado: true, lootIndicator: 'yellow', descripcion: 'Equipalo para incubar 24h (hora real) y obtener un Dragón Bebé' },
     bastondefuego: { nombre: 'Baston de Fuego', tipo: 'arma_magica', icono: 'bastondefuego_img', stats: { danoFuego: 15, manaBonus: 50, velocidad: 0 }, calidad: '', dropChance: 0.0, textoVerde: false, clasePermitida: ['MAGO', 'NECROMANCER'] },
     bastondefuego_1: { nombre: 'Baston de Fuego+', tipo: 'arma_magica', icono: 'bastondefuego_img', stats: { danoFuego: 25, manaBonus: 65, velocidad: 0 }, calidad: '+', dropChance: 0.08, textoVerde: false, clasePermitida: ['MAGO', 'NECROMANCER'] },
     bastondefuego_2: { nombre: 'Baston de Fuego++', tipo: 'arma_magica', icono: 'bastondefuego_img', stats: { danoFuego: 40, manaBonus: 85, velocidad: 0 }, calidad: '++', dropChance: 0.03, textoVerde: false, clasePermitida: ['MAGO', 'NECROMANCER'] },
@@ -3655,7 +3697,7 @@ for (const fam in MEJORAS_TABLA) {
             ITEMS_DATA[fam + '_' + t] = def;
             prev = def;
         }
-        ITEMS_DATA[fam + '_' + TIER_MAX_MEJORA].textoDorado = true;
+        // El tier maximo NO se vuelve legendario (no lleva textoDorado)
         continue;
     }
     // Equipo: genera _4 y _5 desde _3
@@ -3666,7 +3708,7 @@ for (const fam in MEJORAS_TABLA) {
         ITEMS_DATA[fam + '_' + t] = def;
         prev = def;
     }
-    ITEMS_DATA[fam + '_' + TIER_MAX_MEJORA].textoDorado = true;
+    // El tier maximo NO se vuelve legendario (no lleva textoDorado)
     const n2 = cfg.niveles[2];
     if (n2) {
         const esc = (mult) => { const m = {}; for (const k in n2.m) m[k] = Math.ceil(n2.m[k] * mult); return m; };
@@ -4104,26 +4146,27 @@ function aplicarBuffElemental(elementalId, tipo, datosBuff) {
 }
 
 function aliadoClerigo(targetId) {
-    return players[targetId] || encontrarElementalInvocadoPorId(targetId) || encontrarLoboPorId(targetId);
+    return players[targetId] || encontrarElementalInvocadoPorId(targetId) || encontrarLoboPorId(targetId) || dragonNPC.encontrarDragon(targetId);
 }
 
 function posicionAliadoClerigo(target) {
-    return (target?.esElementalInvocado || target?.esLoboAliado) ? { x: target.x, y: target.y } : posicionDeJugador(target?.id);
+    return (target?.esElementalInvocado || target?.esLoboAliado || target?.esDragon) ? { x: target.x, y: target.y } : posicionDeJugador(target?.id);
 }
 
 function mapaAliadoClerigo(target) {
-    return (target?.esElementalInvocado || target?.esLoboAliado) ? target.mapa : mapaDeJugador(target?.id);
+    return (target?.esElementalInvocado || target?.esLoboAliado || target?.esDragon) ? target.mapa : mapaDeJugador(target?.id);
 }
 
 function emitirStatsAliadoClerigo(target) {
     if (target?.esElementalInvocado) io.emit('elementalInvocadoState', datosElementalInvocado(target));
     else if (target?.esLoboAliado) io.emit('loboState', datosLobo(target));
+    else if (target?.esDragon) io.emit('dragonState', dragonNPC.datosDragon(target));
     else emitirStatsJugador(target?.id);
 }
 
 function notificarAliadoClerigo(target, mensaje) {
     if (!target) return;
-    if (target.esElementalInvocado || target.esLoboAliado) io.to(target.ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: mensaje });
+    if (target.esElementalInvocado || target.esLoboAliado || target.esDragon) io.to(target.ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: mensaje });
     else io.to(target.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: mensaje });
 }
 
@@ -4141,6 +4184,10 @@ function aplicarBuffAliadoClerigo(target, tipo, datosBuff) {
         aplicarBuffLobo(target.id, tipo, datosBuff);
         return;
     }
+    if (target.esDragon) {
+        dragonNPC.aplicarBuffDragon(target.id, tipo, datosBuff);
+        return;
+    }
     if (!target.buffs) target.buffs = {};
     target.buffs[tipo] = datosBuff;
 }
@@ -4149,6 +4196,7 @@ function curarAliadoClerigo(target, curacion) {
     if (!target) return 0;
     if (target.esElementalInvocado) return curarElementalInvocado(target.id, curacion);
     if (target.esLoboAliado) return curarLobo(target.id, curacion);
+    if (target.esDragon) return dragonNPC.curarDragon(target.id, curacion);
     const real = Math.min(target.maxHp - target.hp, Math.max(0, Math.floor(curacion)));
     target.hp += real;
     return real;
@@ -4158,8 +4206,9 @@ function daniarElementalInvocado(elementalId, dano, tipo = 'fisico', elemento = 
     const el = encontrarElementalInvocadoPorId(elementalId);
     if (!el || !el.isAlive) return 0;
     let defensa = tipo === 'fisico' ? el.stats.defensaFisica : (el.stats.defensaMagica || 0);
-    if (tipo === 'magico' && elemento && el.stats['def' + elemento.charAt(0).toUpperCase() + elemento.slice(1)] !== undefined) {
-        defensa = el.stats['def' + elemento.charAt(0).toUpperCase() + elemento.slice(1)];
+    const elemNorm = (elemento === 'hielo') ? 'agua' : elemento;
+    if (tipo === 'magico' && elemNorm && el.stats['def' + elemNorm.charAt(0).toUpperCase() + elemNorm.slice(1)] !== undefined) {
+        defensa = el.stats['def' + elemNorm.charAt(0).toUpperCase() + elemNorm.slice(1)];
     }
     let real = Math.max(0, Math.floor(dano - defensa));
     if (buffActivo(el, 'defFisica') && tipo === 'fisico') real = Math.floor(real * (1 - buffActivo(el, 'defFisica').valor));
@@ -5318,7 +5367,7 @@ function buscarObjetivo(e) { const ahora = Date.now();
         }
     }
     if (clonClosest) return { closest: clonClosest, closestDist: clonDist, closestType: 'clon_ilusionista' };
-    if (e.ultimoAtacante && e.ultimoAtacanteId && ahora - e.ultimoAtacante < 3000) { let atacante = players[e.ultimoAtacanteId] || elementalesInvocados.get(e.ultimoAtacanteId) || encontrarElementalInvocadoPorId(e.ultimoAtacanteId) || esqueletos.find(s => s.id === e.ultimoAtacanteId) || (demonlord.id === e.ultimoAtacanteId ? demonlord : null) || invocadores.find(i => i.id === e.ultimoAtacanteId) || lobosAliados.get(e.ultimoAtacanteId); if (atacante && atacante.isAlive !== false && !jugadorEnSigilo(atacante)) { return { closest: atacante, closestDist: getDistance(e.x, e.y, atacante.x, atacante.y), closestType: 'aggro' }; } } let closest = null, closestDist = Infinity, closestType = null; for (let id in players) { let p = players[id]; if (p && p.isAlive && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { let d = getDistance(e.x, e.y, p.x, p.y); let rangoVis = CONFIG.SKELETON.VISION_RANGE * pasoMudoFactor(id); if (d < closestDist && d < rangoVis && !bloqueadoPorMuroSonoro(e.x, e.y, p.x, p.y, 'principal')) { closestDist = d; closest = p; closestType = 'player'; } } } for (let oe of esqueletos) { if (oe.isAlive && oe.isAlly && oe.id !== e.id) { let d = getDistance(e.x, e.y, oe.x, oe.y); if (d < closestDist && d < CONFIG.SKELETON.VISION_RANGE) { closestDist = d; closest = oe; closestType = 'ally_skeleton'; } } } // NUEVO: buscar guardias como objetivo
+    if (e.ultimoAtacante && e.ultimoAtacanteId && ahora - e.ultimoAtacante < 3000) { let atacante = players[e.ultimoAtacanteId] || elementalesInvocados.get(e.ultimoAtacanteId) || encontrarElementalInvocadoPorId(e.ultimoAtacanteId) || esqueletos.find(s => s.id === e.ultimoAtacanteId) || (demonlord.id === e.ultimoAtacanteId ? demonlord : null) || invocadores.find(i => i.id === e.ultimoAtacanteId) || lobosAliados.get(e.ultimoAtacanteId) || dragonNPC.encontrarDragon(e.ultimoAtacanteId); if (atacante && atacante.isAlive !== false && !jugadorEnSigilo(atacante)) { return { closest: atacante, closestDist: getDistance(e.x, e.y, atacante.x, atacante.y), closestType: 'aggro' }; } } let closest = null, closestDist = Infinity, closestType = null; for (let id in players) { let p = players[id]; if (p && p.isAlive && !jugadorEnSigilo(p) && !estaEnZonaSegura(p.x, p.y) && (jugadoresEnMapa[id] || 'principal') === 'principal') { let d = getDistance(e.x, e.y, p.x, p.y); let rangoVis = CONFIG.SKELETON.VISION_RANGE * pasoMudoFactor(id); if (d < closestDist && d < rangoVis && !bloqueadoPorMuroSonoro(e.x, e.y, p.x, p.y, 'principal')) { closestDist = d; closest = p; closestType = 'player'; } } } for (let oe of esqueletos) { if (oe.isAlive && oe.isAlly && oe.id !== e.id) { let d = getDistance(e.x, e.y, oe.x, oe.y); if (d < closestDist && d < CONFIG.SKELETON.VISION_RANGE) { closestDist = d; closest = oe; closestType = 'ally_skeleton'; } } } // NUEVO: buscar guardias como objetivo
     for (const el of elementalesInvocados.values()) {
         if (el.isAlive && el.mapa === 'principal' && !estaEnZonaSegura(el.x, el.y)) {
             const d = getDistance(e.x, e.y, el.x, el.y);
@@ -5330,6 +5379,13 @@ function buscarObjetivo(e) { const ahora = Date.now();
         if (lb.isAlive && lb.mapa === 'principal' && !estaEnZonaSegura(lb.x, lb.y)) {
             const d = getDistance(e.x, e.y, lb.x, lb.y);
             if (d < closestDist && d < CONFIG.SKELETON.VISION_RANGE) { closestDist = d; closest = lb; closestType = 'lobo'; }
+        }
+    }
+    // Dragones Bebé como objetivo (en parabola de flanqueo "los pierden de vista")
+    for (const dr of dragonNPC.dragones.values()) {
+        if (dr.isAlive && !dr.enParabola && dr.mapa === 'principal' && !estaEnZonaSegura(dr.x, dr.y)) {
+            const d = getDistance(e.x, e.y, dr.x, dr.y);
+            if (d < closestDist && d < CONFIG.SKELETON.VISION_RANGE) { closestDist = d; closest = dr; closestType = 'dragon'; }
         }
     }
         for (const g of guardiasNPC.guardias) {
@@ -5416,7 +5472,7 @@ function teletransportarInvocador(invocadorId) { const inv = invocadores.find(i 
 
 function daniarInvocador(invocadorId, danio, atacanteId, tipoDanio = null, esCritico = false, ignorarEspejo = false) { const inv = invocadores.find(i => i.id === invocadorId); if (inv) despertarSiDuerme(inv); if (!inv || !inv.isAlive) return; const espejo = ignorarEspejo ? { dano: danio, devolver: 0, escapar: false } : verificarGolpeEspejismo(inv, atacanteId, danio); if (espejo.dano <= 0 && !espejo.escapar) return; danio = Math.max(1, Math.floor(espejo.dano)); if (inv.debilidadHasta && inv.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); const mzDefInv = multZonaDificultad(inv.x, inv.y, 'principal'); if (mzDefInv > 1) danio = Math.max(1, Math.floor(danio / mzDefInv)); const ahora = Date.now(); inv.golpesRecibidos.push(ahora); inv.golpesRecibidos = inv.golpesRecibidos.filter(t => ahora - t < CONFIG.INVOCADOR.HIT_WINDOW); inv.ultimoAtacante = ahora; inv.ultimoAtacanteId = atacanteId; inv.hp = Math.max(0, inv.hp - danio); io.emit('enemyDamaged', { id: inv.id, x: inv.x, y: inv.y, dmg: danio, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (inv.hp <= 0) { inv.isAlive = false; const mzLootInv = multZonaDificultad(inv.x, inv.y, 'principal'); if (inv.furiaActiva) desactivarFuriaInvocador(inv.id); else esqueletos.filter(e => e.ownerId === inv.id).forEach(e => { e.damageBonus = 0; e.speedBonus = 0; }); const oro = Math.floor((CONFIG.INVOCADOR.DROP_ORO.min + Math.floor(Math.random() * (CONFIG.INVOCADOR.DROP_ORO.max - CONFIG.INVOCADOR.DROP_ORO.min + 1))) * mzLootInv); io.emit('crearMonedaServidor', { x: inv.x, y: inv.y, cantidad: aplicarOroExtra(atacanteId, oro) }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x + 20, y: inv.y, tipo: 'hp', cantidad: CONFIG.INVOCADOR.DROP_POCION_HP }); if (Math.random() < 0.5) io.emit('dropPocion', { x: inv.x - 20, y: inv.y, tipo: 'mana', cantidad: CONFIG.INVOCADOR.DROP_POCION_MANA }); if (Math.random() < Math.min(0.9, CONFIG.INVOCADOR.DROP_ITEM_RARO * mzLootInv)) { const items = ['espada_2', 'escudo_2', 'armadura_2']; dropearItem(inv.x, inv.y + 30, items[Math.floor(Math.random() * items.length)]); } dropLegendario(atacanteId, inv.x + 40, inv.y + 50, 'invocador', mzLootInv); if (Math.random() < Math.min(0.9, 0.25 * mzLootInv)) dropearItem(inv.x - 40, inv.y + 50, 'bastondehueso'); if (Math.random() < Math.min(0.9, 0.15 * mzLootInv)) dropearItem(inv.x - 20, inv.y + 60, 'bastondehueso_1'); if (Math.random() < Math.min(0.9, 0.08 * mzLootInv)) dropearItem(inv.x, inv.y + 70, 'bastondehueso_2'); if (Math.random() < Math.min(0.9, 0.04 * mzLootInv)) dropearItem(inv.x + 20, inv.y + 80, 'bastondehueso_3'); darExpAJugadorYEquipo(atacanteId, Math.floor(CONFIG.INVOCADOR.EXP * mzLootInv)); const ligaInv = getLigaDeJugador(atacanteId); if (ligaInv) aportarProgresoMision(ligaInv, 'matar_invocadores', 1); io.emit('invocadorDeath', { id: inv.id, x: inv.x, y: inv.y, atacanteId }); setTimeout(() => { inv.hp = CONFIG.INVOCADOR.MAX_HP; inv.isAlive = true; const posInv = posicionSpawnEnemigo(); inv.x = posInv.x; inv.y = posInv.y; inv.golpesRecibidos = []; inv.estado = 'idle'; inv.furiaActiva = false; inv.aturdido = false; inv.congelado = false; inv.atacandoMelee = false; inv.atacandoHechizo = false; inv.ultimoAtacante = 0; inv.ultimoAtacanteId = null; io.emit('invocadorNew', { id: inv.id, x: inv.x, y: inv.y }); }, CONFIG.INVOCADOR.RESPAWN_TIME); return; } if (inv.golpesRecibidos.length >= CONFIG.INVOCADOR.HIT_THRESHOLD && inv.estado !== 'huir' && inv.estado !== 'escapar' && inv.estado !== 'reaparecer') { inv.estado = 'huir'; inv.escapeInicio = ahora; inv.golpesRecibidos = []; io.emit('invocadorEscape', { id: inv.id }); } }
 
-function dropearItem(x, y, itemId, mapa = 'principal') {
+function dropearItem(x, y, itemId, mapa = 'principal', extra = null) {
     const item = ITEMS_DATA[itemId];
     if (!item) return;
     if (mapa === 'principal') {
@@ -5442,9 +5498,125 @@ function dropearItem(x, y, itemId, mapa = 'principal') {
         textoDorado: item.textoDorado || false,
         lootIndicator: item.lootIndicator || 'white',
         clasePermitida: item.clasePermitida || null,
-        mapa
+        mapa,
+        ...(extra || {})
     });
 }
+
+// ═══════════════════════════════════════════════════════════
+// HUEVO DE DRAGÓN — aparición muy rara + incubación 24h
+// El huevo se equipa en el slot 'huevo' del inventario.
+// La incubación avanza SOLO mientras el jugador está conectado;
+// al desconectar se pausa (el progreso queda guardado en el
+// inventario persistente del jugador, por nombre).
+// ═══════════════════════════════════════════════════════════
+const INCUBACION_HUEVO_MS = 24 * 60 * 60 * 1000; // 24 horas reales
+
+function emitirEstadoIncubacion(jugadorId, forzar = false) {
+    const inv = inventariosJugadores[jugadorId];
+    const inc = inv && inv.incuubacionHuevo;
+    const ahora = Date.now();
+    if (!inc || typeof inc !== 'object') {
+        io.to(jugadorId).emit('incubacionHuevo', { activo: false });
+        return;
+    }
+    // Throttle: emitir como máximo cada 60s salvo forzado
+    if (!forzar && inc._ultimoEmit && (ahora - inc._ultimoEmit) < 60000) return;
+    inc._ultimoEmit = ahora;
+    const progreso = Math.min(INCUBACION_HUEVO_MS, Math.max(0, inc.progresoMs || 0));
+    io.to(jugadorId).emit('incubacionHuevo', {
+        activo: true,
+        progreso,
+        restante: Math.max(0, INCUBACION_HUEVO_MS - progreso),
+        duracion: INCUBACION_HUEVO_MS
+    });
+}
+
+function procesarIncubacionesHuevo() {
+    const ahora = Date.now();
+    for (const id in players) {
+        const j = players[id];
+        if (!j) continue;
+        const inv = inventariosJugadores[id];
+        if (!inv) continue;
+        const eq = inv.equipamiento || {};
+        const huevoEquipadoId = eq.huevo;
+        const yaTieneDragon = !!inv.tieneDragonBebe;
+        if (huevoEquipadoId && yaTieneDragon) {
+            if (!inv._avisoDragonYa) { inv._avisoDragonYa = true; io.to(id).emit('mensaje', 'Ya tenés un Dragón Bebé: este huevo no va a incubar.'); }
+        } else if (!huevoEquipadoId) {
+            inv._avisoDragonYa = false;
+        }
+        let incubando = false;
+        if (huevoEquipadoId && !yaTieneDragon) {
+            const item = (inv.items || []).find(it => it && it.id === huevoEquipadoId);
+            const esHuevo = item && (item.idBase === 'huevodedragon' || item.tipo === 'huevo' || String(item.idBase || '').indexOf('huevodedragon') === 0);
+            if (esHuevo) {
+                // El progreso se guarda en el inventario persistente: pausar
+                // (desequipar, guardar en baúl o desconectar) NO lo reinicia.
+                if (!inv.incuubacionHuevo || typeof inv.incuubacionHuevo !== 'object') inv.incuubacionHuevo = { progresoMs: 0 };
+                const inc = inv.incuubacionHuevo;
+                const ultimo = Number(inc._ultimoTick) || 0;
+                // Cap anti-salto: si el tick se atrasó mucho, no regalar tiempo de más
+                const delta = Math.min(Math.max(0, ahora - ultimo), 45000);
+                inc._ultimoTick = ahora;
+                inc.progresoMs = Math.min(INCUBACION_HUEVO_MS, (inc.progresoMs || 0) + delta);
+                incubando = true;
+                emitirEstadoIncubacion(id);
+                if (inc.progresoMs >= INCUBACION_HUEVO_MS) { eclosionarHuevo(id); continue; }
+            }
+        }
+        // Si dejó de incubar (desequipó / guardó en baúl / ya tiene dragón),
+        // avisar al cliente una sola vez para ocultar el HUD.
+        if (!incubando && inv.incuubacionHuevo && inv.incuubacionHuevo._activoEmitido) {
+            inv.incuubacionHuevo._activoEmitido = false;
+            io.to(id).emit('incubacionHuevo', { activo: false });
+        }
+        if (incubando && inv.incuubacionHuevo) inv.incuubacionHuevo._activoEmitido = true;
+    }
+}
+
+function eclosionarHuevo(jugadorId) {
+    const j = players[jugadorId];
+    const inv = inventariosJugadores[jugadorId];
+    if (!j || !inv) return;
+    const eq = inv.equipamiento || {};
+    // Quitar el huevo equipado (el que estaba incubando)
+    if (eq.huevo) {
+        const idx = (inv.items || []).findIndex(it => it && it.id === eq.huevo);
+        if (idx >= 0) inv.items.splice(idx, 1);
+        delete eq.huevo;
+    }
+    delete inv.incuubacionHuevo;
+    inv.tieneDragonBebe = true;
+    if (j.equipamiento) delete j.equipamiento.huevo;
+    dragonNPC.crearDragon(jugadorId);
+    try { guardarInventariosAtomico(); } catch (e) {}
+    io.to(jugadorId).emit('inventarioCompleto', inv);
+    io.to(jugadorId).emit('huevoEclosiona', { x: j.x, y: j.y });
+    io.to(jugadorId).emit('mensaje', '¡Tu Huevo de Dragón ha eclosionado! Nació tu Dragón Bebé.');
+}
+
+setInterval(procesarIncubacionesHuevo, 15000);
+
+// Huevo de dragón del mundo: un solo jugador puede reclamarlo (se retira para todos)
+const huevosMundo = new Map(); // dropId -> { x, y, reclamado, ts }
+
+// El huevo aparece muy raramente, tirado "a las perdidas" por el mapa
+setInterval(() => {
+    try {
+        if (Math.random() > 0.005) return; // ~0.5% de chance cada 5 minutos (objeto muy especial)
+        const pos = posicionSpawnEnemigo();
+        if (!pos) return;
+        const dropId = 'huevo_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        huevosMundo.set(dropId, { x: pos.x, y: pos.y, reclamado: false, ts: Date.now() });
+        // Limpieza perezosa de entradas viejas (>35 min)
+        for (const [k, v] of huevosMundo) { if (Date.now() - v.ts > 35 * 60 * 1000) huevosMundo.delete(k); }
+        dropearItem(pos.x, pos.y, 'huevodedragon', 'principal', { dropId, esHuevoMundo: true });
+        io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: '👀 Un viajero jura haber visto un extraño huevo brillando entre las rocas del campo...' });
+    } catch (e) {}
+}, 5 * 60 * 1000);
+
 function generarLootCofre(tipoCofre) { const loot = []; const EL_COLLAR = ['fuego','agua','viento','rayo','luz','oscuridad']; const TABLAS = { comun: { vacio: 0.10, oroProb: 0.60, oroMin: 1000, oroMax: 8000, collar1: 0.10, collar2: 0.04, collar3: 0.015, item1: 0.30, item2: 0.12, item3: 0.03, pocion: 0.40, matMult: 1.0, cantMult: 1 }, poco_comun: { vacio: 0.02, oroProb: 0.90, oroMin: 3000, oroMax: 20000, collar1: 0.18, collar2: 0.09, collar3: 0.04, item1: 0.40, item2: 0.25, item3: 0.10, pocion: 0.60, matMult: 1.5, cantMult: 2 }, raro: { vacio: 0, oroProb: 1, oroMin: 8000, oroMax: 40000, collar1: 0.30, collar2: 0.18, collar3: 0.09, item1: 0.50, item2: 0.40, item3: 0.20, pocion: 0.80, matMult: 2.0, cantMult: 3 }, legendario: { vacio: 0, oroProb: 1, oroMin: 20000, oroMax: 100000, collar1: 0.50, collar2: 0.35, collar3: 0.20, item1: 0.60, item2: 0.55, item3: 0.45, pocion: 1, matMult: 3.0, cantMult: 4 } }; const cfg = TABLAS[tipoCofre] || TABLAS.comun; const mult = cfg.cantMult || 1; if (Math.random() < cfg.vacio) { loot.push({ tipo: 'vacio' }); return loot; } if (Math.random() < cfg.collar1) loot.push({ tipo: 'item', id: 'collar_' + EL_COLLAR[Math.floor(Math.random() * 6)] + '_1' }); if (Math.random() < cfg.collar2) loot.push({ tipo: 'item', id: 'collar_' + EL_COLLAR[Math.floor(Math.random() * 6)] + '_2' }); if (Math.random() < cfg.collar3) loot.push({ tipo: 'item', id: 'collar_' + EL_COLLAR[Math.floor(Math.random() * 6)] + '_3' }); if (Math.random() < cfg.oroProb) loot.push({ tipo: 'oro', cantidad: Math.floor(Math.random() * (cfg.oroMax - cfg.oroMin)) + cfg.oroMin }); if (Math.random() < cfg.item1) { const items = ['armadura_1', 'espada_1', 'escudo_1', 'hachadehierro_1', 'escudo_espejo_1', 'anillo_cura_1', 'anillo_guardian_templos_1', 'anillo_cuarzo_1']; loot.push({ tipo: 'item', id: items[Math.floor(Math.random() * items.length)] }); } if (Math.random() < cfg.item2) { const items = ['armadura_2', 'espada_2', 'escudo_2', 'hachadehierro_2', 'escudo_espejo_2', 'anillo_cura_2', 'anillo_guardian_templos_2', 'anillo_cuarzo_2']; loot.push({ tipo: 'item', id: items[Math.floor(Math.random() * items.length)] }); } if (Math.random() < cfg.item3) { const items = ['armadura_3', 'espada_3', 'escudo_3', 'hachadehierro_3', 'escudo_espejo_3', 'anillo_cura_3', 'anillo_guardian_templos_3', 'anillo_cuarzo_3']; loot.push({ tipo: 'item', id: items[Math.floor(Math.random() * items.length)] }); } if (Math.random() < cfg.pocion) loot.push({ tipo: 'pocion', clase: 'hp', cantidad: (1 + Math.floor(Math.random() * 10)) }); if (Math.random() < cfg.pocion) loot.push({ tipo: 'pocion', clase: 'mana', cantidad: (1 + Math.floor(Math.random() * 10)) }); if (Math.random() < cfg.pocion * 0.5) loot.push({ tipo: 'pocion', clase: 'aguante', cantidad: (1 + Math.floor(Math.random() * 10)) }); if (Math.random() < Math.min(1, 0.30 * cfg.matMult)) loot.push({ tipo: 'material', nombre: 'hierro', cantidad: (Math.floor(Math.random() * 16) + 5) * mult }); if (Math.random() < Math.min(1, 0.20 * cfg.matMult)) loot.push({ tipo: 'material', nombre: 'acero', cantidad: (Math.floor(Math.random() * 13) + 3) * mult }); if (Math.random() < Math.min(1, 0.35 * cfg.matMult)) loot.push({ tipo: 'material', nombre: 'cobre', cantidad: (Math.floor(Math.random() * 21) + 5) * mult }); if (Math.random() < Math.min(1, 0.25 * cfg.matMult)) loot.push({ tipo: 'material', nombre: 'plata', cantidad: (Math.floor(Math.random() * 13) + 3) * mult }); if (Math.random() < Math.min(1, 0.10 * cfg.matMult)) loot.push({ tipo: 'material', nombre: 'mithril', cantidad: (Math.floor(Math.random() * 10) + 1) * mult }); if (Math.random() < Math.min(1, 0.05 * cfg.matMult)) loot.push({ tipo: 'material', nombre: 'titanio', cantidad: (Math.floor(Math.random() * 5) + 1) * mult }); if (Math.random() < Math.min(1, 0.02 * cfg.matMult)) loot.push({ tipo: 'material', nombre: 'adamantium', cantidad: (Math.floor(Math.random() * 3) + 1) * mult }); if (Math.random() < Math.min(1, 0.15 * cfg.matMult)) loot.push({ tipo: 'material', nombre: 'cuarzo', cantidad: (Math.floor(Math.random() * 8) + 2) * mult }); if ((tipoCofre === 'comun' || tipoCofre === 'poco_comun') && Math.random() < 0.03) loot.push({ tipo: 'item', id: Math.random() < 0.5 ? 'ballesta_1' : 'ballesta_2' }); if (tipoCofre === 'raro' && Math.random() < 0.03) loot.push({ tipo: 'item', id: 'ballesta_3' }); { const _gemas = ['rubi', 'jade', 'topazio', 'amatista', 'zafiro', 'diamante']; const _chGema = (tipoCofre === 'legendario') ? 0.15 : (tipoCofre === 'raro' ? 0.10 : 0.05); if (Math.random() < _chGema) loot.push({ tipo: 'item', id: _gemas[Math.floor(Math.random() * _gemas.length)] }); } return loot; }
 
 function contarLlavesJugador(socketId, idLlave) {
@@ -5838,7 +6010,7 @@ function convertirEsqueletoEnAliado(esq, ownerId) {
     io.to(ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: '¡Eros! Enamoraste un esqueleto' });
     return true;
 }
-function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false, ignorarEspejo = false) { if (!esqueleto || !esqueleto.isAlive) return; despertarSiDuerme(esqueleto); const espejo = ignorarEspejo ? { dano: danio, devolver: 0, escapar: false } : verificarGolpeEspejismo(esqueleto, atacanteId, danio); if (espejo.dano <= 0 && !espejo.escapar) return; danio = Math.max(1, Math.floor(espejo.dano)); if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); if (!esqueleto.isAlly) { const mzDefEsq = multZonaDificultad(esqueleto.x, esqueleto.y, esqueleto.mapa || 'principal'); if (mzDefEsq > 1) danio = Math.max(1, Math.floor(danio / mzDefEsq)); } esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; const mzLootEsq = multZonaDificultad(esqueleto.x, esqueleto.y, esqueleto.mapa || 'principal'); esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < Math.min(0.95, data.dropChance * mzLootEsq) && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, Math.floor(CONFIG.SKELETON.EXP * mzLootEsq))); else darExpAJugadorYEquipo(atacanteId, Math.floor(CONFIG.SKELETON.EXP * mzLootEsq)); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : Math.floor(CONFIG.SKELETON.EXP * mzLootEsq), attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { registrarKillEsqueleto(a); const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
+function daniarEsqueleto(esqueleto, atacanteId, danio, elemento = null, tipoDanio = null, esCritico = false, ignorarEspejo = false) { if (!esqueleto || !esqueleto.isAlive) return; despertarSiDuerme(esqueleto); const espejo = ignorarEspejo ? { dano: danio, devolver: 0, escapar: false } : verificarGolpeEspejismo(esqueleto, atacanteId, danio); if (espejo.dano <= 0 && !espejo.escapar) return; danio = Math.max(1, Math.floor(espejo.dano)); if (esqueleto.debilidadHasta && esqueleto.debilidadHasta > Date.now()) danio = Math.floor(danio * 1.25); if (!esqueleto.isAlly) { const mzDefEsq = multZonaDificultad(esqueleto.x, esqueleto.y, esqueleto.mapa || 'principal'); if (mzDefEsq > 1) danio = Math.max(1, Math.floor(danio / mzDefEsq)); } esqueleto.ultimoAtacante = Date.now(); esqueleto.ultimoAtacanteId = atacanteId; const jugador = players[atacanteId]; if (esqueleto.esEvento && jugador) cofreMalditoEvento.participantes.add(atacanteId); if (jugador && elemento === 'fuego') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastondefuegoleg' || arma.nombre === 'Baston de Fuego Legendario')) { if (Math.random() < 0.15) { const danoFuegoTotal = (jugador.stats?.atqFuego || 0) + 500; aplicarQuemadura(esqueleto.id, danoFuegoTotal, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico QUEMADURA!` }); */ } } } } } if (jugador && elemento === 'luz') { const armaId = jugador.equipamiento?.arma; if (armaId) { const inv = inventariosJugadores[atacanteId]; if (inv) { const arma = inv.items.find(i => i.id === armaId); if (arma && (arma.idBase === 'bastonderayoleg' || arma.nombre === 'Baston de Rayo Legendario')) { if (Math.random() < 0.15) { aplicarAturdimiento(esqueleto.id, 5); /* [SPAM] io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${jugador.name} aplico ATURDIMIENTO!` }); */ } } } } } if (jugador && elemento === 'tierra') { aplicarAturdimiento(esqueleto.id, 1.5, atacanteId); } if (jugador && jugador.stats && jugador.stats.brutalidad > 0) { const knockback = 5 + (jugador.stats.brutalidad || 0) * 1.5; const angle = Math.atan2(esqueleto.y - jugador.y, esqueleto.x - jugador.x); esqueleto.x = Math.min(Math.max(esqueleto.x + Math.cos(angle) * knockback, 50), 2950); esqueleto.y = Math.min(Math.max(esqueleto.y + Math.sin(angle) * knockback, 50), 2950); io.emit('esqueletoMoved', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dir: esqueleto.dir, isMoving: true }); } if (!esqueleto.attackers) esqueleto.attackers = []; if (!esqueleto.attackers.includes(atacanteId)) esqueleto.attackers.push(atacanteId); esqueleto.hp = Math.max(0, esqueleto.hp - danio); io.emit('enemyDamaged', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, dmg: danio, hp: esqueleto.hp, maxHp: esqueleto.maxHp || CONFIG.SKELETON.MAX_HP, tipo: tipoDanio, esCritico: !!esCritico, esSuperCritico: esCritico === 2 || esCritico === 'super' }); if (esqueleto.hp <= 0) { esqueleto.isAlive = false; const mzLootEsq = multZonaDificultad(esqueleto.x, esqueleto.y, esqueleto.mapa || 'principal'); esqueleto.yaCosechado = false; if (esqueleto.esEnamorado) { esqueleto.isAlly = false; esqueleto.ownerId = null; esqueleto.esEnamorado = false; } esqueletos.forEach(o => { if (o.isAlive && o.targetId === esqueleto.id) { o.targetId = null; o.targetType = null; } }); if (players[atacanteId] && players[atacanteId].className === 'BARBARO') io.emit('barbaroAsesinato', { playerId: atacanteId }); const muertePorGuardia = guardiasNPC.guardias.some(g => g.id === atacanteId); if (!muertePorGuardia) { if (Math.random() < 0.1) { const rPoc = Math.random(); io.emit('dropPocion', { x: esqueleto.x, y: esqueleto.y, tipo: rPoc < 0.45 ? 'hp' : (rPoc < 0.9 ? 'mana' : 'aguante'), cantidad: 1 }); } const dropRand = Math.random(); let dropObtenido = false; for (const [id, data] of Object.entries(ITEMS_DATA)) { if (id !== 'hachadehierroleg' && id !== 'bastondefuegoleg' && id !== 'bastonderayoleg' && id !== 'bastondesangreleg' && dropRand < Math.min(0.95, data.dropChance * mzLootEsq) && !dropObtenido) { dropearItem(esqueleto.x, esqueleto.y, id); dropObtenido = true; } } } if (!muertePorGuardia) { if (esqueleto.attackers && esqueleto.attackers.length > 0) esqueleto.attackers.forEach(a => darExpAJugadorYEquipo(a, Math.floor(CONFIG.SKELETON.EXP * mzLootEsq))); else darExpAJugadorYEquipo(atacanteId, Math.floor(CONFIG.SKELETON.EXP * mzLootEsq)); } if (muertePorGuardia) esqueleto.attackers = []; io.emit('esqueletoDeath', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y, exp: muertePorGuardia ? 0 : Math.floor(CONFIG.SKELETON.EXP * mzLootEsq), attackers: esqueleto.attackers || [], porGuardia: muertePorGuardia, dir: esqueleto.dir || 'Abajo' }); if (!muertePorGuardia) { const atacantesEsq = (esqueleto.attackers && esqueleto.attackers.length > 0) ? esqueleto.attackers : [atacanteId]; atacantesEsq.forEach(a => { registrarKillEsqueleto(a); const liga = getLigaDeJugador(a); if (liga) aportarProgresoMision(liga, 'matar_esqueletos', 1); }); } setTimeout(() => { if (!esqueleto.isAlive && !esqueleto.isAlly && !esqueleto.esEvento) { esqueleto.isAlive = true; esqueleto.hp = CONFIG.SKELETON.MAX_HP; const posEsq = posicionSpawnEnemigo(); esqueleto.x = posEsq.x; esqueleto.y = posEsq.y; esqueleto.attackers = []; esqueleto.targetId = null; esqueleto.targetType = null; esqueleto.attackCooldown = 0; esqueleto.dir = 'Abajo'; esqueleto.aturdido = false; esqueleto.ultimoAtacante = 0; esqueleto.ultimoAtacanteId = null; io.emit('esqueletoNew', { id: esqueleto.id, x: esqueleto.x, y: esqueleto.y }); } }, CONFIG.SKELETON.RESPAWN_TIME); } }
 
 // ═══════════════════════════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════
@@ -7250,6 +7422,12 @@ setInterval(() => {
         const d = getDistance(demonlord.x, demonlord.y, lb.x, lb.y);
         if (d < closestDist) { closestDist = d; closest = lb; }
     }
+    // Dragones Bebé como objetivo del Demonlord
+    for (const dr of dragonNPC.dragones.values()) {
+        if (!dr.isAlive || dr.enParabola || dr.mapa !== 'principal' || estaEnZonaSegura(dr.x, dr.y)) continue;
+        const d = getDistance(demonlord.x, demonlord.y, dr.x, dr.y);
+        if (d < closestDist) { closestDist = d; closest = dr; }
+    }
     if (!closest) { for (let e of esqueletos) { if (e.isAlive && e.hp > 0 && e.mapa === 'principal') { let d = getDistance(demonlord.x, demonlord.y, e.x, e.y); if (d < closestDist && d < CONFIG.DEMONLORD.VISION_RANGE) { closestDist = d; closest = e; } } } }
     if (!closest) {
         demonlord._corriendoHasta = 0;
@@ -7311,6 +7489,10 @@ setInterval(() => {
                     } else if (closestRef.esLoboAliado) {
                         // El Demonlord también golpea a los lobos del Cazador
                         const danoFinal = daniarLobo(closestRef.id, reducirDanioPorMaldicion(demonlord, danoMeleeDL), 'fisico', null, 'demonlord');
+                        io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: danoFinal, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
+                    } else if (closestRef.esDragon) {
+                        if (dragonEnElAire(closestRef.id)) { io.emit('demonlordAttackMiss', { targetId: closestRef.id }); demonlord._atacandoServer = false; return; }
+                        const danoFinal = dragonNPC.daniarDragon(closestRef.id, reducirDanioPorMaldicion(demonlord, danoMeleeDL), 'fisico', null, 'demonlord');
                         io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: danoFinal, golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                     } else if (closestRef.esElementalInvocado) {
                         const damage = daniarObjetivoElemental(closestRef, danoMeleeDL, null, 'demonlord');
@@ -7673,6 +7855,7 @@ setInterval(() => {
                 else if (closestRef.isAlly) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 else if (closestRef.esElementalInvocado) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 else if (closestRef.esLoboAliado) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
+                else if (closestRef.esDragon) { objetivoBody = { x: closestRef.x - 26, y: closestRef.y - 34, w: 52, h: 64 }; }
                 else if (closestRef.esClonIlusionista) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 else if (!closestRef.isAlly && esqueletos.find(s => s.id === closestRef.id && s.isAlive)) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
                 else if (invocadores.find(i => i.id === closestRef.id)) { objetivoBody = { x: closestRef.x - 25, y: closestRef.y + 15, w: 10, h: 10 }; } else if (guardiasNPC.guardias.find(function(g){ return g.id === closestRef.id; })) { objetivoBody = { x: closestRef.x - 20, y: closestRef.y - 20, w: 40, h: 40 }; }
@@ -7694,6 +7877,10 @@ setInterval(() => {
                     } else if (closestRef.esClonIlusionista) { damage = daniarClonIlusionista(closestRef.id, danioBase); }
                     else if (closestRef.esElementalInvocado) { damage = daniarObjetivoElemental(closestRef, danioBase, null, esqueletoRef.ownerId); }
                     else if (closestRef.esLoboAliado) { damage = daniarLobo(closestRef.id, danioBase, 'fisico', null, esqueletoRef.ownerId); }
+                    else if (closestRef.esDragon) {
+                        if (dragonEnElAire(closestRef.id)) { io.emit('esqueletoAttackMiss', { id: esqueletoRef.id, targetId: closestRef.id }); return; }
+                        damage = dragonNPC.daniarDragon(closestRef.id, danioBase, 'fisico', null, esqueletoRef.ownerId || esqueletoRef.id);
+                    }
                     else if (closestRef.id === 'demonlord') { if (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now()) { damage = Math.floor(danioBase * fuerzaConfusionEsqueleto(esqueletoRef)); despertarSiDuerme(demonlord); demonlord.hp = Math.max(0, demonlord.hp - damage); io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: Math.floor(damage), hp: demonlord.hp }); } else { damage = 0; io.emit('esqueletoAttackHit', { id: esqueletoRef.id, targetId: closestRef.id, damage: 0, espadaX: hitboxRef.x + hitboxRef.w/2, espadaY: hitboxRef.y + hitboxRef.h/2 }); return; } }
                     else if (closestRef.isAlly || (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now() && !closestRef.isAlly && esqueletos.find(s => s.id === closestRef.id))) { damage = (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now()) ? Math.floor(danioBase * fuerzaConfusionEsqueleto(esqueletoRef)) : danioBase; despertarSiDuerme(closestRef); closestRef.hp = Math.max(0, closestRef.hp - damage); io.emit('enemyDamaged', { id: closestRef.id, x: closestRef.x, y: closestRef.y, dmg: Math.max(0, Math.floor(damage)) }); if (closestRef.hp <= 0) { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); const mzEsqConf = multZonaDificultad(closestRef.x, closestRef.y, closestRef.mapa || 'principal'); io.emit('esqueletoDeath', { id: closestRef.id, x: closestRef.x, y: closestRef.y, exp: closestRef.isAlly ? 0 : Math.floor(CONFIG.SKELETON.EXP * mzEsqConf), attackers: [esqueletoRef.confusionOwnerId].filter(Boolean), dir: closestRef.dir || 'Abajo' }); if (!closestRef.isAlly && esqueletoRef.confusionOwnerId) darExpAJugadorYEquipo(esqueletoRef.confusionOwnerId, Math.floor(CONFIG.SKELETON.EXP * mzEsqConf)); } }
                     else if (invocadores.find(i => i.id === closestRef.id)) { damage = (esqueletoRef.confusionHasta && esqueletoRef.confusionHasta > Date.now()) ? Math.floor(danioBase * fuerzaConfusionEsqueleto(esqueletoRef)) : danioBase; daniarInvocador(closestRef.id, damage, esqueletoRef.ownerId || esqueletoRef.confusionOwnerId); } else if (closestRef.tipo === 'guardia' || guardiasNPC.guardias.find(function(g){ return g.id === closestRef.id; })) { damage = danioBase; guardiasNPC.danarGuardia(closestRef, damage, esqueletoRef.ownerId); }
@@ -7771,16 +7958,22 @@ function buscarObjetivoElemental(e) {
         const d = getDistance(e.x, e.y, lobo.x, lobo.y);
         if (d < mejorDist && d <= CONFIG.ELEMENTAL.VISION_RANGE) { mejorDist = d; mejor = lobo; mejorId = lobo.id; }
     }
+    for (const dr of dragonNPC.dragones.values()) {
+        if (!dr.isAlive || dr.enParabola || dr.mapa !== 'nevado') continue;
+        const d = getDistance(e.x, e.y, dr.x, dr.y);
+        if (d < mejorDist && d <= CONFIG.ELEMENTAL.VISION_RANGE) { mejorDist = d; mejor = dr; mejorId = dr.id; }
+    }
     return mejor ? { jugador: mejor, id: mejorId, dist: mejorDist } : null;
 }
 
 function posicionObjetivoNevado(objetivo) {
-    return (objetivo?.esElementalInvocado || objetivo?.esLoboAliado) ? { x: objetivo.x, y: objetivo.y } : posicionDeJugador(objetivo?.id);
+    return (objetivo?.esElementalInvocado || objetivo?.esLoboAliado || objetivo?.esDragon) ? { x: objetivo.x, y: objetivo.y } : posicionDeJugador(objetivo?.id);
 }
 
 function objetivoNevadoVivo(objetivo) {
     if (!objetivo) return false;
     if (objetivo.esLoboAliado) return lobosAliados.get(objetivo.id)?.isAlive === true && objetivo.mapa === 'nevado';
+    if (objetivo.esDragon) return dragonNPC.encontrarDragon(objetivo.id)?.isAlive === true && objetivo.mapa === 'nevado';
     if (objetivo.esElementalInvocado) return elementalesInvocados.get(objetivo.ownerId) === objetivo && objetivo.isAlive;
     return !!players[objetivo.id]?.isAlive && mapaDeJugador(objetivo.id) === 'nevado';
 }
@@ -7806,12 +7999,13 @@ function matarJugadorEnNevado(jugadorId) {
     }, CONFIG.PLAYER.RESPAWN_TIME);
 }
 
-function daniarJugadorElemental(jugadorId, danio, tipo, x, y) {
-    if (String(jugadorId).startsWith('elemental_invocado_')) return daniarElementalInvocado(jugadorId, danio, tipo, null, null);
+function daniarJugadorElemental(jugadorId, danio, tipo, x, y, elemento = null) {
+    if (String(jugadorId).startsWith('elemental_invocado_')) return daniarElementalInvocado(jugadorId, danio, tipo, elemento, null);
     if (String(jugadorId).startsWith('lobo_')) return daniarLobo(jugadorId, danio, tipo, null, null);
+    if (String(jugadorId).startsWith('dragon_')) return dragonNPC.daniarDragon(jugadorId, danio, tipo, null, null);
     const p = players[jugadorId];
     if (!p || !p.isAlive || mapaDeJugador(jugadorId) !== 'nevado') return 0;
-    const dmg = Math.max(0, Math.floor(calcularDanoFinal(jugadorId, danio, tipo)));
+    const dmg = Math.max(0, Math.floor(calcularDanoFinal(jugadorId, danio, tipo, elemento)));
     if (dmg <= 0) return 0;
     if (angelBloqueaDano(jugadorId)) {
         io.emit('angelAbsorbe', { jugadorId, x, y, mapa: 'nevado' });
@@ -8009,23 +8203,25 @@ setInterval(() => {
             setTimeout(() => {
                 el.estado = 'idle';
                 if (!el.isAlive || el.congeladoHasta > Date.now()) return;
-                const p2 = encontrarElementalInvocadoPorId(objetivoId) || encontrarLoboPorId(objetivoId) || players[objetivoId];
+                const p2 = encontrarElementalInvocadoPorId(objetivoId) || encontrarLoboPorId(objetivoId) || dragonNPC.encontrarDragon(objetivoId) || players[objetivoId];
                 if (!objetivoNevadoVivo(p2)) return;
                 const pos2 = posicionObjetivoNevado(p2);
                 const origenX = el.x, origenY = el.y;
                 const destinoX = pos2.x, destinoY = pos2.y;
                 el.dir = dirHaciaElemental(destinoX - origenX, destinoY - origenY);
-                io.emit('elementalStake', { id: el.id, x: Math.round(origenX), y: Math.round(origenY), toX: Math.round(destinoX), toY: Math.round(destinoY), dir: el.dir, duracion: CONFIG.ELEMENTAL.STAKE_TRAVEL_MS });
+                const drObjetivo = dragonNPC.encontrarDragon(objetivoId);
+                io.emit('elementalStake', { id: el.id, x: Math.round(origenX), y: Math.round(origenY), toX: Math.round(destinoX), toY: Math.round(destinoY), dir: el.dir, duracion: CONFIG.ELEMENTAL.STAKE_TRAVEL_MS, alturaDragon: drObjetivo ? dragonNPC.alturaVueloDragon(drObjetivo.id) : 0 });
                 setTimeout(() => {
-                    const p3 = encontrarElementalInvocadoPorId(objetivoId) || encontrarLoboPorId(objetivoId) || players[objetivoId];
+                    const p3 = encontrarElementalInvocadoPorId(objetivoId) || encontrarLoboPorId(objetivoId) || dragonNPC.encontrarDragon(objetivoId) || players[objetivoId];
                     if (!objetivoNevadoVivo(p3)) return;
                     const pos3 = posicionObjetivoNevado(p3);
                     if (getDistance(pos3.x, pos3.y, destinoX, destinoY) > CONFIG.ELEMENTAL.STAKE_HIT_RADIUS) {
                         io.emit('elementalStakeMiss', { targetId: objetivoId, x: Math.round(destinoX), y: Math.round(destinoY) });
                         return;
                     }
-                    const dmgReal = daniarJugadorElemental(objetivoId, Math.floor(CONFIG.ELEMENTAL.STAKE_DAMAGE * multZonaDificultad(el.x, el.y, 'nevado')), 'magico', destinoX, destinoY);
-                    io.emit('elementalStakeHit', { targetId: objetivoId, x: Math.round(destinoX), y: Math.round(destinoY), damage: dmgReal });
+                    const dmgReal = daniarJugadorElemental(objetivoId, Math.floor(CONFIG.ELEMENTAL.STAKE_DAMAGE * multZonaDificultad(el.x, el.y, 'nevado')), 'magico', destinoX, destinoY, 'agua');
+                    const drHit = dragonNPC.encontrarDragon(objetivoId);
+                    io.emit('elementalStakeHit', { targetId: objetivoId, x: Math.round(destinoX), y: Math.round(destinoY), damage: dmgReal, alturaDragon: drHit ? dragonNPC.alturaVueloDragon(drHit.id) : 0 });
                 }, CONFIG.ELEMENTAL.STAKE_TRAVEL_MS);
             }, 420);
             continue;
@@ -8045,8 +8241,12 @@ setInterval(() => {
             io.emit('elementalAttackAnim', { id: el.id, x: Math.round(el.x), y: Math.round(el.y), dir: el.dir, targetId: objetivoId });
             setTimeout(() => {
                 if (!el.isAlive) return;
-                const p2 = encontrarElementalInvocadoPorId(objetivoId) || encontrarLoboPorId(objetivoId) || players[objetivoId];
+                const p2 = encontrarElementalInvocadoPorId(objetivoId) || encontrarLoboPorId(objetivoId) || dragonNPC.encontrarDragon(objetivoId) || players[objetivoId];
                 if (!objetivoNevadoVivo(p2)) return;
+                if (p2 && p2.esDragon && dragonEnElAire(p2.id)) {
+                    io.emit('elementalAttackMiss', { id: el.id, targetId: objetivoId, x: Math.round(el.x), y: Math.round(el.y) });
+                    return;
+                }
                 const pos2 = posicionObjetivoNevado(p2);
                 if (getDistance(el.x, el.y, pos2.x, pos2.y) > 80) {
                     io.emit('elementalAttackMiss', { id: el.id, targetId: objetivoId, x: Math.round(el.x), y: Math.round(el.y) });
@@ -8202,6 +8402,11 @@ setInterval(() => {
             const d = getDistance(inv.x, inv.y, lb.x, lb.y);
             if (d < menorDist) { menorDist = d; jugadorCercano = lb; }
         }
+        for (const dr of dragonNPC.dragones.values()) {
+            if (!dr.isAlive || dr.enParabola || dr.mapa !== 'principal' || estaEnZonaSegura(dr.x, dr.y)) continue;
+            const d = getDistance(inv.x, inv.y, dr.x, dr.y);
+            if (d < menorDist) { menorDist = d; jugadorCercano = dr; }
+        }
         if (!jugadorCercano || menorDist > CONFIG.INVOCADOR.VISION_RANGE) { io.emit('invocadorMoved', { id: inv.id, x: inv.x, y: inv.y, dir: inv.dir, isMoving: false, estado: 'idle' }); return; }
         const dx = jugadorCercano.x - inv.x, dy = jugadorCercano.y - inv.y, dist = Math.hypot(dx, dy);
         const puedeAtacarMelee = dist < CONFIG.INVOCADOR.MELEE_RANGE && ahora - (inv.ultimoAtaqueMelee || 0) > CONFIG.INVOCADOR.ATTACK_COOLDOWN_MELEE;
@@ -8234,6 +8439,13 @@ setInterval(() => {
                         const damage = Math.floor(reducirDanioPorMaldicion(inv, CONFIG.INVOCADOR.ATTACK_DAMAGE) * multZonaDificultad(inv.x, inv.y, 'principal'));
                         if (jugadorRef.esLoboAliado) {
                             const danoFinal = daniarLobo(jugadorRef.id, damage, 'fisico', null, inv.id);
+                            io.emit('invocadorAttackHit', { targetId: jugadorRef.id, damage: danoFinal, x: jugadorRef.x, y: jugadorRef.y });
+                            inv.atacandoMelee = false;
+                            return;
+                        }
+                        if (jugadorRef.esDragon) {
+                            if (dragonEnElAire(jugadorRef.id)) { inv.atacandoMelee = false; return; }
+                            const danoFinal = dragonNPC.daniarDragon(jugadorRef.id, damage, 'fisico', null, inv.id);
                             io.emit('invocadorAttackHit', { targetId: jugadorRef.id, damage: danoFinal, x: jugadorRef.x, y: jugadorRef.y });
                             inv.atacandoMelee = false;
                             return;
@@ -8652,6 +8864,27 @@ angelUltimoUso: 0,
         inventariosJugadores[socket.id].materiales = {};
     }
     socket.emit('inventarioCompleto', inventariosJugadores[socket.id]);
+
+    // ═══ DRAGÓN BEBÉ + INCUBACIÓN DEL HUEVO ═══
+    try {
+        const _invDragon = inventariosJugadores[socket.id];
+        if (_invDragon) {
+            // La incubación solo avanza en línea: reiniciar el tick para no
+            // acreditar el tiempo que el jugador estuvo desconectado.
+            if (_invDragon.incuubacionHuevo && typeof _invDragon.incuubacionHuevo === 'object') {
+                _invDragon.incuubacionHuevo._ultimoTick = Date.now();
+                const _huevoEq = (_invDragon.equipamiento || {}).huevo;
+                const _itemHuevo = _huevoEq && (_invDragon.items || []).find(it => it && it.id === _huevoEq);
+                const _esHuevo = _itemHuevo && (_itemHuevo.idBase === 'huevodedragon' || _itemHuevo.tipo === 'huevo');
+                if (_esHuevo && !_invDragon.tieneDragonBebe) emitirEstadoIncubacion(socket.id, true);
+                else socket.emit('incubacionHuevo', { activo: false });
+            } else {
+                socket.emit('incubacionHuevo', { activo: false });
+            }
+            if (_invDragon.tieneDragonBebe) dragonNPC.crearDragon(socket.id);
+        }
+    } catch (e) { console.error('[DRAGON] Error al conectar:', e.message); }
+    // ═══ FIN DRAGÓN ═══
 
     // ═══ FIX: emitir newPlayer UNA sola vez ═══
     players[socket.id].farol = jugadorTieneFarolServer(socket.id);
@@ -9282,8 +9515,11 @@ socket.on('actualizarInventario', (data) => {
     if (data.inventarioSlots) socket.broadcast.emit('jugadorFarol', { id: socket.id, farol: jugadorTieneFarolServer(socket.id) });
     if (data.playerHP !== undefined && Number.isFinite(Number(data.playerHP))) j.hp = Math.min(Math.max(0, Number(data.playerHP)), j.maxHp);
     if (data.equipamiento) {
+        const _huevoCambio = (data.equipamiento.huevo || null) !== (equipamientoAnterior.huevo || null);
         inv.equipamiento = Object.assign({}, data.equipamiento);
         j.equipamiento = Object.assign({}, data.equipamiento);
+        // Huevo de dragón: procesar incubación ya (no esperar al tick de 15s)
+        if (_huevoCambio) setTimeout(procesarIncubacionesHuevo, 50);
     }
     // Al equipar un cuarzo +++ (inmunidad total) se disipa cualquier maldicion activa.
     if (cambioAnillo && j.buffs && j.buffs.maldicion && obtenerResistMaldicionEquipada(socket.id) >= 1) {
@@ -10521,7 +10757,7 @@ socket.on('elegirMagia', (data) => {
 j.mana -= 40;
 j.cooldownCura = ahora;
 // recalcularMaxHp solo aplica a jugadores (no a elementales ni lobos)
-if (!target.esElementalInvocado && !target.esLoboAliado) recalcularMaxHp(targetId);
+if (!target.esElementalInvocado && !target.esLoboAliado && !target.esDragon) recalcularMaxHp(targetId);
 const feBonusPct = getValorEspecialidad(socket.id, 'fe');
 const curacion = Math.floor(target.maxHp * (0.30 + feBonusPct));
 // curarAliadoClerigo delega a curarElementalInvocado / curarLobo / jugador
@@ -10578,6 +10814,16 @@ socket.on('clerigoOracion', () => {
         lobosAfectados.push(lobo);
         afectados.push(lobo.id);
     }
+    const dragonesAfectados = [];
+    for (const dr of dragonNPC.dragones.values()) {
+        if (!dr.isAlive || mapaAliadoClerigo(dr) !== (enNevado ? 'nevado' : 'principal')) continue;
+        const owner = players[dr.ownerId];
+        if (!owner || !owner.isAlive || !mismoEquipoClerigo(j.id, dr.ownerId)) continue;
+        const posDragon = posicionAliadoClerigo(dr);
+        if (getDistance(jx, jy, posDragon.x, posDragon.y) > radio) continue;
+        dragonesAfectados.push(dr);
+        afectados.push(dr.id);
+    }
 
     // ═══ NUEVO: si no hay aliados, NO descontar nada (ni mana ni cooldown) ═══
     if (afectados.length === 0) {
@@ -10600,14 +10846,19 @@ socket.on('clerigoOracion', () => {
     lobosAfectados.forEach(lobo => {
         aplicarBuffAliadoClerigo(lobo, 'oracion', { fin: ahora + 10000, danoBonus: 0.20, defBonus: 0.15 });
     });
+    dragonesAfectados.forEach(dr => {
+        aplicarBuffAliadoClerigo(dr, 'oracion', { fin: ahora + 10000, danoBonus: 0.20, defBonus: 0.15 });
+    });
 
     io.emit('clerigoOracionEffect', { curadorId: socket.id, curadorNombre: j.name, afectados: afectados, x: Math.round(jx), y: Math.round(jy), duracion: 10000, mapa: enNevado ? 'nevado' : 'principal' });
     emitirStatsJugador(socket.id);
     afectados.forEach(id => {
         const elemental = encontrarElementalInvocadoPorId(id);
         const lobo = encontrarLoboPorId(id);
+        const dragon = dragonNPC.encontrarDragon(id);
         if (elemental) notificarAliadoClerigo(elemental, `Oracion de ${j.name}: +20% dano y +15% defensa por 10s`);
         else if (lobo) notificarAliadoClerigo(lobo, `Oracion de ${j.name}: +20% dano y +15% defensa por 10s`);
+        else if (dragon) notificarAliadoClerigo(dragon, `Oracion de ${j.name}: +20% dano y +15% defensa por 10s`);
         else io.to(id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Oracion de ${j.name}: +20% dano y +15% defensa por 10s` });
     });
 });
@@ -10635,7 +10886,7 @@ socket.on('clerigoPurificar', (data) => {
     j.mana -= 30;
     j.cooldownPurificar = ahora;
     // estadosAlterados y recalcularMaxHp solo aplican a jugadores (no a elementales ni lobos)
-    if (!target.esElementalInvocado && !target.esLoboAliado) {
+    if (!target.esElementalInvocado && !target.esLoboAliado && !target.esDragon) {
         if (estadosAlterados[targetId]) { delete estadosAlterados[targetId]; io.emit('estadoTerminado', { id: targetId, tipo: 'todos' }); }
         recalcularMaxHp(targetId);
     }
@@ -10862,6 +11113,125 @@ socket.on('meteoroHit', (data) => {
         radio: RADIO,
         mapa: 'principal'
     });
+});
+
+// ═══ EXPLOSIÓN (skill fuerte en área del Mago, fuego) ═══
+socket.on('explosionHit', (data) => {
+    const j = players[socket.id];
+    if (!j || !j.isAlive) return;
+    if (j.className !== 'MAGO') return;
+    if (j.magiaElegida !== 'fuego') { socket.emit('mensaje', 'Necesitas el Camino del Fuego'); return; }
+    const esCriticoExplosion = !!(data && (data.esCritico || data.criticoTexto));
+    if ((jugadoresEnMapa[socket.id] || 'principal') === 'nevado') {
+        const centroX = Number(data.targetX), centroY = Number(data.targetY);
+        if (!isFinite(centroX) || !isFinite(centroY)) return;
+        const px = j.nevadoX !== undefined ? j.nevadoX : 1500, py = j.nevadoY !== undefined ? j.nevadoY : 2700;
+        if (getDistance(px, py, centroX, centroY) > 700) return;
+        const radio = Math.min(300, Math.max(20, Number(data.radio) || 90));
+        const danoBase = Math.min(20000, Math.max(1, Math.floor(Number(data.dano) || 100)));
+        let danoFuegoTotal = j.stats?.atqFuego || 0;
+        const inv = inventariosJugadores[socket.id];
+        if (inv && j.equipamiento?.arma) {
+            const arma = inv.items.find(i => i.id === j.equipamiento.arma);
+            if (arma?.danoFuego) danoFuegoTotal += arma.danoFuego;
+        }
+        const quemaduraBase = danoBase + danoFuegoTotal * 2;
+        elementales.forEach(el => {
+            const dist = getDistance(centroX, centroY, el.x, el.y);
+            if (!el.isAlive || dist > radio) return;
+            const danoFinal = Math.floor(danoBase * (1 - (dist / radio) * 0.3));
+            aplicarDanioElemental(el, socket.id, danoFinal, esCriticoExplosion);
+            if (el.isAlive) aplicarQuemaduraElemental(el, quemaduraBase, 5, socket.id);
+        });
+        socket.broadcast.emit('explosionVisualRemoto', { targetX: centroX, targetY: centroY, radio, mapa: 'nevado' });
+        return;
+    }
+    const centroX = data.targetX;
+    const centroY = data.targetY;
+    const danoBase = data.dano || 100;
+    const RADIO = data.radio || 90;
+    let danoFuegoTotal = (j.stats?.atqFuego || 0);
+    const inv = inventariosJugadores[socket.id];
+    if (inv && j.equipamiento?.arma) {
+        const arma = inv.items.find(i => i.id === j.equipamiento.arma);
+        if (arma && arma.danoFuego) danoFuegoTotal += arma.danoFuego;
+    }
+    const quemaduraBase = danoBase + danoFuegoTotal * 2;
+    const afectados = [];
+    esqueletos.forEach(e => { if (e.isAlive && !e.isAlly && getDistance(centroX, centroY, e.x, e.y) <= RADIO) afectados.push({ tipo: 'esqueleto', obj: e, dist: getDistance(centroX, centroY, e.x, e.y) }); });
+    if (demonlord.isAlive && demonlord.hp > 0 && getDistance(centroX, centroY, demonlord.x, demonlord.y) <= RADIO + 30) afectados.push({ tipo: 'demonlord', obj: demonlord, dist: getDistance(centroX, centroY, demonlord.x, demonlord.y) });
+    invocadores.forEach(i2 => { if (i2.isAlive && getDistance(centroX, centroY, i2.x, i2.y) <= RADIO) afectados.push({ tipo: 'invocador', obj: i2, dist: getDistance(centroX, centroY, i2.x, i2.y) }); });
+    afectados.forEach(a => {
+        const danoFinal = Math.floor(danoBase * (1 - (a.dist / RADIO) * 0.3));
+        if (a.tipo === 'esqueleto') { daniarEsqueleto(a.obj, socket.id, danoFinal, 'fuego', null, esCriticoExplosion); aplicarQuemadura(a.obj.id, quemaduraBase, 5); }
+        else if (a.tipo === 'demonlord') {
+            demonlord.hp = Math.max(0, demonlord.hp - danoFinal);
+            if (!demonlord.attackers) demonlord.attackers = [];
+            if (!demonlord.attackers.includes(socket.id)) demonlord.attackers.push(socket.id);
+            io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoFinal, hp: demonlord.hp, tipo: 'fuego', esCritico: esCriticoExplosion });
+            aplicarQuemadura('demonlord', quemaduraBase, 5);
+            morirDemonlord(socket.id);
+        }
+        else if (a.tipo === 'invocador') { daniarInvocador(a.obj.id, danoFinal, socket.id, null, esCriticoExplosion); aplicarQuemadura(a.obj.id, quemaduraBase, 5); }
+    });
+    // Avisar a los DEMÁS jugadores que detonó una explosión (para que vean el efecto)
+    socket.broadcast.emit('explosionVisualRemoto', {
+        targetX: centroX,
+        targetY: centroY,
+        radio: RADIO,
+        mapa: 'principal'
+    });
+});
+
+// ═══ PICOS DE TIERRA (skill base del Mago) ═══
+// El cliente emite un evento por cada golpe (hit 1, 2 y 3). El golpe 3 paraliza.
+socket.on('picosTierraHit', (data) => {
+    const j = players[socket.id];
+    if (!j || !j.isAlive) return;
+    if (j.className !== 'MAGO') return;
+    if (!data) return;
+    if ((jugadoresEnMapa[socket.id] || 'principal') === 'nevado') return; // no disponible en Nevada
+    const centroX = Number(data.targetX), centroY = Number(data.targetY);
+    if (!isFinite(centroX) || !isFinite(centroY)) return;
+    const pos = posicionDeJugador(socket.id);
+    if (getDistance(pos.x, pos.y, centroX, centroY) > 600) return;
+    const RADIO = Math.min(200, Math.max(20, Number(data.radio) || 70));
+    const danoBase = Math.min(20000, Math.max(1, Math.floor(Number(data.dano) || 50)));
+    const esCriticoTierra = !!(data.esCritico || data.criticoTexto);
+    const paralizar = !!data.paralizar;
+    const hit = Number(data.hit) || 1;
+
+    const afectados = [];
+    esqueletos.forEach(e => { if (e.isAlive && !e.isAlly && getDistance(centroX, centroY, e.x, e.y) <= RADIO) afectados.push({ tipo: 'esqueleto', obj: e }); });
+    if (demonlord.isAlive && demonlord.hp > 0 && getDistance(centroX, centroY, demonlord.x, demonlord.y) <= RADIO + 30) afectados.push({ tipo: 'demonlord', obj: demonlord });
+    invocadores.forEach(i2 => { if (i2.isAlive && getDistance(centroX, centroY, i2.x, i2.y) <= RADIO) afectados.push({ tipo: 'invocador', obj: i2 }); });
+
+    afectados.forEach(a => {
+        if (a.tipo === 'esqueleto') {
+            // daniarEsqueleto con elemento 'tierra' ya aplica aturdimiento de 1.5s
+            daniarEsqueleto(a.obj, socket.id, danoBase, 'tierra', null, esCriticoTierra);
+        } else if (a.tipo === 'demonlord') {
+            demonlord.hp = Math.max(0, demonlord.hp - danoBase);
+            if (!demonlord.attackers) demonlord.attackers = [];
+            if (!demonlord.attackers.includes(socket.id)) demonlord.attackers.push(socket.id);
+            io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoBase, hp: demonlord.hp, tipo: 'tierra', esCritico: esCriticoTierra });
+            if (paralizar) aplicarAturdimiento('demonlord', 1.5, socket.id);
+            morirDemonlord(socket.id);
+        } else if (a.tipo === 'invocador') {
+            daniarInvocador(a.obj.id, danoBase, socket.id, null, esCriticoTierra);
+            if (paralizar) aplicarAturdimiento(a.obj.id, 1.5, socket.id);
+        }
+    });
+
+    // Avisar a los DEMÁS jugadores una sola vez (para que vean los picos brotar)
+    if (hit === 1) {
+        socket.broadcast.emit('picosTierraVisualRemoto', {
+            targetX: centroX,
+            targetY: centroY,
+            radio: RADIO,
+            mapa: 'principal'
+        });
+    }
 });
 
 
@@ -11218,6 +11588,7 @@ socket.on('plegariasAyuda', (data) => {
             targetY,
             damage: Math.min(20000, Math.max(1, Math.floor(Number(data.damage) || 1))),
             clase: clase,
+            skill: typeof data.skill === 'string' ? data.skill : null,
             mapa: mapaDeJugador(socket.id)
         };
         socket.broadcast.emit('proyectilCreado', proyectil);
@@ -12159,6 +12530,48 @@ socket.on('solicitarJugadoresActuales', () => {
 
 
     // ═══ DESCONEXIÓN ═══// ═══ DESCONEXIÓN ═══
+// Reenvío de dragones existentes al jugador que se conecta
+socket.on('solicitarDragones', () => {
+    for (const d of dragonNPC.dragones.values()) {
+        socket.emit('dragonNew', dragonNPC.datosDragon(d));
+    }
+});
+
+// Click derecho del dueño: el dragón entra/sale de retirada (vuelve pegado al dueño, sin combatir).
+socket.on('dragonRetirada', () => {
+    dragonNPC.retirarDragon(socket.id);
+});
+
+// Click derecho sobre un enemigo: el dragón sale de retirada y ataca ese objetivo.
+socket.on('dragonAtacar', (data) => {
+    if (!data || data.id == null) return;
+    dragonNPC.ordenarAtaqueDragon(socket.id, data.id);
+});
+
+// Reclamo único del Huevo de Dragón del mundo: el primero que lo agarra se lo lleva
+// y el huevo desaparece para todos los demás.
+socket.on('reclamarHuevoMundo', (data) => {
+    const dropId = data && data.dropId;
+    const h = dropId ? huevosMundo.get(dropId) : null;
+    if (!h || h.reclamado) {
+        socket.emit('huevoMundoReclamado', { dropId, ok: false });
+        return;
+    }
+    h.reclamado = true;
+    io.emit('huevoMundoRetirado', { dropId });
+    socket.emit('huevoMundoReclamado', { dropId, ok: true });
+    setTimeout(() => huevosMundo.delete(dropId), 60000);
+});
+
+// DEBUG/pruebas: completar la incubación del huevo al instante.
+// Requiere que el jugador tenga un 'huevodedragon' equipado en el slot 'huevo'.
+socket.on('debugIncubarHuevo', () => {
+    const inv = inventariosJugadores[socket.id];
+    if (!inv) return;
+    inv.incuubacionHuevo = { progresoMs: INCUBACION_HUEVO_MS };
+    procesarIncubacionesHuevo();
+});
+
 socket.on('disconnect', () => {
     try { limpiarIlusionesDeJugador(socket.id); } catch(e) {}
     try { (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } escribirJsonAtomico(INVENTARIOS_FILE, persistirInventariosPorNombre); })(); } catch(e) {}
@@ -12201,6 +12614,7 @@ academiaPersistencia[jugadorDesconectado.name] = {
         delete playerTeam[socket.id];
         eliminarElementalInvocado(socket.id);
         eliminarLobosDeJugador(socket.id);
+        try { dragonNPC.eliminarDragonesDeJugador(socket.id); } catch (e) {}
         delete players[socket.id];
         delete skillCooldowns[socket.id];
         delete jugadoresEnMapa[socket.id];
@@ -12603,13 +13017,37 @@ guardiasNPC.init(io, {
   MUROS_CIUDAD: MUROS_CIUDAD,
   estaEnZonaSegura: estaEnZonaSegura,
   daniarEsqueleto: daniarEsqueleto,
-  daniarInvocador: daniarInvocador
+  daniarInvocador: daniarInvocador,
+  dragonNPC: dragonNPC
 });
 setInterval(() => guardiasNPC.update(100), 100);
+
+dragonNPC.init(io, {
+  CONFIG: CONFIG,
+  getEsqueletos: () => esqueletos,
+  getInvocadores: () => invocadores,
+  getDemonlord: () => demonlord,
+  getElementales: () => elementales,
+  players: players,
+  getInventario: (id) => inventariosJugadores[id],
+  mapaDeJugador: mapaDeJugador,
+  posicionDeJugador: posicionDeJugador,
+  statsTotalesJugador: statsTotalesJugador,
+  estaEnZonaSegura: estaEnZonaSegura,
+  buffActivo: buffActivo,
+  multZonaDificultad: multZonaDificultad,
+  daniarEsqueleto: daniarEsqueleto,
+  daniarInvocador: daniarInvocador,
+  daniarDemonlord: daniarDemonlord,
+  daniarElementalNevado: (id, dano, tipo, elemento, atacanteId) => {
+    const el = (elementales || []).find(e => e.id === id) || elementalesInvocados.get(id);
+    if (el) aplicarDanioElemental(el, atacanteId, dano);
+  }
+});
 const PORT = process.env.PORT || 10000;
 async function cargarPersistenciaDesdeMongo() {
     const _baules = await mongoCargarEstado('baules'); aplicarBaulesCargados(_baules);
-    const _inv = await mongoCargarEstado('inventarios'); if (_inv && typeof _inv === 'object') inventariosJugadores = _inv;
+    const _inv = await mongoCargarEstado('inventarios'); if (_inv && typeof _inv === 'object') { inventariosJugadores = _inv; limpiarTierMaxLegendarios(inventariosJugadores); }
     const _pil = await mongoCargarEstado('pilares'); if (Array.isArray(_pil)) pilares = _pil;
     const _lig = await mongoCargarEstado('ligas'); if (_lig && typeof _lig === 'object') { ligas = _lig; repararLigasCargadas(); }
     const _aca = await mongoCargarEstado('academia'); if (_aca && typeof _aca === 'object') academiaPersistencia = _aca;
