@@ -226,10 +226,11 @@ body.modo-movil #btn-liga-hud {
     background-size: 65% !important;
 }
 
-/* Posiciones: fila superior (Team, Fullscreen, Inventario) */
+/* Posiciones: fila superior (Team, Dragon HUD, Fullscreen, Inventario) */
 body.modo-movil #team-icon           { top: 10px !important; left: 10px !important; }
-body.modo-movil #btn-fullscreen-movil{ top: 10px !important; left: 54px !important; }
-body.modo-movil #btn-inventario-movil{ top: 10px !important; left: 98px !important; }
+body.modo-movil #dragon-hud-bar      { top: 10px !important; left: 65px !important; width: 80px !important; height: 44px !important; }
+body.modo-movil #btn-fullscreen-movil{ top: 10px !important; left: 150px !important; }
+body.modo-movil #btn-inventario-movil{ top: 10px !important; left: 195px !important; }
 
 /* Posiciones: fila inferior (Pilares, Liga) */
 body.modo-movil #btn-pilares-hud     { top: 54px !important; left: 10px !important; }
@@ -384,17 +385,17 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
 
 <div id="stats-container" style="position:fixed;bottom:15px;left:50%;transform:translateX(-50%);display:none;gap:25px;align-items:center;z-index:10000;"><span id="puntos-disponibles" hidden>5</span><span id="puntos-especialidad" hidden>0</span><div class="orb-wrapper"><div id="hp-orb" class="orb-container"><div id="hp-fill-vertical" class="orb-fill"></div><div id="hp-orb-sprite" class="orb-sprite"></div><div class="orb-text"><span id="hp-text-inline">500</span></div></div><div id="hp-angel" class="orb-angel"></div></div><div style="display:flex;flex-direction:column;align-items:center;gap:5px;"><div id="exp-bar-container"><div id="exp-bar-fill"></div></div><div style="color:#fff;font-size:8px;">EXP: <span id="exp-bar-text">0/100</span></div></div><div class="orb-wrapper"><div id="mana-orb" class="orb-container" style="overflow:hidden;"><div id="mana-fill-vertical" class="orb-fill" style="position:absolute;top:0;left:0;width:50%;height:100%;background-color:blue;"></div><div id="aguante-fill-vertical" class="orb-fill" style="position:absolute;top:0;left:50%;width:50%;height:100%;background-color:green;display:none;"></div><div id="mana-orb-sprite" class="orb-sprite"></div><div class="orb-text"><span id="mana-text-inline">100</span></div></div><div id="mana-angel" class="orb-angel"></div></div></div>
 <div id="skills-bar"></div>
-<div id="dragon-hud-bar" style="display:none;">
-    <div class="dragon-nivel" id="dragon-hud-nivel">Nv.1</div>
-    <div class="dragon-hp-container">
-        <div class="dragon-hp-fill" id="dragon-hud-hp-fill" style="width:100%;"></div>
-        <div class="dragon-hp-text" id="dragon-hud-hp-text">500/500</div>
-    </div>
-</div>
 <div id="btn-attack" style="position:fixed!important;bottom:20px!important;right:20px!important;left:auto!important;transform:none!important;width:70px;height:70px;border-radius:50%;background:rgba(0,0,0,0.75);border:2px solid #fff;cursor:pointer;z-index:999999;align-items:center;justify-content:center;background-image:url('iconos/ataque_boton.png');background-size:60%;background-repeat:no-repeat;background-position:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;"></div>
 <div id="team-icon" style="display:none; position:fixed; top:10px; left:10px; width:50px; height:50px; background:rgba(0,0,0,0.75); border:2px solid #ffffff; border-radius:8px; cursor:pointer; z-index:999999; align-items:center; justify-content:center; background-image:url('iconos/team_boton.png'); background-size:70%; background-repeat:no-repeat; background-position:center; -webkit-tap-highlight-color:transparent;" onclick="toggleTeam()"><span id="team-dot" style="display:none; position:absolute; top:-5px; right:-5px; width:12px; height:12px; background:red; border-radius:50%;"></span></div>
-<div id="btn-inventario-movil" onclick="toggleInventario()" style="display:none; position:fixed; top:15px; left:130px; width:50px; height:50px; background-color:rgba(0,0,0,0.75); border:2px solid #fff; border-radius:8px; cursor:pointer; z-index:999999; background-image:url('iconos/inventario.png'); background-size:80%; background-repeat:no-repeat; background-position:center; -webkit-tap-highlight-color:transparent;"></div>
-<div id="btn-fullscreen-movil" onclick="toggleFullscreen()" style="display:none; position:fixed; top:15px; left:75px; width:50px; height:50px; background:rgba(0,0,0,0.75); border:2px solid #fff; border-radius:8px; cursor:pointer; z-index:999999; align-items:center; justify-content:center; font-size:26px; color:#fff; -webkit-tap-highlight-color:transparent;">⛶</div>
+<div id="dragon-hud-bar" style="display:none; position:fixed; top:10px; left:65px; width:100px; height:50px; background:rgba(0,0,0,0.75); border:2px solid #ff4444; border-radius:8px; z-index:999999; flex-direction:column; align-items:center; justify-content:center; gap:2px; pointer-events:none;">
+    <div class="dragon-nivel" id="dragon-hud-nivel" style="font-size:10px; color:#ffdd88; font-family:monospace; text-shadow:1px 1px 0 #000; font-weight:bold;">Nv.1</div>
+    <div class="dragon-hp-container" style="width:80px; height:12px; background:rgba(0,0,0,0.7); border:1px solid #ff4444; border-radius:2px; overflow:hidden; position:relative;">
+        <div class="dragon-hp-fill" id="dragon-hud-hp-fill" style="height:100%; background:linear-gradient(90deg, #ff2222, #ff6666); transition:width 0.3s; width:100%;"></div>
+        <div class="dragon-hp-text" id="dragon-hud-hp-text" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:8px; color:#fff; font-family:monospace; text-shadow:1px 1px 0 #000; font-weight:bold;">500/500</div>
+    </div>
+</div>
+<div id="btn-fullscreen-movil" onclick="toggleFullscreen()" style="display:none; position:fixed; top:15px; left:170px; width:50px; height:50px; background:rgba(0,0,0,0.75); border:2px solid #fff; border-radius:8px; cursor:pointer; z-index:999999; align-items:center; justify-content:center; font-size:26px; color:#fff; -webkit-tap-highlight-color:transparent;">⛶</div>
+<div id="btn-inventario-movil" onclick="toggleInventario()" style="display:none; position:fixed; top:15px; left:225px; width:50px; height:50px; background-color:rgba(0,0,0,0.75); border:2px solid #fff; border-radius:8px; cursor:pointer; z-index:999999; background-image:url('iconos/inventario.png'); background-size:80%; background-repeat:no-repeat; background-position:center; -webkit-tap-highlight-color:transparent;"></div>
 <!-- BOTÓN PILARES (HUD) -->
 <div id="btn-pilares-hud" onclick="togglePilares()" style="display:none; position:fixed; top:75px; left:15px; width:50px; height:50px; background-color:rgba(0,0,0,0.75); border:2px solid #ffffff; border-radius:8px; cursor:pointer; z-index:999999; background-image:url('iconos/pilar_boton.png'); background-size:70%; background-repeat:no-repeat; background-position:center; -webkit-tap-highlight-color:transparent;" title="Pilares"></div>
 <!-- BOTÓN LIGA (HUD) -->
