@@ -4393,41 +4393,37 @@ function explosionMuerteJugador(escena, sp, x, y) {
     if (sp.anims && sp.anims.isPlaying) sp.anims.stop();
     if (sp.body) sp.body.enable = false;
 
-    // 1) CHOQUE INICIAL: destello de luz + onda expansiva
-    const destello = escena.add.circle(centroX, centroY, 5, 0xffffff, 0.9).setDepth(9500);
-    escena.tweens.add({
-        targets: destello,
-        radius: 90, alpha: 0, scaleX: 2, scaleY: 0.4,
-        duration: 300, ease: 'Cubic.easeOut',
-        onComplete: () => destello.destroy()
-    });
-    const onda = escena.add.circle(centroX, centroY, 10, 0xff2222, 0.5).setDepth(9499);
-    escena.tweens.add({
-        targets: onda,
-        radius: 110, alpha: 0,
-        duration: 400, ease: 'Quad.easeOut',
-        onComplete: () => onda.destroy()
-    });
+    // 1) CHOQUE INICIAL pixelado: cuadrados blancos que parpadean y se apagan
+    for (let i = 0; i < 6; i++) {
+        const s = 16 - i * 2.5 + Math.random() * 4;
+        const f = escena.add.rectangle(centroX, centroY, s, s, 0xffffff, 0.85 - i * 0.13).setDepth(9500);
+        escena.tweens.add({
+            targets: f,
+            alpha: 0, scale: 1.5,
+            duration: 140 + i * 55, ease: 'Quad.easeOut',
+            onComplete: () => f.destroy()
+        });
+    }
 
-    // 2a) NIEBLA DE SANGRE: spray fino y rápido que se desvanece (muchas partículas chicas)
-    const numNiebla = 35 + Math.floor(Math.random() * 15);
+    // 2a) SANGRE PIXELADA FINA: chorros de cuadrados rojos chicos que se apagan rápido
+    const coloresSangre = [0x7a0e0e, 0x8f1414, 0x6b0d0d, 0x5c0b0b, 0xa01818];
+    const numNiebla = 40 + Math.floor(Math.random() * 15);
     for (let i = 0; i < numNiebla; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const vel = 180 + Math.random() * 380;
-        const vx = Math.cos(ang) * vel;
-        const vy = Math.sin(ang) * vel - 120;
-        const gota = escena.add.circle(
-            centroX + (Math.random() - 0.5) * 14,
-            centroY + (Math.random() - 0.5) * 14,
-            1 + Math.random() * 2.2,
-            Math.random() < 0.3 ? 0x8f1414 : 0x7a0e0e,
-            0.55 + Math.random() * 0.25
+        const vel = 70 + Math.random() * 200;
+        const size = [2, 2, 3, 3, 4][Math.floor(Math.random() * 5)];
+        const gota = escena.add.rectangle(
+            Math.round(centroX + (Math.random() - 0.5) * 12),
+            Math.round(centroY + (Math.random() - 0.5) * 12),
+            size, size,
+            coloresSangre[Math.floor(Math.random() * coloresSangre.length)],
+            0.8
         ).setDepth(8998);
-        const dur = 280 + Math.random() * 220;
+        const dur = 240 + Math.random() * 200;
         escena.tweens.add({
             targets: gota,
-            x: gota.x + vx * dur / 1000,
-            y: gota.y + vy * dur / 1000 + 60,
+            x: centroX + Math.cos(ang) * vel * dur / 1000,
+            y: centroY + (Math.sin(ang) * vel - 80) * dur / 1000 + 70,
             alpha: 0,
             duration: dur,
             ease: 'Quad.easeOut',
@@ -4435,156 +4431,109 @@ function explosionMuerteJugador(escena, sp, x, y) {
         });
     }
 
-    // 2b) GOTAS DE SANGRE PESADAS: menos, más grandes, con arco de gravedad
-    const numSangre = 30 + Math.floor(Math.random() * 15);
+    // 2b) GOTAS DE SANGRE PESADAS: cuadrados más grandes con arco de gravedad
+    const numSangre = 28 + Math.floor(Math.random() * 14);
     for (let i = 0; i < numSangre; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const vel = 100 + Math.random() * 300;
-        const vx = Math.cos(ang) * vel;
-        const vy = Math.sin(ang) * vel - 140; // sesgo fuerte hacia arriba
-        const tam = 2.5 + Math.random() * 4.5;
-        const tono = [0x7a0e0e, 0x6b0d0d, 0x8f1414, 0x5c0b0b][Math.floor(Math.random() * 4)];
-        const gota = escena.add.circle(centroX, centroY, tam, tono, 0.9).setDepth(8999);
-        const durVuelo = 320 + Math.random() * 260;
-        const distX = vx * durVuelo / 1000;
-        const distY = vy * durVuelo / 1000 + 160; // +gravedad
+        const vel = 80 + Math.random() * 190;
+        const size = [3, 4, 4, 5, 6, 7][Math.floor(Math.random() * 6)];
+        const tono = coloresSangre[Math.floor(Math.random() * coloresSangre.length)];
+        const gota = escena.add.rectangle(Math.round(centroX), Math.round(centroY), size, size, tono, 0.9).setDepth(8999);
+        const durVuelo = 300 + Math.random() * 240;
+        const distX = Math.cos(ang) * vel * durVuelo / 1000;
+        const distY = (Math.sin(ang) * vel - 110) * durVuelo / 1000 + 120;
         escena.tweens.add({
             targets: gota,
             x: centroX + distX,
             y: centroY + distY,
-            alpha: 0.9,
-            duration: durVuelo,
+            alpha: 0,
+            duration: durVuelo + 140,
             ease: 'Quad.easeIn',
             onComplete: () => {
-                // Al "caer" queda una mancha pequeña en el suelo por un momento
-                const mancha = escena.add.circle(gota.x, y + 5, tam * 0.9, tono, 0.35).setDepth(y - 1);
-                escena.tweens.add({ targets: mancha, alpha: 0.18, scaleX: 1.6, duration: 2500, ease: 'Sine.easeOut', onComplete: () => mancha.destroy() });
+                // Mancha pixel en el suelo donde "cae" la gota
+                const mancha = escena.add.rectangle(Math.round(gota.x), y + 5, size + 2, size, tono, 0.35).setDepth(y - 1);
+                escena.tweens.add({ targets: mancha, alpha: 0.16, duration: 2200, ease: 'Sine.easeOut', onComplete: () => mancha.destroy() });
                 gota.destroy();
             }
         });
-        // Estirar la gota en dirección de movimiento (efecto de salpicadura)
-        gota.setScale(1, 1 + Math.random() * 1.8);
     }
 
-    // 3) TROZOS DE CARNE: elipses orgánicas con tonos de músculo/grasa que rotan y caen
-    const coloresCarne = [0x9c1c1c, 0x7a1414, 0xb03030, 0x6e3b2a, 0x8f2f2f, 0x5c2a1e];
-    const numCarne = 16 + Math.floor(Math.random() * 8);
+    // 3) CARNE PIXELADA: cuadrados de tonos carne/grasa de tamaños variados
+    const coloresCarne = [0x9c1c1c, 0x7a1414, 0xb03030, 0x6e3b2a, 0x8f2f2f, 0x5c2a1e, 0xc9a08a, 0xd9b8a0];
+    const numCarne = 20 + Math.floor(Math.random() * 8);
     for (let i = 0; i < numCarne; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const vel = 70 + Math.random() * 240;
-        const vx = Math.cos(ang) * vel;
-        const vy = Math.sin(ang) * vel - 80;
-        const w = 5 + Math.random() * 12;
-        const h = 3.5 + Math.random() * 8;
-        const trozo = escena.add.ellipse(centroX, centroY, w, h, coloresCarne[Math.floor(Math.random() * coloresCarne.length)], 0.92)
-            .setDepth(9000)
-            .setRotation(Math.random() * Math.PI * 2);
-        const durVuelo = 400 + Math.random() * 320;
-        const distX = vx * durVuelo / 1000;
-        const distY = vy * durVuelo / 1000 + 170; // gravedad fuerte en carne
+        const vel = 60 + Math.random() * 170;
+        const size = [3, 4, 4, 5, 6, 7, 8, 9][Math.floor(Math.random() * 8)];
+        const trozo = escena.add.rectangle(Math.round(centroX), Math.round(centroY), size, size, coloresCarne[Math.floor(Math.random() * coloresCarne.length)], 0.95).setDepth(9000);
+        const dur = 340 + Math.random() * 300;
         escena.tweens.add({
             targets: trozo,
-            x: centroX + distX,
-            y: centroY + distY,
-            rotation: trozo.rotation + (Math.random() - 0.5) * 7,
-            alpha: 0.85,
-            duration: durVuelo + 300,
+            x: centroX + Math.cos(ang) * vel * dur / 1000,
+            y: centroY + (Math.sin(ang) * vel - 90) * dur / 1000 + 120,
+            alpha: 0,
+            duration: dur + 220,
             ease: 'Quad.easeIn',
             onComplete: () => trozo.destroy()
         });
     }
 
-    // 3b) GRASA Y TELIDO: partículas pálidas pequeñas que acompañan la carne
-    const numGrasa = 10 + Math.floor(Math.random() * 6);
-    for (let i = 0; i < numGrasa; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const vel = 60 + Math.random() * 200;
-        const vx = Math.cos(ang) * vel;
-        const vy = Math.sin(ang) * vel - 70;
-        const g = escena.add.circle(centroX, centroY, 1.5 + Math.random() * 2.5, 0xd9b8a0, 0.75).setDepth(8999);
-        const dur = 380 + Math.random() * 280;
-        escena.tweens.add({
-            targets: g,
-            x: centroX + vx * dur / 1000,
-            y: centroY + vy * dur / 1000 + 150,
-            alpha: 0,
-            duration: dur + 200,
-            ease: 'Quad.easeIn',
-            onComplete: () => g.destroy()
-        });
-    }
-
-    // 4) FRAGMENTOS DE HUESO: blanquecinos con algo de rotación caótica
-    const numHuesos = 7 + Math.floor(Math.random() * 4);
+    // 4) HUESOS PIXEL: rectángulos pequeños blanquecinos estilo pixel-art
+    const numHuesos = 6 + Math.floor(Math.random() * 4);
     for (let i = 0; i < numHuesos; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const vel = 90 + Math.random() * 210;
-        const vx = Math.cos(ang) * vel;
-        const vy = Math.sin(ang) * vel - 110;
+        const vel = 60 + Math.random() * 160;
+        const len = 6 + Math.random() * 8;
         const hueso = escena.add.rectangle(
-            centroX, centroY,
-            6 + Math.random() * 10,
-            2 + Math.random() * 2.5,
-            Math.random() < 0.25 ? 0xc8c0b0 : 0xd8d0c0,
+            Math.round(centroX), Math.round(centroY),
+            Math.round(len), 3,
+            Math.random() < 0.3 ? 0xc8c0b0 : 0xd8d0c0,
             0.9
         ).setDepth(9001).setRotation(Math.random() * Math.PI);
-        const durVuelo = 430 + Math.random() * 260;
-        const distX = vx * durVuelo / 1000;
-        const distY = vy * durVuelo / 1000 + 110;
+        const dur = 360 + Math.random() * 240;
         escena.tweens.add({
             targets: hueso,
-            x: centroX + distX,
-            y: centroY + distY,
-            rotation: hueso.rotation + (Math.random() - 0.5) * 12,
-            alpha: 0.5,
-            duration: durVuelo + 320,
+            x: centroX + Math.cos(ang) * vel * dur / 1000,
+            y: centroY + (Math.sin(ang) * vel - 80) * dur / 1000 + 100,
+            rotation: hueso.rotation + (Math.random() - 0.5) * 5,
+            alpha: 0,
+            duration: dur + 260,
             ease: 'Quad.easeIn',
             onComplete: () => hueso.destroy()
         });
     }
 
-    // 5) CHARCO DE SANGRE GRANDE donde explotó + restos de carne en el suelo
-    escena.time.delayedCall(250, () => {
-        const pr = escena.add.ellipse(centroX, y + 5, 25, 14, 0x6b0d0d, 0).setDepth(y - 1);
-        escena.tweens.add({ targets: pr, alpha: 0.55, scaleX: 8 + Math.random() * 3, scaleY: 4 + Math.random() * 1.5, duration: 4000, ease: 'Sine.easeOut' });
-        // Salpicaduras secundarias del charco
-        for (let i = 0; i < 10; i++) {
-            const pr2 = escena.add.ellipse(
-                centroX + (Math.random() - 0.5) * 110,
-                y + 6 + Math.random() * 6,
-                8 + Math.random() * 9,
-                4 + Math.random() * 3,
-                0x5c0b0b, 0
+    // 5) CHARCO + salpicaduras PIXEL en el suelo (chicas, cuadradas)
+    escena.time.delayedCall(200, () => {
+        // Charco central más chico
+        const pr = escena.add.ellipse(centroX, y + 5, 18, 9, 0x6b0d0d, 0).setDepth(y - 1);
+        escena.tweens.add({ targets: pr, alpha: 0.45, scaleX: 4 + Math.random() * 2, scaleY: 2.5 + Math.random(), duration: 3200, ease: 'Sine.easeOut' });
+        // Manchas de sangre pixeladas alrededor (cuadrados que quedan un rato)
+        const numManchas = 10 + Math.floor(Math.random() * 6);
+        for (let i = 0; i < numManchas; i++) {
+            const s = 2 + Math.random() * 4;
+            const mancha = escena.add.rectangle(
+                Math.round(centroX + (Math.random() - 0.5) * 60),
+                Math.round(y + 4 + Math.random() * 6),
+                Math.round(s), Math.round(s),
+                [0x7a0e0e, 0x6b0d0d, 0x5c0b0b, 0x8f1414][Math.floor(Math.random() * 4)],
+                0
             ).setDepth(y - 1);
-            escena.tweens.add({
-                targets: pr2,
-                alpha: 0.3,
-                scaleX: 3 + Math.random() * 2,
-                scaleY: 1.5 + Math.random(),
-                duration: 3500 + Math.random() * 1500,
-                ease: 'Sine.easeOut',
-                delay: 150 + Math.random() * 400
-            });
+            escena.tweens.add({ targets: mancha, alpha: 0.38, duration: 500, ease: 'Sine.easeOut' });
+            escena.tweens.add({ targets: mancha, alpha: 0.15, duration: 4500, delay: 1000, ease: 'Sine.easeOut', onComplete: () => mancha.destroy() });
         }
-        // Restos de carne que quedan en el suelo un rato antes de desaparecer
-        const numRestos = 4 + Math.floor(Math.random() * 3);
+        // Restos de carne pixel en el suelo
+        const numRestos = 3 + Math.floor(Math.random() * 3);
         for (let i = 0; i < numRestos; i++) {
-            const resto = escena.add.ellipse(
-                centroX + (Math.random() - 0.5) * 70,
-                y + 5 + Math.random() * 5,
-                5 + Math.random() * 7,
-                3 + Math.random() * 4,
+            const size = 4 + Math.random() * 5;
+            const resto = escena.add.rectangle(
+                Math.round(centroX + (Math.random() - 0.5) * 45),
+                Math.round(y + 5 + Math.random() * 4),
+                Math.round(size), Math.round(size),
                 coloresCarne[Math.floor(Math.random() * coloresCarne.length)],
-                0.85
-            ).setDepth(y - 1).setRotation(Math.random() * Math.PI);
-            escena.tweens.add({
-                targets: resto,
-                alpha: 0.5,
-                duration: 6000 + Math.random() * 3000,
-                delay: 300 + Math.random() * 600,
-                ease: 'Sine.easeOut',
-                onComplete: () => resto.destroy()
-            });
+                0.9
+            ).setDepth(y - 1);
+            escena.tweens.add({ targets: resto, alpha: 0.4, duration: 5500 + Math.random() * 2500, delay: 400, onComplete: () => resto.destroy() });
         }
     });
 }
