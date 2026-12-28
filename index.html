@@ -2696,11 +2696,31 @@ function esClaseFisica(nombre) {
     const n = (nombre || '').toString().toUpperCase();
     return n === 'CABALLERO' || n === 'BARBARO' || n === 'WARRIOR' || n === 'CAZADOR' || n === 'ARQUERO';
 }
+// ═══ ATENUACIÓN POR DISTANCIA: los sonidos se pierden a medida que te alejás ═══
+const SONIDO_DISTANCIA_PLENA = 160;   // a esta distancia o menos: volumen completo
+const SONIDO_DISTANCIA_MAX = 850;     // a esta distancia o más: silencio total
+function factorVolumenSonidoDistancia(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return 1;
+    const pos = (typeof posicionCombateActual === 'function') ? posicionCombateActual() : null;
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return 1;
+    const dist = Math.hypot(x - pos.x, y - pos.y);
+    if (dist <= SONIDO_DISTANCIA_PLENA) return 1;
+    if (dist >= SONIDO_DISTANCIA_MAX) return 0;
+    const t = (dist - SONIDO_DISTANCIA_PLENA) / (SONIDO_DISTANCIA_MAX - SONIDO_DISTANCIA_PLENA);
+    return Math.pow(1 - t, 1.7); // caída pronunciada: se desvanece rápido
+}
+function volumenSonidoEnPosicion(x, y, volumenBase) {
+    const base = (volumenBase !== null && volumenBase !== undefined) ? volumenBase : window.volumenFX;
+    return Math.min(1, base * factorVolumenSonidoDistancia(x, y));
+}
 // Sonido de muerte intercalando las 2 variantes según la clase
-function reproducirSonidoMuerte(claseONombre, volumen = null) {
+// Si se pasa x,y (posición del evento) el volumen se atenúa según la distancia al jugador
+function reproducirSonidoMuerte(claseONombre, volumen = null, x = null, y = null) {
     const magica = esClaseMagica(claseONombre) || claseONombre === 'clerigo';
     const opciones = magica ? ['muerteClasesMagicas', 'muerteClasesMagicas2'] : ['muerteClasesFisicas', 'muerteClasesFisicas2'];
-    reproducirSonidoKey(opciones[Math.floor(Math.random() * opciones.length)], volumen);
+    const vol = (x !== null && y !== null) ? volumenSonidoEnPosicion(x, y, volumen) : volumen;
+    if (vol !== null && vol <= 0.01) return; // demasiado lejos: ni se reproduce
+    reproducirSonidoKey(opciones[Math.floor(Math.random() * opciones.length)], vol);
 }
 function toggleFullscreen() {
     const doc = document.documentElement;
@@ -4419,7 +4439,10 @@ function explosionMuerteJugador(escena, sp, x, y) {
         else if (sp.pClassName) claseSp = sp.pClassName;
         else if (sp.pClass) claseSp = sp.pClass;
         else if (sp.prefijoAnim) claseSp = sp.prefijoAnim;
-        if (esClaseFisica(claseSp)) reproducirSonidoKey('muerteExplosionFisica', window.volumenFX);
+        if (esClaseFisica(claseSp)) {
+            const volExplosion = volumenSonidoEnPosicion(x, y, window.volumenFX);
+            if (volExplosion > 0.01) reproducirSonidoKey('muerteExplosionFisica', volExplosion);
+        }
     } catch (e) {}
 
     // 1) CHOQUE INICIAL pixelado: cuadrados blancos que parpadean y se apagan
@@ -5634,6 +5657,8 @@ function matarJugadorRemotoNevado(escena, data) {
         mostrarCadaverJugadorNevado(jugador);
     }
     efectoMuerteJugador(escena, jugador, jugador.x, jugador.y, data.esLetalOCritica || false);
+    // Sonido de muerte según su clase real, atenuado por distancia al jugador local
+    reproducirSonidoMuerte(jugador.className || jugador.pClass, null, jugador.x, jugador.y);
 }
 
 function revivirJugadorRemotoNevado(escena, data) {
@@ -17149,8 +17174,8 @@ socket.on('playerDeath', (data) => {
             
             // ═══ FIX: NO ocultar, dejar visible como cadáver ═══
             efectoMuerteJugador(currentScene, other, other.x, other.y, data.esLetalOCritica || false);
-            // Sonido de muerte del jugador remoto según su clase (intercalando variantes)
-            if (!enMapaNevado) reproducirSonidoMuerte(other.pClass, window.volumenFX);
+            // Sonido de muerte del jugador remoto según su clase (intercalando variantes), atenuado por distancia
+            if (!enMapaNevado) reproducirSonidoMuerte(other.pClass, window.volumenFX, other.x, other.y);
             other.once('animationcomplete', () => {
                 if (!other || !other.active) return;
                 if (other._respawnLlegado) return;   // FIX: ya revivió, no crear cadáver
@@ -21822,9 +21847,9 @@ candidatos.forEach(a => {
       } else {
         console.warn('[GUARDIA DEATH] No existe animacion die para', prefijoDie, 'dir:', dirLetra, '| probadas:', posiblesKeys.join(', '));
       }
-      // Sonido de muerte segun el tipo de guardia (mismo que usan los jugadores de cada clase), intercalando variantes
+      // Sonido de muerte segun el tipo de guardia (mismo que usan los jugadores de cada clase), intercalando variantes y atenuado por distancia
       if (currentScene.sound && !enMapaNevado) {
-        reproducirSonidoMuerte(g.tipoGuardia, window.volumenFX);
+        reproducirSonidoMuerte(g.tipoGuardia, window.volumenFX, g.x, g.y);
       }
       // Muerte violenta igual que el jugador: sangre + el cuerpo se arrastra por el suelo
       if (g.active) { g.lastDir = dirLetra; efectoMuerteJugador(currentScene, g, g.x, g.y, true); }
@@ -22047,7 +22072,8 @@ function _registrarHandlers(){
         var ahoraHurtG = Date.now();
         if (!window._ultimoHurtGuardia || ahoraHurtG - window._ultimoHurtGuardia > 350) {
           window._ultimoHurtGuardia = ahoraHurtG;
-          reproducirSonidoKey('hurtClasesMagicas', Math.min(1, window.volumenFX * 1.1));
+          const volHurtG = volumenSonidoEnPosicion(g.x, g.y, Math.min(1, window.volumenFX * 1.1));
+          if (volHurtG > 0.01) reproducirSonidoKey('hurtClasesMagicas', volHurtG);
         }
       }
     });
