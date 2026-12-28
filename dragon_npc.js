@@ -997,6 +997,8 @@ function lanzarConoFuegoDragon(d, objetivo) {
 function intentarConoFuegoDragon(d, objetivo, dd) {
     const C = CONFIG_DRAGON;
     if ((d.nivel || 1) < C.NIVEL_CONO) return false;
+    // El cono de fuego SOLO se usa en el suelo — nunca desde el cielo/parábola/dash
+    if (d.volando || d.enParabola || d.enDash || d.enLevante) return false;
     if ((d.conoCooldown || 0) > 0) return false;
     if (dd > C.CONO_LARGO + 60 || dd < C.RANGO_FUEGO_MIN) return false;
     if (Math.random() >= C.CONO_CHANCE) return false;

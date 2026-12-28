@@ -4809,23 +4809,39 @@ function registrarEventosDragon() {
         const dirCono = datos.dir || 'Abajo';
         const spConoDepth = (d && d._visual && d._visual.sprite && d._visual.sprite.active)
             ? d._visual.sprite.depth : (datos.y || 0);
-        // ═══ CONO como sprite Phaser (NO OpenVFX): el overlay WebGL siempre queda
-        // ENCIMA del juego y el fuego tapaba al dragón. Con sprite + depth = boca-1
-        // el dragón SIEMPRE se superpone a la base del cono — el fuego sale de su boca.
+        // ═══ ALIENTO REAL OpenVFX: fire.flamethrower variante dragon, desde la boca ═══
+        let handleVfx = null;
+        if (window._openVfxHost && window.OpenVFX && OpenVFX.EFFECTS) {
+            try {
+                const fireEl = (OpenVFX.ELEMENTS || []).find(t => t.id === 'fire') || null;
+                handleVfx = window._openVfxHost.vfx.play('fire.flamethrower', {
+                    x: boca.x, y: boca.y,
+                    target: [tx, ty],
+                    variant: 'dragon',
+                    element: fireEl,
+                    scale: 2.2,
+                    // Chorro continuo y fluido: pocas puffs grandes y suaves, poco humo/brasas
+                    params: { cone: 0.36, range: 5.0, density: 38, puffSize: 1.35, turbulence: 0.7, embers: 10, smoke: 6, rise: 1.6, pilot: 1.2 }
+                });
+            } catch (errVfx) { console.warn('[OpenVFX] play falló:', errVfx); handleVfx = null; }
+        }
+        if (d) d._conoHandle = handleVfx; // para re-apuntar con dragonConoAim
+        // Fallback: sprite sheet toon si OpenVFX no está disponible (queda detrás del dragón)
         let jet = null;
-        const angCardinal = { 'Derecha': 0, 'Abajo': Math.PI / 2, 'Izquierda': Math.PI, 'Arriba': -Math.PI / 2 }[dirCono] ?? Math.atan2(ty - boca.y, tx - boca.x);
-        if (escena.textures.exists('flamethrower_toon')) {
-            jet = escena.add.sprite(boca.x, boca.y, 'flamethrower_toon', 0)
-                .setOrigin(34 / 192, 109 / 192)
-                .setRotation(angCardinal)
-                .setScale(2.1)
-                .setDepth(spConoDepth - 1);   // un pelo detrás del dragón → él siempre encima
-            jet.play('flamethrower_cono');
-        } else {
-            // Fallback mínimo si falta el sheet
-            jet = escena.add.sprite(boca.x, boca.y, 'flame_sprite')
-                .setScale(2.2).setDepth(spConoDepth - 1)
-                .setRotation(angCardinal).play('fireball_anim');
+        if (!handleVfx) {
+            const angCardinal = { 'Derecha': 0, 'Abajo': Math.PI / 2, 'Izquierda': Math.PI, 'Arriba': -Math.PI / 2 }[dirCono] ?? Math.atan2(ty - boca.y, tx - boca.x);
+            if (escena.textures.exists('flamethrower_toon')) {
+                jet = escena.add.sprite(boca.x, boca.y, 'flamethrower_toon', 0)
+                    .setOrigin(34 / 192, 109 / 192)
+                    .setRotation(angCardinal)
+                    .setScale(2.1)
+                    .setDepth(spConoDepth - 1);   // un pelo detrás del dragón → él siempre encima
+                jet.play('flamethrower_cono');
+            } else {
+                jet = escena.add.sprite(boca.x, boca.y, 'flame_sprite')
+                    .setScale(2.2).setDepth(spConoDepth - 1)
+                    .setRotation(angCardinal).play('fireball_anim');
+            }
         }
         // Glow persistente en la boca durante todo el aliento (también detrás del dragón)
         asegurarTexturaResplandorFuego(escena);
@@ -4834,6 +4850,7 @@ function registrarEventosDragon() {
         escena.tweens.add({ targets: glowCono, alpha: 0, scale: 0.3, duration: 450, delay: dur - 450, onComplete: () => { if (glowCono.active) glowCono.destroy(); } });
         // Al terminar: corta el aliento y hay un pulso de impacto en la zona
         escena.time.delayedCall(dur, () => {
+            if (handleVfx) { try { handleVfx.stop(); } catch (e) {} }
             if (d) d._conoHandle = null;
             if (jet && jet.active) {
                 escena.tweens.add({ targets: jet, alpha: 0, scale: 2.1 * 0.7, duration: 350, onComplete: () => { if (jet.active) jet.destroy(); } });
@@ -4841,7 +4858,12 @@ function registrarEventosDragon() {
             pulsoLuzImpactoFuego(escena, tx, ty, 1.4, 0.55);
         });
     });
-    // (El cono ya no usa OpenVFX: el overlay siempre tapaba al dragón. dragonConoAim queda por compatibilidad.)
+    // Re-apuntar el aliento OpenVFX al cardinal actual (el server lo snap-ea a 4 direcciones)
+    socket.on('dragonConoAim', (datos) => {
+        const d = dragonesCliente.get(datos.id);
+        const h = d && d._conoHandle;
+        if (h && h.aim) { try { h.aim(datos.x, datos.y); } catch (e) {} }
+    });
     socket.on('dragonFireballHit', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
