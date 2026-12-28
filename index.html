@@ -14021,7 +14021,7 @@ for (let i = 1; i <= 9; i++) {
         const nfolder = necroAnimMap[animKey];
         const ndirRaw = necroDirMap[dir];
         const ndir = (nfolder === 'ATTACK' || nfolder === 'FALL') ? ndirRaw.toUpperCase() : ndirRaw;
-        const idxs = cfg[ndir];
+        const idxs = cfg[ndirRaw];
         const total = magoFramesPorAnim[anim];
         for (let i = 0; i < total; i++) {
           const src = necroRev[animKey] ? idxs[total - 1 - i] : idxs[i];
