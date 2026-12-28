@@ -11678,37 +11678,6 @@ function crearTextoDmg(esc, x, y, txt, col, sz, esCritico, prioritario) {
     } });
 }
 
-// Texto de EXP que sale despedido hacia atrás (dirección opuesta al daño)
-function crearTextoExpDespedido(esc, x, y, txt, col, sz, dirX, dirY, esCritico) {
-    if (!esc) return;
-    if (!window._textosActivos) window._textosActivos = 0;
-    if (window._textosActivos > 30) return;
-    window._textosActivos++;
-    var textoMostrar = txt; var num = parseInt(txt);
-    if (!isNaN(num)) { textoMostrar = Math.floor(num).toString(); }
-    var colFinal = col || '#88ddff';
-    var tamFinal = sz || '11px';
-    // Dirección opuesta al daño (hacia atrás)
-    var dx = dirX || 0;
-    var dy = dirY || -1; // por defecto hacia arriba
-    var distancia = 80 + Math.random() * 40;
-    var duracion = 800 + Math.random() * 200;
-    var t = esc.add.text(x, y, textoMostrar, { fontSize: tamFinal, fill: colFinal, fontStyle: 'bold', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(9999);
-    // Animación: sale despedido hacia atrás con arco
-    esc.tweens.add({ 
-        targets: t, 
-        x: x + dx * distancia, 
-        y: y + dy * distancia - 30, // arco hacia arriba
-        alpha: 0, 
-        duration: duracion, 
-        ease: 'Quad.easeOut',
-        onComplete: function() {
-            window._textosActivos--;
-            if (t && t.destroy) t.destroy();
-        } 
-    });
-}
-
 function crearBarraEnemigo(id, x, y, hp, maxHp, esDemonlord = false) {
     if (!currentScene) return;
     if (enemyHealthBars[id]) { enemyHealthBars[id].barra.destroy(); enemyHealthBars[id].fondo.destroy(); }
@@ -18465,16 +18434,9 @@ socket.on('esqueletoAttackAnim', (data) => {
             crearMonedaSuelo(data.x, data.y, Math.floor(Math.random() * 10) + 5);
         }
 
-        // Mostrar texto de EXP despedido hacia atrás (solo si el jugador fue atacante y no lo mató un guardia)
+        // Mostrar texto de EXP como los textos de daño: sube derecho, sin salir despedido
         if (currentScene && !data.porGuardia && data.exp && data.exp > 0 && Array.isArray(data.attackers) && data.attackers.includes(socket.id)) {
-            // Calcular dirección opuesta al daño (usando la dirección del esqueleto como referencia)
-            const dirLetra = data.dir || 'Abajo';
-            let dirX = 0, dirY = -1;
-            if (dirLetra === 'Derecha') { dirX = -1; dirY = 0; }
-            else if (dirLetra === 'Izquierda') { dirX = 1; dirY = 0; }
-            else if (dirLetra === 'Arriba') { dirX = 0; dirY = 1; }
-            else { dirX = 0; dirY = -1; }
-            crearTextoExpDespedido(currentScene, data.x, data.y - 40, `+${data.exp} EXP`, '#88ddff', '11px', dirX, dirY, false);
+            crearTextoDmg(currentScene, data.x, data.y - 40, `+${data.exp} EXP`, '#88ddff', '11px');
         }
 
         // Animación de muerte del esqueleto (sin cambios)
