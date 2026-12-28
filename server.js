@@ -139,7 +139,7 @@ const CONFIG = {
         cazador: { fuerza: 10, defensaFisica: 0, defensaMagica: 0, agilidad: 8, vitalidad: 10, attackSpeed: 1.0, baseDamage: 50, mana: 60, velocidad: 110 },
         mago: { fuerza: 5, defensaFisica: 0, defensaMagica: 40, agilidad: 7, vitalidad: 8, attackSpeed: 0.7, baseDamage: 35, mana: 150, velocidad: 100 },
         necromancer: { fuerza: 5, defensaFisica: 0, defensaMagica: 40, agilidad: 7, vitalidad: 10, attackSpeed: 0.7, baseDamage: 35, mana: 150, velocidad: 100 },
-        clerigo: { fuerza: 8, defensaFisica: 12, defensaMagica: 30, agilidad: 6, vitalidad: 12, attackSpeed: 0.8, baseDamage: 40, mana: 120, velocidad: 95 },
+        clerigo: { fuerza: 8, defensaFisica: 0, defensaMagica: 30, agilidad: 6, vitalidad: 12, attackSpeed: 0.8, baseDamage: 40, mana: 120, velocidad: 95 },
         ilusionista: { fuerza: 5, defensaFisica: 4, defensaMagica: 32, agilidad: 10, vitalidad: 9, attackSpeed: 0.9, baseDamage: 22, mana: 160, velocidad: 112 }
     }},
     ELEMENTAL_ALIADO: { ESCALA: 0.15, RESPAWN: 45000, RANGO: 650, ALCANCE: 360, CUERPO_A_CUERPO: 65, VELOCIDAD: 110, COOLDOWN: 1300 },
