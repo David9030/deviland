@@ -4317,37 +4317,23 @@ function efectoMuerteJugador(escena, sp, x, y, esLetalOCritica) {
         return;
     }
 
-    // Si es muerte letal o crítica: sale DESPEDIDO volando en la dirección del golpe
-    // (el enemigo lo mira de frente → vuela hacia donde el enemigo mira = -dirX)
+    // Si es muerte letal o crítica: se ARRASTRA por el suelo en la dirección que mira el enemigo
+    // (-dirX = hacia donde apunta el enemigo / dirección del golpe), sin saltar ni hundirse
     if (esLetalOCritica) {
-        const dirVuelo = -dirX;
-        const picoX = x + dirVuelo * (70 + Math.random() * 60);
-        const picoY = y - (70 + Math.random() * 60);
-        const landX = picoX + dirVuelo * (50 + Math.random() * 60);
-        // Fase 1: lanzado en arco hacia donde mira el enemigo
+        const dirArrastre = -dirX;
+        const arrastreX = x + dirArrastre * (70 + Math.random() * 40);
         escena.tweens.add({
             targets: sp,
-            x: picoX,
-            y: picoY,
-            rotation: dirVuelo * (0.5 + Math.random() * 0.4),
-            duration: 380,
-            ease: 'Quad.easeOut',
-            onComplete: () => {
-                // Fase 2: cae al suelo en el punto de impacto
-                escena.tweens.add({
-                    targets: sp,
-                    x: landX,
-                    y: y + 3,
-                    rotation: 0,
-                    duration: 400,
-                    ease: 'Quad.easeIn'
-                });
-            }
+            x: arrastreX,
+            y: y + 3,
+            rotation: dirArrastre * 0.15, // leve inclinación en la dirección del arrastre
+            duration: 700,
+            ease: 'Quad.easeOut'
         });
         // Sangre más abundante, despedida en la dirección del golpe
         for (let i = 0; i < 22; i++) {
             const p = escena.add.circle(x + (Math.random() - 0.5) * 30, y - 12 - Math.random() * 18, 2 + Math.random() * 3, 0x7a0e0e, 0.85).setDepth(8999);
-            const vx = dirVuelo * (150 + Math.random() * 220);
+            const vx = dirArrastre * (150 + Math.random() * 220);
             const vy = -60 - Math.random() * 160;
             escena.tweens.add({
                 targets: p,
@@ -4357,11 +4343,16 @@ function efectoMuerteJugador(escena, sp, x, y, esLetalOCritica) {
                 onComplete: () => p.destroy()
             });
         }
-        // Charco en el punto de impacto
+        // Rastro de sangre en el suelo durante el arrastre
+        escena.time.delayedCall(150, () => {
+            const rastro = escena.add.rectangle(x + dirArrastre * 35, y + 4, 70, 5, 0x7a0e0e, 0.35).setDepth(y - 1);
+            escena.tweens.add({ targets: rastro, alpha: 0.15, duration: 1500, ease: 'Sine.easeOut', onComplete: () => rastro.destroy() });
+        });
+        // Charco en el punto final del arrastre
         escena.time.delayedCall(600, () => {
-            const pr = escena.add.ellipse(landX, y + 5, 15, 8, 0x6b0d0d, 0).setDepth(y - 1);
+            const pr = escena.add.ellipse(arrastreX + dirArrastre * 15, y + 5, 15, 8, 0x6b0d0d, 0).setDepth(y - 1);
             escena.tweens.add({ targets: pr, alpha: 0.40, scaleX: 6 + Math.random() * 3, scaleY: 3 + Math.random() * 1.5, duration: 3500, ease: 'Sine.easeOut' });
-            const pr2 = escena.add.ellipse(landX + (Math.random() - 0.5) * 35, y + 7, 10, 6, 0x5c0b0b, 0).setDepth(y - 1);
+            const pr2 = escena.add.ellipse(arrastreX + dirArrastre * 15 + (Math.random() - 0.5) * 35, y + 7, 10, 6, 0x5c0b0b, 0).setDepth(y - 1);
             escena.tweens.add({ targets: pr2, alpha: 0.30, scaleX: 4 + Math.random() * 2, scaleY: 2.5, duration: 4000, ease: 'Sine.easeOut', delay: 300 });
         });
     } else {
