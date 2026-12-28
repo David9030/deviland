@@ -4392,14 +4392,14 @@ function efectoMuerteJugador(escena, sp, x, y, esLetalOCritica, sinSangre, soloE
             }
             // Rastro de sangre en el suelo durante el arrastre
             escena.time.delayedCall(150, () => {
-                const rastro = escena.add.rectangle(x + dirArrastre * 35, y + 14, 70, 5, 0x7a0e0e, 0.35).setDepth(y - 1);
+                const rastro = escena.add.rectangle(x + dirArrastre * 35, y + 19, 70, 5, 0x7a0e0e, 0.35).setDepth(y - 1);
                 escena.tweens.add({ targets: rastro, alpha: 0.15, duration: 1500, ease: 'Sine.easeOut', onComplete: () => rastro.destroy() });
             });
             // Charco en el punto final del arrastre
             escena.time.delayedCall(600, () => {
-                const pr = escena.add.ellipse(arrastreX + dirArrastre * 15, y + 15, 15, 8, 0x6b0d0d, 0).setDepth(y - 1);
+                const pr = escena.add.ellipse(arrastreX + dirArrastre * 15, y + 20, 15, 8, 0x6b0d0d, 0).setDepth(y - 1);
                 escena.tweens.add({ targets: pr, alpha: 0.40, scaleX: 6 + Math.random() * 3, scaleY: 3 + Math.random() * 1.5, duration: 3500, ease: 'Sine.easeOut' });
-                const pr2 = escena.add.ellipse(arrastreX + dirArrastre * 15 + (Math.random() - 0.5) * 35, y + 17, 10, 6, 0x5c0b0b, 0).setDepth(y - 1);
+                const pr2 = escena.add.ellipse(arrastreX + dirArrastre * 15 + (Math.random() - 0.5) * 35, y + 22, 10, 6, 0x5c0b0b, 0).setDepth(y - 1);
                 escena.tweens.add({ targets: pr2, alpha: 0.30, scaleX: 4 + Math.random() * 2, scaleY: 2.5, duration: 4000, ease: 'Sine.easeOut', delay: 300 });
             });
         }
@@ -4551,7 +4551,7 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
                 const tamMancha = esGrande ? size * 3 + 4 : size + 2;
                 const mancha = escena.add.rectangle(
                     Math.round(centroX + Math.cos(angM) * radioM),
-                    Math.round(y + 13 + Math.sin(angM) * radioM * 0.3 + Math.random() * 5),
+                    Math.round(y + 18 + Math.sin(angM) * radioM * 0.3 + Math.random() * 5),
                     tamMancha, esGrande ? Math.round(tamMancha * 0.6) : size, tono, esGrande ? 0.30 : 0.35
                 ).setDepth(y - 1);
                 escena.tweens.add({ targets: mancha, alpha: esGrande ? 0.20 : 0.16, duration: 2200, ease: 'Sine.easeOut', onComplete: () => mancha.destroy() });
@@ -4812,7 +4812,7 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
                 const size = 2 + Math.random() * 4;
                 const huesoSuelo = escena.add.rectangle(
                     Math.round(centroX + (Math.random() - 0.5) * 65),
-                    Math.round(y + 12 + Math.random() * 6),
+                    Math.round(y + 17 + Math.random() * 6),
                     Math.round(size + 2), Math.round(size),
                     [0xd8d0c0, 0xcfc7b4, 0xe4dccb][Math.floor(Math.random() * 3)],
                     0
@@ -4823,7 +4823,7 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
             return;
         }
         // Charco central más chico
-        const pr = escena.add.ellipse(centroX, y + 14, 18, 9, 0x6b0d0d, 0).setDepth(y - 1);
+        const pr = escena.add.ellipse(centroX, y + 19, 18, 9, 0x6b0d0d, 0).setDepth(y - 1);
         escena.tweens.add({ targets: pr, alpha: 0.45, scaleX: 4 + Math.random() * 2, scaleY: 2.5 + Math.random(), duration: 3200, ease: 'Sine.easeOut' });
         // Mancha principal debajo de la explosion + algunas medianas/grandes alrededor
         const numGrandes = 2 + Math.floor(Math.random() * 2);
@@ -4833,7 +4833,7 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
             const tamG = 14 + Math.random() * 16;
             const gran = escena.add.ellipse(
                 Math.round(centroX + Math.cos(angG) * radioG),
-                Math.round(y + 12 + Math.sin(angG) * radioG * 0.3 + Math.random() * 4),
+                Math.round(y + 17 + Math.sin(angG) * radioG * 0.3 + Math.random() * 4),
                 Math.round(tamG * 1.6), Math.round(tamG),
                 [0x7a0e0e, 0x6b0d0d, 0x5c0b0b][Math.floor(Math.random() * 3)], 0
             ).setDepth(y - 1);
@@ -4848,7 +4848,7 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
             const s = 2 + Math.random() * 4;
             const mancha = escena.add.rectangle(
                 Math.round(centroX + Math.cos(angM) * radioM),
-                Math.round(y + 12 + Math.sin(angM) * radioM * 0.35 + Math.random() * 6),
+                Math.round(y + 17 + Math.sin(angM) * radioM * 0.35 + Math.random() * 6),
                 Math.round(s), Math.round(s),
                 [0x7a0e0e, 0x6b0d0d, 0x5c0b0b, 0x8f1414][Math.floor(Math.random() * 4)],
                 0
@@ -4864,7 +4864,7 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
             const size = 4 + Math.random() * 5;
             const resto = escena.add.rectangle(
                 Math.round(centroX + Math.cos(angR) * radioR),
-                Math.round(y + 13 + Math.sin(angR) * radioR * 0.3 + Math.random() * 4),
+                Math.round(y + 18 + Math.sin(angR) * radioR * 0.3 + Math.random() * 4),
                 Math.round(size), Math.round(size),
                 coloresCarne[Math.floor(Math.random() * coloresCarne.length)],
                 0.9
