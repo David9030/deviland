@@ -1002,7 +1002,16 @@ function intentarConoFuegoDragon(d, objetivo, dd) {
     // El cono de fuego SOLO se usa en el suelo — nunca desde el cielo/parábola/dash
     if (d.volando || d.enParabola || d.enDash || d.enLevante) return false;
     if ((d.conoCooldown || 0) > 0) return false;
+    // El cono solo se usa con distancia adecuada: si está muy cerca, no usar
     if (dd > C.CONO_LARGO + 60 || dd < C.RANGO_FUEGO_MIN) return false;
+    // Si está muy cerca (menos del mínimo), intentar parábola para retroceder y luego usar cono
+    if (dd < C.RANGO_FUEGO_MIN * 1.5 && (d.parabolaCooldown || 0) <= 0 && Math.random() < 0.3) {
+        // Usar parábola ligera para tomar distancia y luego el cono
+        iniciarParabolaDragon(d, objetivo);
+        // Marcar que después de la parábola quiere usar cono
+        d._usarConoDespuesParabola = true;
+        return false; // No usar cono ahora, esperar a la parábola
+    }
     if (Math.random() >= C.CONO_CHANCE) return false;
     return lanzarConoFuegoDragon(d, objetivo);
 }
@@ -1088,6 +1097,21 @@ function actualizarParabolaDragon(d, ahora) {
         const objetivoId = p.objetivoId;
         d.enParabola = null;
         d.velocidadAnim = 1;
+        // Si había planeado usar cono después de la parábola, intentarlo ahora
+        if (d._usarConoDespuesParabola) {
+            d._usarConoDespuesParabola = false;
+            const objetivo = enemigosParaDragon(d).find(e => e.id === objetivoId);
+            if (objetivo && esEnemigoDragonValido(objetivo)) {
+                const posObj = posicionEnemigoDragon(objetivo);
+                if (posObj) {
+                    const dd = getDist(d.x, d.y, posObj.x, posObj.y);
+                    if ((d.conoCooldown || 0) <= 0) {
+                        lanzarConoFuegoDragon(d, objetivo);
+                        return; // No hacer el remate normal si usamos el cono
+                    }
+                }
+            }
+        }
         remateParabolaDragon(d, objetivoId);
     }
 }
