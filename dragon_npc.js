@@ -380,6 +380,13 @@ function ordenarMonturaDragon(jugadorId, orden) {
     return true;
 }
 
+// ¿Está este jugador cabalgando un dragón en el aire? (>50% de altura)
+// Los enemigos no lo pueden targetear ni dañar por contacto — solo proyectiles/skills.
+function jugadorVolandoEnMontura(jugadorId) {
+    const d = dragonDeJugador(jugadorId);
+    return !!(d && d.montura && (d.montura.altura || 0) > 0.5);
+}
+
 // Tick de la montura: mueve el dragón por el mapa (en suelo o en el aire) sin IA.
 function actualizarMonturaDragon(d, ahora, delta) {
     const C = CONFIG_DRAGON;
@@ -477,15 +484,20 @@ function daniarDragon(id, dano, tipo = 'fisico', elemento = null, atacanteId = n
         d.isMoving = false;
         d.anim = 'dead';
         if (d.montura) { const mj = d.montura.jugadorId; d.montura = null; _ctx.io.emit('dragonMontura', { id: d.id, jugadorId: mj, activo: false }); }
+        if (d.enLevante) { // soltar al enemigo si el dragón muere a mitad del levante
+            const lv = d.enLevante; d.enLevante = null; d.levanteAltura = 0;
+            const eo = enemigosParaDragon(d).find(e => e.id === lv.objetivoId);
+            if (eo) eo.agarradoPorDragon = false;
+        }
         d.respawnAt = Date.now() + CONFIG_DRAGON.RESPAWN;
         _ctx.io.emit('dragonDeath', { id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y), mapa: d.mapa });
         clearTimeout(d.respawnTimer);
-        d.respawnTimer = setTimeout(() => {
+        const intentarRevivirDragon = () => {
             if (dragones.get(d.id) !== d || d.isAlive) return;
             const owner = _ctx.players[d.ownerId];
-            if (!owner || !owner.isAlive) return;
+            if (!owner || !owner.isAlive) { d.respawnTimer = setTimeout(intentarRevivirDragon, 5000); return; } // reintentar hasta que el dueño reviva
             const pos = _ctx.posicionDeJugador(d.ownerId);
-            if (!pos) return;
+            if (!pos) { d.respawnTimer = setTimeout(intentarRevivirDragon, 5000); return; }
             d.x = pos.x; d.y = pos.y + 70; d.mapa = _ctx.mapaDeJugador(d.ownerId);
             d.isAlive = true; d.isMoving = false; d.buffs = {}; d.targetId = null;
             d.attackCooldown = 0; d.fireCooldown = 3000; d.anim = 'idle';
@@ -495,7 +507,8 @@ function daniarDragon(id, dano, tipo = 'fisico', elemento = null, atacanteId = n
             emitirDragon(d);
             emitirDragon(d, 'dragonReturn');
             _ctx.io.to(d.ownerId).emit('mensaje', 'Tu dragón bebé se ha recuperado.');
-        }, CONFIG_DRAGON.RESPAWN);
+        };
+        d.respawnTimer = setTimeout(intentarRevivirDragon, CONFIG_DRAGON.RESPAWN);
     }
     return real;
 }
@@ -673,6 +686,7 @@ function iniciarLevanteDragon(d, objetivo) {
         x0: d.x, y0: d.y, sueloX: pos.x, sueloY: pos.y,
         dropEmitido: false
     };
+    objetivo.agarradoPorDragon = d.id; // no puede hacer nada hasta que muera
     d.levanteCooldown = C.LEVANTAR_COOLDOWN;
     d.isMoving = false; d.anim = 'idle'; d.targetId = null;
     _ctx.io.emit('dragonLevante', {
@@ -724,6 +738,7 @@ function actualizarLevanteDragon(d, ahora) {
         d.isMoving = false; d.anim = 'idle';
         d.levanteAltura = 0;
         const objetivo = enemigosParaDragon(d).find(e => e.id === L.objetivoId);
+        if (objetivo) objetivo.agarradoPorDragon = false;
         if (objetivo && objetivo.isAlive !== false) {
             // Dano letal: al tocar el suelo el enemigo muere automaticamente
             aplicarDanioDragonAEnemigo(d, objetivo, null, false, 99999);
@@ -1170,6 +1185,11 @@ function actualizarVueloDragon(d, ahora, delta) {
     const escalaActual = escalaDragonPorNivel(d.nivel);
     const factorTam = Math.min(1.35, 1 + Math.max(0, escalaActual - 0.30) * 0.28);
     const tSubir = C.VUELO_DUR_SUBIR * factorTam, tAlto = tSubir + (v.durAlto || C.VUELO_DUR_ALTO) * factorTam, tTotal = tAlto + C.VUELO_DUR_BAJAR * factorTam;
+    // Canalizando habilidad en el cielo: se QUEDA quieto en anim fire hasta terminar
+    if (d.casteandoFireball) {
+        d.isMoving = false; d.anim = 'fire'; d.velocidadAnim = 0.6;
+        return;
+    }
     if (t <= tSubir) {
         const p = t / tSubir;
         const e = p * p * (3 - 2 * p); // smoothstep
@@ -1590,6 +1610,6 @@ module.exports = {
     init, actualizarDragones, dragones, CONFIG_DRAGON,
     crearDragon, eliminarDragon, eliminarDragonesDeJugador,
     encontrarDragon, alturaVueloDragon, actualizarStatsDragon, datosDragon, retirarDragon, ordenarAtaqueDragon,
-    montarDragon, desmontarDragon, ordenarMonturaDragon,
+    montarDragon, desmontarDragon, ordenarMonturaDragon, jugadorVolandoEnMontura,
     daniarDragon, curarDragon, aplicarBuffDragon, sumarExpDragon, ganarExpDragon
 };
