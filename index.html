@@ -4876,6 +4876,11 @@ function registrarEventosDragon() {
             if (spFire && spFire.active) {
                 spFire.anims.stop();
                 spFire.estaAtacando = false;
+                // Restaurar animación idle según la dirección actual
+                const keyIdle = 'dragon_idle_' + dirArchivoDragon(datos.dir || 'down');
+                if (spFire.scene && spFire.scene.anims && spFire.scene.anims.exists(keyIdle)) {
+                    spFire.play(keyIdle, true);
+                }
             }
         });
         };
