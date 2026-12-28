@@ -267,12 +267,21 @@ function updateCaballero(g, dt){
       return;
     }
     g.dir = dirDesde(enemigo.x - g.x, enemigo.y - g.y);
+    // Si quedo desalineado a distancia media, seguir acercandose hasta cuerpo a cuerpo
+    let seAcerco = false;
+    if (distActual > 18) {
+      const dxC = enemigo.x - g.x, dyC = enemigo.y - g.y;
+      const dC = Math.hypot(dxC, dyC) || 1;
+      g.x += (dxC / dC) * g.velocidad;
+      g.y += (dyC / dC) * g.velocidad;
+      seAcerco = true;
+    }
     if (g.cooldownAtaque <= 0){
       g.cooldownAtaque = 1000;
       _ctx.io.emit('guardiaAttack', { id: g.id, targetId: enemigo.id || null, dir: g.dir });
       danarEnemigo(g, enemigo, 100);
     }
-    emitirMovimiento(g, false);
+    emitirMovimiento(g, seAcerco);
   }
 
   if (g.estado === 'RETURN'){

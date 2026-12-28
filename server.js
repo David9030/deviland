@@ -7867,7 +7867,7 @@ setInterval(() => {
                 const hbPreAli = hitboxFrontalDeEsqueleto(e);
                 const cuerpoPreAli = cuerpoSolidoObjetivoEsq(closest, true);
                 if (cuerpoPreAli && !rectanguloColisiona(hbPreAli, cuerpoPreAli)) {
-                    moverEsqueletoHaciaObjetivo(e, closest);
+                    moverEsqueletoHaciaObjetivo(e, closest, 15);
                 } else {
                 e.attackCooldown = CONFIG.SKELETON.ATTACK_COOLDOWN;
                 let hitbox = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 };
@@ -7954,7 +7954,7 @@ setInterval(() => {
             const hbPre = hitboxFrontalDeEsqueleto(e);
             const cuerpoPre = cuerpoSolidoObjetivoEsq(closest, false);
             if (cuerpoPre && !rectanguloColisiona(hbPre, cuerpoPre)) {
-                moverEsqueletoHaciaObjetivo(e, closest);
+                moverEsqueletoHaciaObjetivo(e, closest, 15);
             } else {
             e.attackCooldown = CONFIG.SKELETON.ATTACK_COOLDOWN;
             let hitbox = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 };
