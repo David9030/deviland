@@ -4877,6 +4877,7 @@ function registrarEventosDragon() {
         // Esperar a que la animación fire esté en el ÚLTIMO frame para lanzar el cono
         const spFire = d && d._visual && d._visual.sprite;
         const fireKeyCono = 'dragon_fire_' + dirArchivoDragon(datos.dir || 'down');
+        const durCono = datos.duracion || 2600;
         let _intentosCono = 0;
         const _checkFireCono = () => {
             if (_intentosCono++ > 30 || !spFire || !spFire.active || !currentScene) { spawnCono(); return; }
@@ -4889,7 +4890,7 @@ function registrarEventosDragon() {
                     spFire.anims.pause();
                     spawnCono();
                     // Al terminar el cono, restaurar animación a idle
-                    currentScene.time.delayedCall(dur, () => {
+                    currentScene.time.delayedCall(durCono, () => {
                         if (spFire && spFire.active) {
                             spFire.anims.stop();
                             spFire.estaAtacando = false;
