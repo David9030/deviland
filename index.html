@@ -4404,8 +4404,8 @@ function efectoMuerteJugador(escena, sp, x, y, esLetalOCritica, sinSangre, soloE
                         [0x7a0e0e, 0x8f1414, 0x6b0d0d, 0x5c0b0b][Math.floor(Math.random() * 4)],
                         0
                     ).setDepth(y - 1);
-                    escena.tweens.add({ targets: part, alpha: 0.30 + Math.random() * 0.15, duration: 400 + Math.random() * 300, ease: 'Sine.easeOut' });
-                    escena.tweens.add({ targets: part, alpha: 0.12, duration: 4000 + Math.random() * 1500, delay: 900 + Math.random() * 700, ease: 'Sine.easeOut', onComplete: () => part.destroy() });
+                    escena.tweens.add({ targets: part, alpha: 0.16 + Math.random() * 0.10, duration: 400 + Math.random() * 300, ease: 'Sine.easeOut' });
+                    escena.tweens.add({ targets: part, alpha: 0.05, duration: 4000 + Math.random() * 1500, delay: 900 + Math.random() * 700, ease: 'Sine.easeOut', onComplete: () => part.destroy() });
                 }
             });
             // Charco en el punto final del arrastre
