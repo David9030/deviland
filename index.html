@@ -4524,6 +4524,33 @@ function explosionMuerteJugador(escena, sp, x, y) {
             const flipSignX = sp.flipX ? -1 : 1;
             const flipSignY = sp.flipY ? -1 : 1;
 
+            // ═══ BOUNDING BOX: detectar dónde está realmente el personaje dentro del frame ═══
+            // Los PNG son 256x256 (o similar) con el personaje centrado y mucho margen transparente.
+            // Sin esto, los pedazos cortarían zonas vacías o capturarían la figura entera.
+            let bbox = null;
+            try {
+                const cScan = document.createElement('canvas');
+                cScan.width = fw; cScan.height = fh;
+                const ctxScan = cScan.getContext('2d', { willReadFrequently: true });
+                ctxScan.drawImage(src, fr.cutX, fr.cutY, fw, fh, 0, 0, fw, fh);
+                const px = ctxScan.getImageData(0, 0, fw, fh).data;
+                let minX = fw, minY = fh, maxX = -1, maxY = -1;
+                for (let yy = 0; yy < fh; yy++) {
+                    for (let xx = 0; xx < fw; xx++) {
+                        if (px[(yy * fw + xx) * 4 + 3] > 24) {
+                            if (xx < minX) minX = xx;
+                            if (xx > maxX) maxX = xx;
+                            if (yy < minY) minY = yy;
+                            if (yy > maxY) maxY = yy;
+                        }
+                    }
+                }
+                if (maxX >= 0) {
+                    bbox = { x: Math.max(0, minX - 1), y: Math.max(0, minY - 1), w: Math.min(fw, maxX - minX + 3), h: Math.min(fh, maxY - minY + 3) };
+                }
+            } catch (e) {}
+            if (!bbox) bbox = { x: 0, y: 0, w: fw, h: fh };
+
             // Crea un pedazo del sprite a partir de un corte del frame
             function crearPedazoSprite(fx, fy, cw, ch) {
                 const c = document.createElement('canvas');
@@ -4554,10 +4581,12 @@ function explosionMuerteJugador(escena, sp, x, y) {
             // ═══ CABEZA: la mayor parte de las veces sale intacta y rueda por el suelo ═══
             const cabezaIntacta = Math.random() < 0.75;
             if (cabezaIntacta) {
-                const hw = Math.max(10, Math.round(fw * (0.30 + Math.random() * 0.10)));
-                const hh = Math.max(8, Math.round(fh * (0.22 + Math.random() * 0.08)));
-                const fx = Math.max(0, Math.min(fw - hw, Math.round((fw - hw) / 2 + (Math.random() - 0.5) * fw * 0.2)));
-                const cabeza = crearPedazoSprite(fx, 0, hw, hh);
+                // proportionada al cuerpo real (bbox), en la parte superior
+                const hw = Math.max(8, Math.round(bbox.w * (0.42 + Math.random() * 0.22)));
+                const hh = Math.max(6, Math.round(bbox.h * (0.15 + Math.random() * 0.09)));
+                const fx = Math.max(bbox.x, Math.min(bbox.x + bbox.w - hw, Math.round(bbox.x + (bbox.w - hw) / 2 + (Math.random() - 0.5) * bbox.w * 0.15)));
+                const fy = bbox.y;
+                const cabeza = crearPedazoSprite(fx, fy, hw, hh);
                 cabeza.setDepth((sp.depth || 0) + 40); // encima de los demás pedazos
                 // Sale volando hacia cualquier lado, cae y rueda girando
                 const dirC = Math.random() < 0.5 ? -1 : 1;
@@ -4603,13 +4632,37 @@ function explosionMuerteJugador(escena, sp, x, y) {
                 });
             }
 
-            const numFrag = Math.max(6, 13 + Math.floor(Math.random() * 6) - (cabezaIntacta ? 3 : 0));
-            for (let i = 0; i < numFrag; i++) {
-                // corte aleatorio dentro del frame (15%-38% del tamaño)
-                const cw = Math.max(8, Math.round(fw * (0.15 + Math.random() * 0.23)));
-                const ch = Math.max(8, Math.round(fh * (0.15 + Math.random() * 0.23)));
-                const fx = Math.floor(Math.random() * Math.max(1, fw - cw));
-                const fy = Math.floor(Math.random() * Math.max(1, fh - ch));
+            // ═══ CUERPO: la silueta se divide en pedazos que cubren el cuerpo real ═══
+            // Grilla 3x4 sobre el bounding box + algunos huecos y pedazos extra = desintegración orgánica.
+            // Así NUNCA sale un "cuerpo entero": cada pedazo es una fracción del cuerpo.
+            const cols = 3, rows = 4;
+            const cellW = bbox.w / cols, cellH = bbox.h / rows;
+            const celdas = [];
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (cabezaIntacta && r === 0 && c === 1) continue; // esa zona ya es la cabeza
+                    if (Math.random() < 0.10) continue; // algunas celdas faltan: look de desintegración
+                    celdas.push({ r: r, c: c });
+                }
+            }
+            // 3 pedazos extra aleatorios dentro del cuerpo para irregularidad
+            for (let e = 0; e < 3; e++) celdas.push({ extra: true });
+            for (let i = 0; i < celdas.length; i++) {
+                const celda = celdas[i];
+                let fx, fy, cw, ch;
+                if (celda.extra) {
+                    cw = Math.max(8, Math.round(bbox.w * (0.14 + Math.random() * 0.14)));
+                    ch = Math.max(8, Math.round(bbox.h * (0.10 + Math.random() * 0.14)));
+                    fx = Math.round(bbox.x + Math.random() * Math.max(1, bbox.w - cw));
+                    fy = Math.round(bbox.y + Math.random() * Math.max(1, bbox.h - ch));
+                } else {
+                    const jx = () => (Math.random() - 0.5) * cellW * 0.16;
+                    const jy = () => (Math.random() - 0.5) * cellH * 0.16;
+                    fx = Math.max(bbox.x, Math.round(bbox.x + celda.c * cellW + cellW * 0.04 + jx()));
+                    fy = Math.max(bbox.y, Math.round(bbox.y + celda.r * cellH + cellH * 0.04 + jy()));
+                    cw = Math.max(8, Math.min(bbox.x + bbox.w - fx, Math.round(cellW * (0.84 + Math.random() * 0.12))));
+                    ch = Math.max(8, Math.min(bbox.y + bbox.h - fy, Math.round(cellH * (0.84 + Math.random() * 0.12))));
+                }
                 const frag = crearPedazoSprite(fx, fy, cw, ch);
                 frag.setDepth((sp.depth || 0) + 10 + i * 0.01);
                 // Trayectoria en 2 fases: sale hacia afuera/arriba y luego cae al suelo
