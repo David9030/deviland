@@ -1676,11 +1676,25 @@ function aplicarDanoReflejado(atacanteId, dano, victimaId) {
         p.hp = Math.max(0, p.hp - dano); emitirStatsJugador(atacanteId);
         if (p.hp <= 0) {
             p.isAlive = false;
-            io.emit('playerDeath', { id: atacanteId, name: p.name });
+            emitirPlayerDeath(atacanteId, p, { asesinoId: victimaId });
             if (victimaId && players[victimaId] && victimaId !== atacanteId) sumarHonorJugador(victimaId, HONOR_POR_PVP);
             setTimeout(() => revivirJugador(atacanteId), CONFIG.PLAYER.RESPAWN_TIME);
         }
     }
+}
+
+// Función helper para emitir playerDeath con información de letalidad/crítico
+function emitirPlayerDeath(jugadorId, jugador, opciones = {}) {
+    const esLetalOCritica = opciones.esCritico || opciones.letal || false;
+    io.emit('playerDeath', { 
+        id: jugadorId, 
+        name: jugador.name, 
+        esLetalOCritica: esLetalOCritica,
+        asesinoId: opciones.asesinoId || null,
+        asesinoDemonlord: opciones.asesinoDemonlord || false,
+        nevado: opciones.nevado || false,
+        mapa: opciones.mapa || 'principal'
+    });
 }
 // ¿El jugador tiene equipada el Arpa del Espejismo Legendaria (arpaleg)?
 function tieneArpaEspejismoLegendaria(jugadorId) {
@@ -6548,7 +6562,7 @@ setInterval(() => {
                         io.emit('ilusionistaEspejismoLoco', { id, mapa: esp.mapa, x: objX, y: objY, loco: true, autodano: d });
                         if (p.hp <= 0) {
                             p.isAlive = false;
-                            io.emit('playerDeath', { id, name: p.name });
+                            emitirPlayerDeath(id, p, { esCritico: true });
                             setTimeout(() => revivirJugador(id), CONFIG.PLAYER.RESPAWN_TIME);
                         }
                     }
@@ -7259,7 +7273,7 @@ setInterval(() => {
 // [SPAM-ELIMINADO]                                             io.to(id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Hell in the Earth: -${danoFinal} HP` });
                                             if (p.hp <= 0) {
                                                 p.isAlive = false; if (p.muerteTimestamp === undefined || p.muerteTimestamp === null) p.muerteTimestamp = Date.now();
-                                                io.emit('playerDeath', { id: p.id, name: p.name, asesinoDemonlord: true });
+                                                emitirPlayerDeath(p.id, p, { asesinoDemonlord: true, esCritico: esCriticoHell });
                                                 reirDemonlord();
                                                 setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME);
                                             }
@@ -7337,7 +7351,7 @@ setInterval(() => {
                             }
                             if (p.hp <= 0) {
                                 p.isAlive = false; if (p.muerteTimestamp === undefined || p.muerteTimestamp === null) p.muerteTimestamp = Date.now();
-                                io.emit('playerDeath', { id: p.id, name: p.name });
+                                emitirPlayerDeath(p.id, p, { asesinoDemonlord: true, esCritico: esCritico });
                                 reirDemonlord();
                                 setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME);
                             }
@@ -7541,7 +7555,7 @@ setInterval(() => {
                         io.emit('demonlordAttackHit', { targetId: closestRef.id, damage: danoReflejado ? 0 : Math.max(0, Math.floor(damage)), golpeX: hitboxRef.x + hitboxRef.w/2, golpeY: hitboxRef.y + hitboxRef.h/2 });
                         if (closestRef.hp <= 0) {
                             closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now();
-                            io.emit('playerDeath', { id: closestRef.id, name: closestRef.name });
+                            emitirPlayerDeath(closestRef.id, closestRef, { asesinoDemonlord: true, esCritico: false });
                             reirDemonlord();
                             setTimeout(() => revivirJugador(closestRef.id), CONFIG.PLAYER.RESPAWN_TIME);
                         }
@@ -7616,7 +7630,7 @@ setInterval(() => {
                             if (danoFinal <= 0) continue;
                             p.hp = Math.max(0, p.hp - danoFinal);
                             emitirStatsJugador(id);
-                            if (p.hp <= 0) { p.isAlive = false; if (p.muerteTimestamp == null) p.muerteTimestamp = Date.now(); io.emit('playerDeath', { id: p.id, name: p.name }); reirDemonlord(); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
+                            if (p.hp <= 0) { p.isAlive = false; if (p.muerteTimestamp == null) p.muerteTimestamp = Date.now(); emitirPlayerDeath(p.id, p, { asesinoDemonlord: true, esCritico: false }); reirDemonlord(); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
                         }
                     }
                 }
@@ -7694,7 +7708,7 @@ setInterval(() => {
                             if (danoFinal <= 0) continue;
                             p.hp = Math.max(0, p.hp - danoFinal);
                             emitirStatsJugador(id);
-                            if (p.hp <= 0) { p.isAlive = false; if (p.muerteTimestamp == null) p.muerteTimestamp = Date.now(); io.emit('playerDeath', { id: p.id, name: p.name }); reirDemonlord(); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
+                            if (p.hp <= 0) { p.isAlive = false; if (p.muerteTimestamp == null) p.muerteTimestamp = Date.now(); emitirPlayerDeath(p.id, p, { asesinoDemonlord: true, esCritico: false }); reirDemonlord(); setTimeout(() => revivirJugador(p.id), CONFIG.PLAYER.RESPAWN_TIME); }
                         }
                     }
                 }
@@ -7940,7 +7954,7 @@ setInterval(() => {
                     if (closestRef.hp <= 0) {
 
                         if (closestRef.id === 'demonlord') { morirDemonlord(esqueletoRef.ownerId || esqueletoRef.confusionOwnerId); }
-                        else if (players[closestRef.id]) { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); io.emit('playerDeath', { id: closestRef.id, name: closestRef.name });
+                        else if (players[closestRef.id]) { closestRef.isAlive = false; if (closestRef.muerteTimestamp === undefined || closestRef.muerteTimestamp === null) closestRef.muerteTimestamp = Date.now(); emitirPlayerDeath(closestRef.id, closestRef, { esCritico: false });
                             demonlord._estaRiendoServer = true;
                             demonlord._ataquesPostRisa = Date.now() + 2500 + 8000;
                             // [FIX RISA] io.emit('demonlordRisa', { x: demonlord.x, y: demonlord.y });
@@ -8043,7 +8057,7 @@ function matarJugadorEnNevado(jugadorId) {
         io.emit('auraCaballeroUpdate', { id: jugadorId, visible: false, x: pos.x, y: pos.y, scale: 1.5, alpha: 0.7, mapa: 'nevado' });
     }
     emitirStatsJugador(jugadorId);
-    io.emit('playerDeath', { id: jugadorId, name: p.name, nevado: true, mapa: 'nevado' });
+    emitirPlayerDeath(jugadorId, p, { nevado: true, mapa: 'nevado' });
     esqueletos.forEach(e => { if (e.targetId === jugadorId) { e.targetId = null; e.targetType = null; } });
     // Igual que en el mapa principal: esperar y revivir en el pueblo, salvo que un clerigo lo reviva antes
     setTimeout(() => {

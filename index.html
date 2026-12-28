@@ -4307,32 +4307,79 @@ function actualizarVisualDragon(data) {
 }
 
 // ═══ MUERTE VIOLENTA: el jugador sale volando como trapo + sangre sutil + charco que crece ═══
-function efectoMuerteJugador(escena, sp, x, y) {
+function efectoMuerteJugador(escena, sp, x, y, esLetalOCritica) {
     if (!escena || !sp || !sp.active) return;
     const dirX = sp.lastDir === 'Izquierda' ? -1 : sp.lastDir === 'Derecha' ? 1 : (Math.random() < 0.5 ? -1 : 1);
-    // 1) Se ARRASTRA por el suelo un trecho corto, siempre derecho (sin vuelo ni rotación)
-    const landX = x + dirX * (45 + Math.random() * 35);
-    escena.tweens.add({ targets: sp, x: landX, y: y + 3, duration: 480, ease: 'Quad.easeOut' });
-    // 2) Sangre: gotas sutiles que salen del cuerpo y caen al piso
-    for (let i = 0; i < 12; i++) {
-        const p = escena.add.circle(x + (Math.random() - 0.5) * 22, y - 10 - Math.random() * 16, 1.6 + Math.random() * 2.6, 0x7a0e0e, 0.75).setDepth(8999);
-        const vx = (Math.random() - 0.5) * 170;
-        const vy = -70 - Math.random() * 150;
-        escena.tweens.add({
-            targets: p,
-            x: p.x + vx * 0.55, y: p.y + vy * 0.55 + 130,
-            alpha: 0, scale: 0.25,
-            duration: 480 + Math.random() * 320, ease: 'Quad.easeIn',
-            onComplete: () => p.destroy()
+    
+    // Si es muerte letal o crítica, el jugador sale despedido hacia atrás (vuelo)
+    if (esLetalOCritica) {
+        // Vuelo hacia atrás con rotación
+        const vueloX = x - dirX * (120 + Math.random() * 80);
+        const vueloY = y - (80 + Math.random() * 60);
+        // Tween de vuelo hacia atrás
+        escena.tweens.add({ 
+            targets: sp, 
+            x: vueloX, 
+            y: vueloY, 
+            rotation: dirX * 0.8, // rotación hacia atrás
+            duration: 600, 
+            ease: 'Quad.easeOut',
+            onComplete: () => {
+                // Caer al suelo después del vuelo
+                escena.tweens.add({ 
+                    targets: sp, 
+                    y: y + 3, 
+                    rotation: 0,
+                    duration: 400, 
+                    ease: 'Quad.easeIn'
+                });
+            }
+        });
+        // Sangre más abundante para muerte letal/crítica
+        for (let i = 0; i < 20; i++) {
+            const p = escena.add.circle(x + (Math.random() - 0.5) * 30, y - 15 - Math.random() * 20, 2 + Math.random() * 3, 0x7a0e0e, 0.85).setDepth(8999);
+            const vx = dirX * (200 + Math.random() * 150);
+            const vy = -100 - Math.random() * 200;
+            escena.tweens.add({
+                targets: p,
+                x: p.x + vx * 0.6, y: p.y + vy * 0.6 + 150,
+                alpha: 0, scale: 0.2,
+                duration: 500 + Math.random() * 400, ease: 'Quad.easeIn',
+                onComplete: () => p.destroy()
+            });
+        }
+        // Charco más grande para muerte letal/crítica
+        escena.time.delayedCall(600, () => {
+            const pr = escena.add.ellipse(vueloX + dirX * 15, y + 5, 15, 8, 0x6b0d0d, 0).setDepth(y - 1);
+            escena.tweens.add({ targets: pr, alpha: 0.40, scaleX: 6 + Math.random() * 3, scaleY: 3 + Math.random() * 1.5, duration: 3500, ease: 'Sine.easeOut' });
+            const pr2 = escena.add.ellipse(vueloX + dirX * 15 + (Math.random() - 0.5) * 35, y + 7, 10, 6, 0x5c0b0b, 0).setDepth(y - 1);
+            escena.tweens.add({ targets: pr2, alpha: 0.30, scaleX: 4 + Math.random() * 2, scaleY: 2.5, duration: 4000, ease: 'Sine.easeOut', delay: 300 });
+        });
+    } else {
+        // Muerte normal: se arrastra por el suelo
+        const landX = x + dirX * (45 + Math.random() * 35);
+        escena.tweens.add({ targets: sp, x: landX, y: y + 3, duration: 480, ease: 'Quad.easeOut' });
+        // Sangre: gotas sutiles
+        for (let i = 0; i < 12; i++) {
+            const p = escena.add.circle(x + (Math.random() - 0.5) * 22, y - 10 - Math.random() * 16, 1.6 + Math.random() * 2.6, 0x7a0e0e, 0.75).setDepth(8999);
+            const vx = (Math.random() - 0.5) * 170;
+            const vy = -70 - Math.random() * 150;
+            escena.tweens.add({
+                targets: p,
+                x: p.x + vx * 0.55, y: p.y + vy * 0.55 + 130,
+                alpha: 0, scale: 0.25,
+                duration: 480 + Math.random() * 320, ease: 'Quad.easeIn',
+                onComplete: () => p.destroy()
+            });
+        }
+        // Charco normal
+        escena.time.delayedCall(400, () => {
+            const pr = escena.add.ellipse(landX + dirX * 10, y + 5, 10, 5, 0x6b0d0d, 0).setDepth(y - 1);
+            escena.tweens.add({ targets: pr, alpha: 0.30, scaleX: 4.5 + Math.random() * 2, scaleY: 2.0 + Math.random() * 0.8, duration: 2800, ease: 'Sine.easeOut' });
+            const pr2 = escena.add.ellipse(landX + dirX * 10 + (Math.random() - 0.5) * 26, y + 7, 7, 4, 0x5c0b0b, 0).setDepth(y - 1);
+            escena.tweens.add({ targets: pr2, alpha: 0.22, scaleX: 3 + Math.random() * 1.5, scaleY: 1.6, duration: 3200, ease: 'Sine.easeOut', delay: 250 });
         });
     }
-    // 3) Charco: aparece cuando el cuerpo se detiene y crece lento
-    escena.time.delayedCall(400, () => {
-        const pr = escena.add.ellipse(landX + dirX * 10, y + 5, 10, 5, 0x6b0d0d, 0).setDepth(y - 1);
-        escena.tweens.add({ targets: pr, alpha: 0.30, scaleX: 4.5 + Math.random() * 2, scaleY: 2.0 + Math.random() * 0.8, duration: 2800, ease: 'Sine.easeOut' });
-        const pr2 = escena.add.ellipse(landX + dirX * 10 + (Math.random() - 0.5) * 26, y + 7, 7, 4, 0x5c0b0b, 0).setDepth(y - 1);
-        escena.tweens.add({ targets: pr2, alpha: 0.22, scaleX: 3 + Math.random() * 1.5, scaleY: 1.6, duration: 3200, ease: 'Sine.easeOut', delay: 250 });
-    });
 }
 
 // ═══ LEVANTAR: el dragón alza un enemigo — crece en el aire y muere al caer ═══
@@ -5259,7 +5306,7 @@ function matarJugadorRemotoNevado(escena, data) {
     } else {
         mostrarCadaverJugadorNevado(jugador);
     }
-    efectoMuerteJugador(escena, jugador, jugador.x, jugador.y);
+    efectoMuerteJugador(escena, jugador, jugador.x, jugador.y, data.esLetalOCritica || false);
 }
 
 function revivirJugadorRemotoNevado(escena, data) {
@@ -6453,6 +6500,10 @@ class NevadoScene extends Phaser.Scene {
         else if (this.anims.exists(this.prefijoAnim + '_die_Abajo')) this.avatar.play(this.prefijoAnim + '_die_Abajo', true);
         this.avatar.setTint(0x9aa7b8);
         mostrarMensaje('El frío te derribó... esperá a un clérigo (o volvés al pueblo en unos segundos)', 'error');
+        // Efecto de muerte: sale despedido hacia atrás
+        if (typeof efectoMuerteJugador === 'function') {
+            efectoMuerteJugador(this, this.avatar, this.avatar.x, this.avatar.y, true);
+        }
     }
 
     revivirEnNevado(d) {
@@ -8653,7 +8704,7 @@ function actualizarStatsUI() {
             if (escenaNevadoMuerte && escenaNevadoMuerte.morirAvatarNevado) escenaNevadoMuerte.morirAvatarNevado();
         }
         if (socket && socket.connected) socket.emit('playerMurio', { id: socket.id });
-        efectoMuerteJugador(currentScene, player, player.x, player.y);
+        efectoMuerteJugador(currentScene, player, player.x, player.y, true); // true = letal/crítica, sale despedido hacia atrás
         if (muerteTimer) clearTimeout(muerteTimer);
         muerteTimer = setTimeout(() => { revivirJugadorEnPosicion(857, 1197); }, 180000);
     }
@@ -11106,6 +11157,37 @@ function crearTextoDmg(esc, x, y, txt, col, sz, esCritico, prioritario) {
         window._textosActivos--;
         if (t && t.destroy) t.destroy(); 
     } });
+}
+
+// Texto de EXP que sale despedido hacia atrás (dirección opuesta al daño)
+function crearTextoExpDespedido(esc, x, y, txt, col, sz, dirX, dirY, esCritico) {
+    if (!esc) return;
+    if (!window._textosActivos) window._textosActivos = 0;
+    if (window._textosActivos > 30) return;
+    window._textosActivos++;
+    var textoMostrar = txt; var num = parseInt(txt);
+    if (!isNaN(num)) { textoMostrar = Math.floor(num).toString(); }
+    var colFinal = col || '#88ddff';
+    var tamFinal = sz || '11px';
+    // Dirección opuesta al daño (hacia atrás)
+    var dx = dirX || 0;
+    var dy = dirY || -1; // por defecto hacia arriba
+    var distancia = 80 + Math.random() * 40;
+    var duracion = 800 + Math.random() * 200;
+    var t = esc.add.text(x, y, textoMostrar, { fontSize: tamFinal, fill: colFinal, fontStyle: 'bold', fontFamily: 'monospace', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5).setDepth(9999);
+    // Animación: sale despedido hacia atrás con arco
+    esc.tweens.add({ 
+        targets: t, 
+        x: x + dx * distancia, 
+        y: y + dy * distancia - 30, // arco hacia arriba
+        alpha: 0, 
+        duration: duracion, 
+        ease: 'Quad.easeOut',
+        onComplete: function() {
+            window._textosActivos--;
+            if (t && t.destroy) t.destroy();
+        } 
+    });
 }
 
 function crearBarraEnemigo(id, x, y, hp, maxHp, esDemonlord = false) {
@@ -16721,7 +16803,7 @@ socket.on('playerDeath', (data) => {
             
             
             // ═══ FIX: NO ocultar, dejar visible como cadáver ═══
-            efectoMuerteJugador(currentScene, other, other.x, other.y);
+            efectoMuerteJugador(currentScene, other, other.x, other.y, data.esLetalOCritica || false);
             other.once('animationcomplete', () => {
                 if (!other || !other.active) return;
                 if (other._respawnLlegado) return;   // FIX: ya revivió, no crear cadáver
@@ -17844,6 +17926,18 @@ socket.on('esqueletoAttackAnim', (data) => {
         // Drop de moneda (nada si lo mato un guardia)
         if (currentScene && !data.porGuardia && Math.random() < 0.3) {
             crearMonedaSuelo(data.x, data.y, Math.floor(Math.random() * 10) + 5);
+        }
+
+        // Mostrar texto de EXP despedido hacia atrás (solo si el jugador fue atacante y no lo mató un guardia)
+        if (currentScene && !data.porGuardia && data.exp && data.exp > 0 && Array.isArray(data.attackers) && data.attackers.includes(socket.id)) {
+            // Calcular dirección opuesta al daño (usando la dirección del esqueleto como referencia)
+            const dirLetra = data.dir || 'Abajo';
+            let dirX = 0, dirY = -1;
+            if (dirLetra === 'Derecha') { dirX = -1; dirY = 0; }
+            else if (dirLetra === 'Izquierda') { dirX = 1; dirY = 0; }
+            else if (dirLetra === 'Arriba') { dirX = 0; dirY = 1; }
+            else { dirX = 0; dirY = -1; }
+            crearTextoExpDespedido(currentScene, data.x, data.y - 40, `+${data.exp} EXP`, '#88ddff', '11px', dirX, dirY, false);
         }
 
         // Animación de muerte del esqueleto (sin cambios)
@@ -21383,7 +21477,7 @@ candidatos.forEach(a => {
         reproducirSonidoKey(g.tipoGuardia === 'clerigo' ? 'muerteClasesMagicas' : 'muerteClasesFisicas', window.volumenFX);
       }
       // Muerte violenta igual que el jugador: sangre + el cuerpo se arrastra por el suelo
-      if (g.active) { g.lastDir = dirLetra; efectoMuerteJugador(currentScene, g, g.x, g.y); }
+      if (g.active) { g.lastDir = dirLetra; efectoMuerteJugador(currentScene, g, g.x, g.y, true); }
       // NO destruir, NO pausar: igual que player
     }
   }
