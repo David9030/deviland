@@ -976,7 +976,6 @@ function lanzarConoFuegoDragon(d, objetivo) {
     // Daño por ticks durante todo el aliento (re-apunta al objetivo si se mueve)
     const objetivoId = objetivo.id;
     const totalTicks = Math.floor(C.CONO_DURACION / 250);
-    const offsetConoY = (d.dir === 'Derecha' || d.dir === 'Izquierda') ? -40 : 0;
     for (let i = 1; i <= totalTicks; i++) {
         setTimeout(() => {
             if (!d.isAlive || dragones.get(d.id) !== d) return;
