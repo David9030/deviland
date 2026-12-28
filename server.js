@@ -3,6 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 const express = require('express');
+const compression = require('compression');
 const app = express();
 const http = require('http').createServer(app);
 const io = require('socket.io')(http);
@@ -236,6 +237,7 @@ app.use((req, res, next) => {
     if (esProhibido) return res.status(404).send('Not found');
     next();
 });
+app.use(compression()); // gzip/brotli para index.html y JSON (los png/mp3 ya están comprimidos)
 app.use(express.static(__dirname));
 app.use('/ui', express.static(path.join(__dirname, 'ui')));
 app.use('/skills', express.static(path.join(__dirname, 'skills')));
