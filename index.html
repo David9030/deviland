@@ -18434,10 +18434,7 @@ socket.on('esqueletoAttackAnim', (data) => {
             crearMonedaSuelo(data.x, data.y, Math.floor(Math.random() * 10) + 5);
         }
 
-        // Mostrar texto de EXP como los textos de daño: sube derecho, sin salir despedido
-        if (currentScene && !data.porGuardia && data.exp && data.exp > 0 && Array.isArray(data.attackers) && data.attackers.includes(socket.id)) {
-            crearTextoDmg(currentScene, data.x, data.y - 40, `+${data.exp} EXP`, '#88ddff', '11px');
-        }
+        // (El texto de "+X EXP" al matar ya no se muestra — solo sube la barra de EXP)
 
         // Animación de muerte del esqueleto (sin cambios)
         if (window.esqueletosGrupo) {
