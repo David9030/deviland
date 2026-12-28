@@ -609,6 +609,7 @@ function aplicarDanioDragonAEnemigo(d, objetivo, elemento, esFuego, multDano = 1
 }
 
 // ── Empuje de attack2: rechaza al enemigo lejos del dragón ──
+// Ahora empuja a TODOS los enemigos que estén en el camino (línea recta desde el dragón)
 function empujarEnemigoDragon(d, objetivo) {
     const pos = posicionEnemigoDragon(objetivo);
     if (!pos) return null;
@@ -616,19 +617,49 @@ function empujarEnemigoDragon(d, objetivo) {
     if (objetivo.id === 'demonlord' && ((d.nivel || 1) < CONFIG_DRAGON.KNOCKBACK_MIN_NIVEL || escalaDragonPorNivel(d.nivel) < CONFIG_DRAGON.KNOCKBACK_MIN_ESCALA)) return null;
     const dx = pos.x - d.x, dy = pos.y - d.y;
     const dd = Math.hypot(dx, dy) || 1;
-    const nx = Math.min(Math.max(pos.x + dx / dd * CONFIG_DRAGON.KNOCKBACK_DIST, 45), 2955);
+    const ux = dx / dd, uy = dy / dd; // vector unitario hacia el objetivo
     const maxY = d.mapa === 'nevado' ? (_ctx.CONFIG && _ctx.CONFIG.MAPAS && _ctx.CONFIG.MAPAS.NEVADO ? _ctx.CONFIG.MAPAS.NEVADO.height : 2955) - 45 : 2955;
-    const ny = Math.min(Math.max(pos.y + dy / dd * CONFIG_DRAGON.KNOCKBACK_DIST, 45), maxY);
-    // Esqueletos: CAMINAN hasta el punto de expulsión (el tick de IA los mueve, ~240px/s)
-    if (_ctx.getEsqueletos && _ctx.getEsqueletos().includes(objetivo)) {
-        objetivo.empuje = { tx: nx, ty: ny, hasta: Date.now() + 1600 };
-    } else {
-        objetivo.x = nx; objetivo.y = ny;
+    let empujados = 0;
+    const empujadosIds = [];
+    // Empujar a todos los enemigos en el camino (cono de ~30° hacia el objetivo)
+    for (const e of enemigosParaDragon(d)) {
+        if (!esEnemigoDragonValido(e)) continue;
+        const p = posicionEnemigoDragon(e);
+        if (!p) continue;
+        // Calcular distancia del enemigo a la línea del empuje
+        const ex = p.x - d.x, ey = p.y - d.y;
+        const distLinea = Math.abs(ex * uy - ey * ux); // distancia perpendicular a la línea
+        const distProyeccion = ex * ux + ey * uy; // proyección sobre la línea
+        // Solo empujar si está en el camino (dentro de ~80px de la línea y antes del objetivo)
+        if (distLinea < 80 && distProyeccion > 0 && distProyeccion <= dd + 50) {
+            // No empujar al demonlord si el dragón no es grande
+            if (e.id === 'demonlord' && ((d.nivel || 1) < CONFIG_DRAGON.KNOCKBACK_MIN_NIVEL || escalaDragonPorNivel(d.nivel) < CONFIG_DRAGON.KNOCKBACK_MIN_ESCALA)) continue;
+            // Calcular nueva posición (empujar en la misma dirección)
+            const pushDist = CONFIG_DRAGON.KNOCKBACK_DIST;
+            const nx = Math.min(Math.max(p.x + ux * pushDist, 45), 2955);
+            const ny = Math.min(Math.max(p.y + uy * pushDist, 45), maxY);
+            // Esqueletos: CAMINAN hasta el punto de expulsión
+            if (_ctx.getEsqueletos && _ctx.getEsqueletos().includes(e)) {
+                e.empuje = { tx: nx, ty: ny, hasta: Date.now() + 1600 };
+            } else {
+                e.x = nx; e.y = ny;
+            }
+            empujados++;
+            empujadosIds.push(e.id);
+        }
     }
     // Marcar que el dragón tiene enemigos enfrentados: aumenta chance de cono
-    d._enemigosEnfrentados = true;
-    d._timerEnfrentados = Date.now() + 3000; // 3 segundos de bonus
-    return { x: nx, y: ny, dirX: dx / dd, dirY: dy / dd };
+    if (empujados > 0) {
+        d._enemigosEnfrentados = true;
+        d._timerEnfrentados = Date.now() + 3000; // 3 segundos de bonus
+    }
+    // Retornar la posición del último enemigo empujado (para el efecto visual)
+    const ultimoEmpujado = empujadosIds.length > 0 ? {
+        x: Math.min(Math.max(pos.x + ux * CONFIG_DRAGON.KNOCKBACK_DIST, 45), 2955),
+        y: Math.min(Math.max(pos.y + uy * CONFIG_DRAGON.KNOCKBACK_DIST, 45), maxY),
+        dirX: ux, dirY: uy
+    } : null;
+    return { ...ultimoEmpujado, empujados, ids: empujadosIds };
 }
 
 // ── Ataque cuerpo a cuerpo ──
@@ -660,7 +691,18 @@ function atacarDragon(d, objetivo) {
         // attack2 a veces expulsa al enemigo lejos (menos demonlord, salvo dragón grande)
         if (variante === 2 && Math.random() < CONFIG_DRAGON.ATTACK2_EMPUJE_CHANCE) {
             const empuje = empujarEnemigoDragon(d, objetivoActual);
-            if (empuje) _ctx.io.emit('dragonEmpuje', { id: d.id, x: Math.round(empuje.x), y: Math.round(empuje.y), dirX: empuje.dirX, dirY: empuje.dirY, mapa: d.mapa });
+            if (empuje) {
+                // Emitir evento para cada enemigo empujado
+                for (const idEmpujado of empuje.ids || []) {
+                    const eEmpujado = enemigosParaDragon(d).find(e => e.id === idEmpujado);
+                    if (eEmpujado) {
+                        const p = posicionEnemigoDragon(eEmpujado);
+                        if (p) {
+                            _ctx.io.emit('dragonEmpuje', { id: d.id, x: Math.round(p.x), y: Math.round(p.y), dirX: empuje.dirX, dirY: empuje.dirY, mapa: d.mapa, targetId: idEmpujado });
+                        }
+                    }
+                }
+            }
         }
         _ctx.io.emit('dragonHit', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa });
     }, CONFIG_DRAGON.ATAQUE_DELAY_MS);
