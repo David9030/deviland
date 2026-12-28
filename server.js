@@ -149,7 +149,7 @@ const CONFIG = {
     ROCAS: { CANTIDAD_INICIAL: 20, MAX_POR_JUGADOR: 50, RESPAWN_TIME: 30000 },
     MINAS: { CANTIDAD_INICIAL: 15, RESPAWN_TIME: 60000, MATERIALES_POR_MINA: 6 },
     MAPAS: { PRINCIPAL: { id: 'principal', width: 3000, height: 3000, groundTexture: 'suelo' }, NEVADO: { id: 'nevado', width: 3000, height: 800, groundTexture: 'suelo_nieve' } },
-    INVOCADOR: { MAX_HP: 2500, SPEED: 5, SPEED_RUN: 9, VISION_RANGE: 600, SAFE_DISTANCE: 350, MAX_DISTANCE: 500, ATTACK_COOLDOWN: 3000, ATTACK_COOLDOWN_MELEE: 1500, ATTACK_DAMAGE: 60, MELEE_RANGE: 56, MELEE_HALF_ANGLE: 50 * Math.PI / 180, MAX_SKELETONS: 15, SUMMON_BATCH: 2, SUMMON_RADIUS: 100, FURIA_COOLDOWN: 20000, FURIA_COOLDOWN_AMENAZA: 4000, FURIA_DURATION: 2500, FURIA_MIN_SKELETONS: 5, FURIA_MIN_SKELETONS_AMENAZA: 2, FURIA_MULTIPLIER: 2, FURIA_SPEED_MULTIPLIER: 2.5, HIT_THRESHOLD: 3, HIT_WINDOW: 2000, TELEPORT_MIN_DIST: 400, TELEPORT_MAX_DIST: 700, ESCAPE_RUN_DURATION: 1000, EXP: 300, DROP_ORO: { min: 20, max: 50 }, DROP_POCION_HP: 3, DROP_POCION_MANA: 3, DROP_ITEM_RARO: 0.15, DROP_BASTON_SANGRE: 0.0005, CANTIDAD: 2, RESPAWN_TIME: 60000, MAPA: 'principal' },
+    INVOCADOR: { MAX_HP: 2500, SPEED: 5, SPEED_RUN: 9, VISION_RANGE: 600, SAFE_DISTANCE: 110, CAST_RANGE: 300, MAX_DISTANCE: 500, ATTACK_COOLDOWN: 3000, ATTACK_COOLDOWN_MELEE: 1500, ATTACK_DAMAGE: 60, MELEE_RANGE: 35, MELEE_HALF_ANGLE: 50 * Math.PI / 180, MAX_SKELETONS: 15, SUMMON_BATCH: 2, SUMMON_RADIUS: 100, FURIA_COOLDOWN: 20000, FURIA_COOLDOWN_AMENAZA: 4000, FURIA_DURATION: 2500, FURIA_MIN_SKELETONS: 5, FURIA_MIN_SKELETONS_AMENAZA: 2, FURIA_MULTIPLIER: 2, FURIA_SPEED_MULTIPLIER: 2.5, HIT_THRESHOLD: 3, HIT_WINDOW: 2000, TELEPORT_MIN_DIST: 400, TELEPORT_MAX_DIST: 700, ESCAPE_RUN_DURATION: 1000, EXP: 300, DROP_ORO: { min: 20, max: 50 }, DROP_POCION_HP: 3, DROP_POCION_MANA: 3, DROP_ITEM_RARO: 0.15, DROP_BASTON_SANGRE: 0.0005, CANTIDAD: 2, RESPAWN_TIME: 60000, MAPA: 'principal' },
     // ═══ NUEVO: CONFIG DE PILARES Y LIGAS ═══
     PILARES: {
         HP_BASE: 1000,
@@ -8531,7 +8531,7 @@ setInterval(() => {
         if (!jugadorCercano || menorDist > CONFIG.INVOCADOR.VISION_RANGE) { io.emit('invocadorMoved', { id: inv.id, x: inv.x, y: inv.y, dir: inv.dir, isMoving: false, estado: 'idle' }); return; }
         const dx = jugadorCercano.x - inv.x, dy = jugadorCercano.y - inv.y, dist = Math.hypot(dx, dy);
         const puedeAtacarMelee = dist < CONFIG.INVOCADOR.MELEE_RANGE && ahora - (inv.ultimoAtaqueMelee || 0) > CONFIG.INVOCADOR.ATTACK_COOLDOWN_MELEE;
-        if (!puedeAtacarMelee && ahora - inv.attackCooldown > CONFIG.INVOCADOR.ATTACK_COOLDOWN) {
+        if (!puedeAtacarMelee && dist < CONFIG.INVOCADOR.CAST_RANGE && ahora - inv.attackCooldown > CONFIG.INVOCADOR.ATTACK_COOLDOWN) {
             const propios = esqueletos.filter(e => e.isAlive && e.ownerId === inv.id);
             if (propios.length < CONFIG.INVOCADOR.MAX_SKELETONS) {
                 inv.attackCooldown = ahora;
@@ -8594,7 +8594,7 @@ intentarMaldicionDesdeEnemigo(jugadorRef.id, 'invocador');
             if (!colisionaConObjeto(newX, newY, 30)) { inv.x = newX; inv.y = newY; }
             if (Math.abs(dx) > Math.abs(dy)) inv.dir = dx > 0 ? 'left' : 'right'; else inv.dir = dy > 0 ? 'up' : 'down';
             if (!inv.atacandoMelee) io.emit('invocadorMoved', { id: inv.id, x: inv.x, y: inv.y, dir: inv.dir, isMoving: true, estado: 'alejarse' });
-        } else if (dist > CONFIG.INVOCADOR.MAX_DISTANCE) {
+        } else if (dist > CONFIG.INVOCADOR.CAST_RANGE) {
             const moveX = (dx / dist) * CONFIG.INVOCADOR.SPEED, moveY = (dy / dist) * CONFIG.INVOCADOR.SPEED;
             const newX = Math.min(Math.max(inv.x + moveX, 50), 2950), newY = Math.min(Math.max(inv.y + moveY, 50), 2950);
             if (!colisionaConObjeto(newX, newY, 30)) { inv.x = newX; inv.y = newY; }
