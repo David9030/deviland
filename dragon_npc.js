@@ -938,7 +938,7 @@ function enemigosEnConoFuegoDragon(d, tx, ty) {
         let dif = Math.atan2(dy, dx) - ang;
         while (dif > Math.PI) dif -= 2 * Math.PI;
         while (dif < -Math.PI) dif += 2 * Math.PI;
-        if (Math.abs(dif) <= 0.32) resultado.push(e); // cono ~±18° (más delgado)
+        if (Math.abs(dif) <= 0.52) resultado.push(e); // cono ~±30° (más ancho para asegurar hits)
     }
     return resultado;
 }
@@ -1002,13 +1002,12 @@ function intentarConoFuegoDragon(d, objetivo, dd) {
     // El cono de fuego SOLO se usa en el suelo — nunca desde el cielo/parábola/dash
     if (d.volando || d.enParabola || d.enDash || d.enLevante) return false;
     if ((d.conoCooldown || 0) > 0) return false;
-    // El cono solo se usa con distancia adecuada: si está muy cerca, no usar
+    // El cono solo se usa con distancia adecuada
     if (dd > C.CONO_LARGO + 60 || dd < C.RANGO_FUEGO_MIN) return false;
-    // Si está muy cerca (menos del mínimo), intentar parábola para retroceder y luego usar cono
-    if (dd < C.RANGO_FUEGO_MIN * 1.5 && (d.parabolaCooldown || 0) <= 0 && Math.random() < 0.3) {
-        // Usar parábola ligera para tomar distancia y luego el cono
-        iniciarParabolaDragon(d, objetivo);
-        // Marcar que después de la parábola quiere usar cono
+    // Si está muy cerca (menos del mínimo + margen), usar parábola para posicionarse al frente
+    if (dd < C.RANGO_FUEGO_MIN * 2 && (d.parabolaCooldown || 0) <= 0 && Math.random() < 0.4) {
+        // Usar parábola especial que aterriza AL FRENTE del enemigo a distancia óptima
+        iniciarParabolaConoDragon(d, objetivo);
         d._usarConoDespuesParabola = true;
         return false; // No usar cono ahora, esperar a la parábola
     }
@@ -1081,6 +1080,28 @@ function iniciarParabolaDragon(d, objetivo) {
     return true;
 }
 
+// Parábola especial para el cono de fuego: aterriza AL FRENTE del enemigo a distancia óptima
+function iniciarParabolaConoDragon(d, objetivo) {
+    const pos = posicionEnemigoDragon(objetivo);
+    if (!pos) return false;
+    const dx = pos.x - d.x, dy = pos.y - d.y;
+    const dd = Math.hypot(dx, dy) || 1;
+    // Dirección desde el dragón hacia el enemigo
+    const ux = dx / dd, uy = dy / dd;
+    // Aterriza AL FRENTE del enemigo: a RANGO_FUEGO_MIN del enemigo, en la dirección del dragón
+    const distOptima = CONFIG_DRAGON.RANGO_FUEGO_MIN + 50; // un poco más que el mínimo
+    const tx = pos.x - ux * distOptima;
+    const ty = pos.y - uy * distOptima;
+    d.enParabola = { inicio: Date.now(), duracion: CONFIG_DRAGON.PARABOLA_DURACION, x0: d.x, y0: d.y, tx, ty, objetivoId: objetivo.id, esParaCono: true };
+    d.parabolaCooldown = CONFIG_DRAGON.PARABOLA_COOLDOWN;
+    d.isMoving = true; d.anim = 'walk';
+    d.velocidadAnim = CONFIG_DRAGON.PARABOLA_VELOCIDAD_ANIM;
+    d.targetId = objetivo.id;
+    _ctx.io.emit('dragonParabola', { id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y), dir: d.dir, mapa: d.mapa });
+    emitirMovimientoDragon(d, true);
+    return true;
+}
+
 function actualizarParabolaDragon(d, ahora) {
     const p = d.enParabola;
     const t = Math.min(1, (ahora - p.inicio) / p.duracion);
@@ -1105,7 +1126,10 @@ function actualizarParabolaDragon(d, ahora) {
                 const posObj = posicionEnemigoDragon(objetivo);
                 if (posObj) {
                     const dd = getDist(d.x, d.y, posObj.x, posObj.y);
-                    if ((d.conoCooldown || 0) <= 0) {
+                    // Verificar que esté en rango óptimo para el cono
+                    if (dd >= CONFIG_DRAGON.RANGO_FUEGO_MIN && dd <= CONFIG_DRAGON.CONO_LARGO + 60 && (d.conoCooldown || 0) <= 0) {
+                        // Asegurar que el dragón mire hacia el enemigo
+                        d.dir = dirEspanol(posObj.x - d.x, posObj.y - d.y);
                         lanzarConoFuegoDragon(d, objetivo);
                         return; // No hacer el remate normal si usamos el cono
                     }
