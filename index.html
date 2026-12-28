@@ -4390,10 +4390,23 @@ function efectoMuerteJugador(escena, sp, x, y, esLetalOCritica, sinSangre, soloE
                     onComplete: () => p.destroy()
                 });
             }
-            // Rastro de sangre en el suelo durante el arrastre
+            // Particulas de sangre en el suelo a lo largo del camino de arrastre (a altura de los pies)
             escena.time.delayedCall(150, () => {
-                const rastro = escena.add.rectangle(x + dirArrastre * 35, y + 19, 70, 5, 0x7a0e0e, 0.35).setDepth(y - 1);
-                escena.tweens.add({ targets: rastro, alpha: 0.15, duration: 1500, ease: 'Sine.easeOut', onComplete: () => rastro.destroy() });
+                const numPart = 14 + Math.floor(Math.random() * 8);
+                for (let i = 0; i < numPart; i++) {
+                    const t = Math.random(); // 0 = inicio, 1 = final del arrastre
+                    const px = x + t * (arrastreX - x) + (Math.random() - 0.5) * 26;
+                    const tam = 2 + Math.random() * 5;
+                    const part = escena.add.rectangle(
+                        Math.round(px),
+                        Math.round(y + 17 + (Math.random() - 0.5) * 7),
+                        Math.round(tam * (1 + Math.random())), Math.round(tam * 0.7),
+                        [0x7a0e0e, 0x8f1414, 0x6b0d0d, 0x5c0b0b][Math.floor(Math.random() * 4)],
+                        0
+                    ).setDepth(y - 1);
+                    escena.tweens.add({ targets: part, alpha: 0.30 + Math.random() * 0.15, duration: 400 + Math.random() * 300, ease: 'Sine.easeOut' });
+                    escena.tweens.add({ targets: part, alpha: 0.12, duration: 4000 + Math.random() * 1500, delay: 900 + Math.random() * 700, ease: 'Sine.easeOut', onComplete: () => part.destroy() });
+                }
             });
             // Charco en el punto final del arrastre
             escena.time.delayedCall(600, () => {
