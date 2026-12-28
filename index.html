@@ -4802,8 +4802,20 @@ function registrarEventosDragon() {
         sonidoDragon('fireballsound', d || datos, 1.3, rateDragon(d || datos, 0.55));
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
-        // Origen del cono: la BOCA del dragón
-        const boca = bocaDragon(d || datos);
+        // Origen del cono: más al CENTRO del dragón que la boca — sin espacio entre cabeza y fuego
+        const spOrigin = d && d._visual && d._visual.sprite;
+        let boca;
+        if (spOrigin && spOrigin.active) {
+            const dirO = datos.dir || 'Abajo';
+            const fxO = dirO === 'Derecha' ? 1 : dirO === 'Izquierda' ? -1 : 0;
+            const fyO = dirO === 'Arriba' ? -1 : dirO === 'Abajo' ? 1 : 0;
+            boca = {
+                x: spOrigin.x + fxO * (spOrigin.displayWidth || 120) * 0.18,
+                y: spOrigin.y + fyO * (spOrigin.displayHeight || 120) * 0.10
+            };
+        } else {
+            boca = bocaDragon(d || datos);
+        }
         const tx = datos.targetX, ty = datos.targetY - 15;
         const dur = datos.duracion || 2600;
         const dirCono = datos.dir || 'Abajo';
