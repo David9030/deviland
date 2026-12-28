@@ -962,10 +962,12 @@ function lanzarConoFuegoDragon(d, objetivo) {
     d.conoCooldown = C.CONO_COOLDOWN;
     const enCielo = !!(d.volando && (d.volando.altura || 0) > 0.4);
     emitirMovimientoDragon(d, true);
+    // El cono sube su posición Y solo cuando el dragón mira a la derecha o izquierda
+    const offsetConoY = (d.dir === 'Derecha' || d.dir === 'Izquierda') ? -40 : 0;
     _ctx.io.emit('dragonConoFuego', {
         id: d.id, ownerId: d.ownerId,
-        x: Math.round(d.x), y: Math.round(d.y),
-        targetX: Math.round(aim0.x), targetY: Math.round(aim0.y),
+        x: Math.round(d.x), y: Math.round(d.y + offsetConoY),
+        targetX: Math.round(aim0.x), targetY: Math.round(aim0.y + offsetConoY),
         dir: d.dir, mapa: d.mapa, desdeCielo: enCielo,
         altura: d.volando ? d.volando.altura : 0,
         escala: escalaDragonPorNivel(d.nivel),
@@ -974,6 +976,7 @@ function lanzarConoFuegoDragon(d, objetivo) {
     // Daño por ticks durante todo el aliento (re-apunta al objetivo si se mueve)
     const objetivoId = objetivo.id;
     const totalTicks = Math.floor(C.CONO_DURACION / 250);
+    const offsetConoY = (d.dir === 'Derecha' || d.dir === 'Izquierda') ? -40 : 0;
     for (let i = 1; i <= totalTicks; i++) {
         setTimeout(() => {
             if (!d.isAlive || dragones.get(d.id) !== d) return;
@@ -983,8 +986,8 @@ function lanzarConoFuegoDragon(d, objetivo) {
             // Dirección CONGELADA durante todo el aliento: el cono no gira ni cambia de lado.
             // El punto de puntería se recalcula sobre la MISMA radial cardinal (solo varía el largo).
             const pAim = puntoAimConoCardinal(d, pBase.x, pBase.y);
-            // Re-apuntar el chorro visual al punto cardinal actual del cono
-            _ctx.io.emit('dragonConoAim', { id: d.id, x: Math.round(pAim.x), y: Math.round(pAim.y), mapa: d.mapa });
+            // Re-apuntar el chorro visual al punto cardinal actual del cono con el offset de Y
+            _ctx.io.emit('dragonConoAim', { id: d.id, x: Math.round(pAim.x), y: Math.round(pAim.y + offsetConoY), mapa: d.mapa });
             for (const e of enemigosEnConoFuegoDragon(d, pAim.x, pAim.y)) {
                 aplicarDanioDragonAEnemigo(d, e, 'fuego', true, C.CONO_DANO_MULT);
             }
