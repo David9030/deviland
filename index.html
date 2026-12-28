@@ -21852,7 +21852,8 @@ candidatos.forEach(a => {
     if (g._atacando || g._casteando) return;
     var dir = data.dir || g.dirGuardia || "down";
     g.dirGuardia = dir;
-    var isMoving = (data.moving === true || data.isMoving === true || data.estado === "CHASE" || data.estado === "RETURN" || data.estado === "PATRULLA");
+    // Clerigo: solo el flag isMoving del server (su estado puede quedar en PATRULLA aunque este plantado casteando)
+    var isMoving = (data.moving === true || data.isMoving === true || (g.tipoGuardia !== 'clerigo' && (data.estado === "CHASE" || data.estado === "RETURN" || data.estado === "PATRULLA")));
     var accion = isMoving ? "walk" : "idle";
     var animKey = _animJugador(g.tipoGuardia, accion, dir);
     if (currentScene.anims.exists(animKey)) {
