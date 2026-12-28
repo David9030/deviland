@@ -11033,6 +11033,7 @@ socket.on('clerigoPurificar', (data) => {
         const target = players[targetId];
         if (!target) { socket.emit('mensaje', 'Target invalido'); return; }
         if (target.isAlive) { socket.emit('mensaje', 'Ese jugador esta vivo'); return; }
+        if (!mismoEquipoClerigo(socket.id, targetId)) { socket.emit('mensaje', 'Solo puedes revivir aliados de tu equipo'); return; }
         const mapaObjetivo = mapaDeJugador(targetId);
         const targetEnNevado = mapaObjetivo === 'nevado';
         const curadorEnNevado = mapaDeJugador(socket.id) === 'nevado';
