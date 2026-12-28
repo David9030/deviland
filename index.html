@@ -4458,21 +4458,163 @@ function explosionMuerteJugador(escena, sp, x, y) {
         });
     }
 
-    // 3) CARNE PIXELADA: cuadrados de tonos carne/grasa de tamaños variados
-    const coloresCarne = [0x9c1c1c, 0x7a1414, 0xb03030, 0x6e3b2a, 0x8f2f2f, 0x5c2a1e, 0xc9a08a, 0xd9b8a0];
-    const numCarne = 20 + Math.floor(Math.random() * 8);
+    // 3) FRAGMENTOS DEL PROPIO SPRITE: pedazos de la textura real del personaje que salen volando
+    try {
+        const tex = sp.texture;
+        const fr = sp.frame;
+        if (tex && fr && fr.cutWidth > 8 && fr.cutHeight > 8) {
+            const src = tex.getSourceImage();
+            const fw = fr.cutWidth, fh = fr.cutHeight;
+            const escalaX = sp.scaleX || 1, escalaY = sp.scaleY || 1;
+            // centro visual del sprite (considera origin)
+            const cx0 = sp.x + (0.5 - (sp.originX || 0.5)) * fw * escalaX;
+            const cy0 = sp.y + (0.5 - (sp.originY || 0.5)) * fh * escalaY;
+            const flipSignX = sp.flipX ? -1 : 1;
+            const flipSignY = sp.flipY ? -1 : 1;
+
+            // Crea un pedazo del sprite a partir de un corte del frame
+            function crearPedazoSprite(fx, fy, cw, ch) {
+                const c = document.createElement('canvas');
+                c.width = cw; c.height = ch;
+                const ctx = c.getContext('2d');
+                if (sp.flipX || sp.flipY) {
+                    ctx.translate(cw / 2, ch / 2);
+                    ctx.scale(sp.flipX ? -1 : 1, sp.flipY ? -1 : 1);
+                    ctx.translate(-cw / 2, -ch / 2);
+                }
+                ctx.drawImage(src, fr.cutX + fx, fr.cutY + fy, cw, ch, 0, 0, cw, ch);
+                const key = 'gib_' + Math.random().toString(36).slice(2);
+                escena.textures.addCanvas(key, c);
+                const offX = (fx + cw / 2 - fw / 2) * escalaX * flipSignX;
+                const offY = (fy + ch / 2 - fh / 2) * escalaY * flipSignY;
+                const frag = escena.add.image(cx0 + offX, cy0 + offY, key)
+                    .setOrigin(0.5)
+                    .setScale(Math.abs(escalaX), Math.abs(escalaY))
+                    .setDepth((sp.depth || 0) + 10)
+                    .setRotation((sp.rotation || 0) + (Math.random() - 0.5) * 0.7);
+                if (sp.alpha !== undefined && sp.alpha < 1) frag.setAlpha(sp.alpha);
+                const tint = sp.tintTopLeft !== undefined ? sp.tintTopLeft : (sp.tint || 0xffffff);
+                if (tint !== 0xffffff && tint !== 0) frag.setTint(tint);
+                frag.once('destroy', () => { try { escena.textures.remove(key); } catch (e) {} });
+                return frag;
+            }
+
+            // ═══ CABEZA: la mayor parte de las veces sale intacta y rueda por el suelo ═══
+            const cabezaIntacta = Math.random() < 0.75;
+            if (cabezaIntacta) {
+                const hw = Math.max(10, Math.round(fw * (0.30 + Math.random() * 0.10)));
+                const hh = Math.max(8, Math.round(fh * (0.22 + Math.random() * 0.08)));
+                const fx = Math.max(0, Math.min(fw - hw, Math.round((fw - hw) / 2 + (Math.random() - 0.5) * fw * 0.2)));
+                const cabeza = crearPedazoSprite(fx, 0, hw, hh);
+                cabeza.setDepth((sp.depth || 0) + 40); // encima de los demás pedazos
+                // Sale volando hacia un lado, cae y rueda girando
+                const dirC = Math.random() < 0.5 ? -1 : 1;
+                const upX = cabeza.x + dirC * (60 + Math.random() * 60);
+                const upY = cabeza.y - (60 + Math.random() * 50);
+                const landX = upX + dirC * (80 + Math.random() * 90);
+                const landY = y + 4;
+                const rotInicial = cabeza.rotation;
+                escena.tweens.add({
+                    targets: cabeza, x: upX, y: upY,
+                    rotation: rotInicial + dirC * 0.8,
+                    duration: 300 + Math.random() * 150,
+                    ease: 'Quad.easeOut',
+                    onComplete: () => {
+                        escena.tweens.add({
+                            targets: cabeza, x: landX, y: landY,
+                            rotation: rotInicial + dirC * 1.4,
+                            duration: 300 + Math.random() * 150,
+                            ease: 'Quad.easeIn',
+                            onComplete: () => {
+                                // Rueda por el suelo con varias vueltas y frenando
+                                const vueltas = 2 + Math.random() * 2.5;
+                                escena.tweens.add({
+                                    targets: cabeza,
+                                    x: landX + dirC * (90 + Math.random() * 80),
+                                    rotation: rotInicial + dirC * (1.4 + vueltas * Math.PI * 2),
+                                    duration: 700 + Math.random() * 400,
+                                    ease: 'Quad.easeOut',
+                                    onComplete: () => {
+                                        // Queda un rato en el suelo y se desvanece lento
+                                        escena.tweens.add({
+                                            targets: cabeza, alpha: 0,
+                                            duration: 1400 + Math.random() * 800,
+                                            delay: 1200 + Math.random() * 1600,
+                                            ease: 'Sine.easeOut',
+                                            onComplete: () => cabeza.destroy()
+                                        });
+                                    }
+                                });
+                            }
+                        });
+                    }
+                });
+            }
+
+            const numFrag = Math.max(6, 13 + Math.floor(Math.random() * 6) - (cabezaIntacta ? 3 : 0));
+            for (let i = 0; i < numFrag; i++) {
+                // corte aleatorio dentro del frame (15%-38% del tamaño)
+                const cw = Math.max(8, Math.round(fw * (0.15 + Math.random() * 0.23)));
+                const ch = Math.max(8, Math.round(fh * (0.15 + Math.random() * 0.23)));
+                const fx = Math.floor(Math.random() * Math.max(1, fw - cw));
+                const fy = Math.floor(Math.random() * Math.max(1, fh - ch));
+                const frag = crearPedazoSprite(fx, fy, cw, ch);
+                frag.setDepth((sp.depth || 0) + 10 + i * 0.01);
+                // Trayectoria en 2 fases: sale hacia afuera/arriba y luego cae al suelo
+                const ang = Math.atan2(frag.y - centroY, frag.x - centroX) + (Math.random() - 0.5) * 0.9;
+                const vel = 80 + Math.random() * 170;
+                const durSubida = 320 + Math.random() * 220;
+                const upX = frag.x + Math.cos(ang) * vel * durSubida / 1000;
+                const upY = frag.y + Math.sin(ang) * vel * durSubida / 1000 - (50 + Math.random() * 60);
+                const landX = upX + Math.cos(ang) * vel * 0.35;
+                const landY = y + 3 + Math.random() * 4;
+                const rotFinal = frag.rotation + (Math.random() - 0.5) * 2.5;
+                escena.tweens.add({
+                    targets: frag,
+                    x: upX, y: upY,
+                    rotation: frag.rotation + (Math.random() - 0.5) * 1.6,
+                    duration: durSubida,
+                    ease: 'Quad.easeOut',
+                    onComplete: () => {
+                        escena.tweens.add({
+                            targets: frag,
+                            x: landX, y: landY,
+                            rotation: rotFinal,
+                            duration: 320 + Math.random() * 180,
+                            ease: 'Quad.easeIn',
+                            onComplete: () => {
+                                // queda un momento en el suelo y se desvanece
+                                escena.tweens.add({
+                                    targets: frag,
+                                    alpha: 0,
+                                    duration: 800 + Math.random() * 700,
+                                    delay: 400 + Math.random() * 900,
+                                    ease: 'Sine.easeOut',
+                                    onComplete: () => frag.destroy()
+                                });
+                            }
+                        });
+                    }
+                });
+            }
+        }
+    } catch (e) { /* sin fragmentos: quedan la sangre y el charco */ }
+
+    // 3b) RESTOS DE CARNE PIXEL: cuadrados chicos de repuesto por si el sprite no tiene textura
+    const coloresCarne = [0x9c1c1c, 0x7a1414, 0xb03030, 0x6e3b2a, 0x8f2f2f, 0x5c2a1e, 0xc9a08a];
+    const numCarne = 6 + Math.floor(Math.random() * 5);
     for (let i = 0; i < numCarne; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const vel = 60 + Math.random() * 170;
-        const size = [3, 4, 4, 5, 6, 7, 8, 9][Math.floor(Math.random() * 8)];
+        const vel = 60 + Math.random() * 140;
+        const size = [3, 4, 4, 5, 6][Math.floor(Math.random() * 5)];
         const trozo = escena.add.rectangle(Math.round(centroX), Math.round(centroY), size, size, coloresCarne[Math.floor(Math.random() * coloresCarne.length)], 0.95).setDepth(9000);
-        const dur = 340 + Math.random() * 300;
+        const dur = 340 + Math.random() * 280;
         escena.tweens.add({
             targets: trozo,
             x: centroX + Math.cos(ang) * vel * dur / 1000,
-            y: centroY + (Math.sin(ang) * vel - 90) * dur / 1000 + 120,
+            y: centroY + (Math.sin(ang) * vel - 80) * dur / 1000 + 110,
             alpha: 0,
-            duration: dur + 220,
+            duration: dur + 200,
             ease: 'Quad.easeIn',
             onComplete: () => trozo.destroy()
         });
