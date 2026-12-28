@@ -5616,6 +5616,7 @@ function revivirJugadorRemotoNevado(escena, data) {
     limpiarCadaverJugadorNevado(escena, jugador);
     jugador.isDead = false;
     jugador.estaAtacando = false;
+    jugador.rotation = 0;
     jugador.setVisible(true).setAlpha(1).clearTint();
     if (data.x !== undefined) jugador.targetX = data.x;
     if (data.y !== undefined) jugador.targetY = data.y;
@@ -6811,6 +6812,7 @@ class NevadoScene extends Phaser.Scene {
             this.avatar.setVisible(true);
             this.avatar.setAlpha(1);
             this.avatar.clearTint();
+            this.avatar.rotation = 0;
             if (this.avatar.body) this.avatar.body.moves = true;
             this.avatar.setPosition(d.x, d.y);
             this.avatar.setDepth(d.y);
@@ -16521,6 +16523,7 @@ socket.on('clerigoResurreccionEffect', (data) => {
                 if (other.id === data.targetId && other.active) {
                     other._respawnLlegado = true;
                     other.isDead = false;
+                    other.rotation = 0;
                     other.setVisible(true);
                     other.clearTint();
                     other.setAlpha(1);
@@ -17238,6 +17241,7 @@ otherPlayers.getChildren().forEach(other => {
     if (other.id === data.id) {
         // ═══ NUEVO: Limpiar cadáver al revivir ═══
         other._respawnLlegado = true;   // FIX: avisar al animationcomplete que no cree cadáver
+        other.rotation = 0;
         other.setVisible(true); 
         other.isDead = false;
         other.clearTint();
@@ -21991,6 +21995,7 @@ socket.on("guardiaDeath", _handlerDeath);
       var g = window.guardiasGrupo.getChildren().find(function(x){ return x.guardiaId === info.id; });
       if (g) {
         g._muerto = false;
+        g.rotation = 0;
         g.setVisible(true);
         g.setActive(true);
         g.setAlpha(1);
