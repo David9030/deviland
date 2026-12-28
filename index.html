@@ -2685,6 +2685,23 @@ function reproducirSonidoImpactoEspada(sound, volumen = null) {
 function reproducirSonidoCritico(sound, volumen = null) {
     reproducirSonidoDeLista(sound, ['critico'], volumen);
 }
+// ¿La clase es mágica? (Clérigo/Mago/Necromancer/Ilusionista en mayúsc o minúsc)
+function esClaseMagica(nombre) {
+    const n = (nombre || '').toString().toUpperCase();
+    return n === 'CLERIGO' || n === 'MAGO' || n === 'NECROMANCER' || n === 'ILUSIONISTA'
+        || n === 'MAGO_SPRITE' || n === 'NECROMANCER_SPRITE';
+}
+// ¿La clase es física? (Caballero/Bárbaro/Warrior/Cazador)
+function esClaseFisica(nombre) {
+    const n = (nombre || '').toString().toUpperCase();
+    return n === 'CABALLERO' || n === 'BARBARO' || n === 'WARRIOR' || n === 'CAZADOR' || n === 'ARQUERO';
+}
+// Sonido de muerte intercalando las 2 variantes según la clase
+function reproducirSonidoMuerte(claseONombre, volumen = null) {
+    const magica = esClaseMagica(claseONombre) || claseONombre === 'clerigo';
+    const opciones = magica ? ['muerteClasesMagicas', 'muerteClasesMagicas2'] : ['muerteClasesFisicas', 'muerteClasesFisicas2'];
+    reproducirSonidoKey(opciones[Math.floor(Math.random() * opciones.length)], volumen);
+}
 function toggleFullscreen() {
     const doc = document.documentElement;
     const isFull = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
@@ -4393,6 +4410,17 @@ function explosionMuerteJugador(escena, sp, x, y) {
     sp.setVisible(false);
     if (sp.anims && sp.anims.isPlaying) sp.anims.stop();
     if (sp.body) sp.body.enable = false;
+
+    // Sonido de explosion: SOLO clases físicas (caballero, barbaro, warrior, cazador)
+    try {
+        let claseSp = null;
+        if (typeof player !== 'undefined' && sp === player) claseSp = pClassName;
+        else if (sp.tipoGuardia) claseSp = (sp.tipoGuardia === 'clerigo') ? 'CLERIGO' : 'CABALLERO';
+        else if (sp.pClassName) claseSp = sp.pClassName;
+        else if (sp.pClass) claseSp = sp.pClass;
+        else if (sp.prefijoAnim) claseSp = sp.prefijoAnim;
+        if (esClaseFisica(claseSp)) reproducirSonidoKey('muerteExplosionFisica', window.volumenFX);
+    } catch (e) {}
 
     // 1) CHOQUE INICIAL pixelado: cuadrados blancos que parpadean y se apagan
     for (let i = 0; i < 6; i++) {
@@ -8998,8 +9026,8 @@ function actualizarStatsUI() {
         const animMuerteFallback = prefijoDie + '_die_Abajo';
         if (currentScene && currentScene.anims.exists(animMuerte)) { player.play(animMuerte, true); }
         else if (currentScene && currentScene.anims.exists(animMuerteFallback)) { player.play(animMuerteFallback, true); }
-        // Sonido de muerte según la clase (físicas vs mágicas).
-        reproducirSonidoKey((pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === 'MAGO' || pClassName === 'ILUSIONISTA') ? 'muerteClasesMagicas' : 'muerteClasesFisicas', window.volumenFX);
+        // Sonido de muerte según la clase (físicas vs mágicas), intercalando variantes.
+        reproducirSonidoMuerte(pClassName, window.volumenFX);
         fallarMisionNpc('has muerto durante la misión');
         mostrarMensaje(`HAS MUERTO!`, 'error');
         if (enMapaNevado && currentScene && currentScene.scene) {
@@ -13786,9 +13814,13 @@ for (let i = 1; i <= 9; i++) {
     this.load.audio('sonidoballestacomun', 'sonidoballestacomun.mp3');   // disparo de ballesta (Cazador)
     this.load.audio('recargarflecha', 'recargarflecha.mp3');             // recarga de la ballesta (Cazador)
     this.load.audio('minar_pico', 'Pick-Hitting-Rock.mp3');                         // golpe de pico contra la roca (minar)
-    this.load.audio('muerteClasesFisicas', 'caballero_barbaro_warrior_cazadordead1.mp3'); // muerte de Caballero/Bárbaro/Warrior/Cazador
+    this.load.audio('muerteClasesFisicas', 'caballero_barbaro_warrior_cazadordead1.mp3'); // muerte de Caballero/Bárbaro/Warrior/Cazador v1
+    this.load.audio('muerteClasesFisicas2', 'caballero_barbaro_warrior_cazadordead2.mp3'); // muerte de Caballero/Bárbaro/Warrior/Cazador v2
+    this.load.audio('muerteClasesMagicas', 'muerteclerigo,mago,necromancer.mp3');         // muerte de Clérigo/Mago/Necromancer v1
+    this.load.audio('muerteClasesMagicas2', 'muerteclerigo,mago,necromancer2.mp3');        // muerte de Clérigo/Mago/Necromancer/Ilusionista v2
+    this.load.audio('muerteExplosionFisica', 'caballero_barbaro_warrior_cazadordeadexplosion.mp3'); // muerte por explosion (solo clases físicas)
+    this.load.audio('hurtClasesMagicas', 'hurtclerigo,mago,necromancer.mp3');             // daño recibido por Clérigo/Mago/Necromancer/Ilusionista
     this.load.audio('ataqueBasicoMagos2', 'clerigo,necromancer,magoataquebasico2.mp3');   // ataque básico de Clérigo/Necromancer/Mago
-    this.load.audio('muerteClasesMagicas', 'muerteclerigo,mago,necromancer.mp3');         // muerte de Clérigo/Mago/Necromancer
     this.load.audio('espada1', 'espada1.mp3');                                            // ataque cuerpo a cuerpo (Bárbaro/Warrior/Caballero) v1
     this.load.audio('espada2', 'espada2.mp3');                                            // ataque cuerpo a cuerpo (Bárbaro/Warrior/Caballero) v2
     this.load.audio('espada3', 'espada3.mp3');                                            // ataque cuerpo a cuerpo (Bárbaro/Warrior/Caballero) v3
@@ -16098,9 +16130,18 @@ socket.on('playerStatsUpdate', (data) => {
     // Mi propio jugador
     if (data.id === socket.id) {
         // PASO 16: Interrumpir casteo si recibe dano
-        if (data.hp !== undefined && data.hp < playerHP && casteandoActivo) {
+        const recibioDano = data.hp !== undefined && data.hp < playerHP;
+        if (recibioDano && casteandoActivo) {
             if (pClassName === 'MAGO') interrumpirCasteoMago();
             else if (pClassName === 'ILUSIONISTA' && typeof window.interrumpirCasteoIlusionista === 'function') window.interrumpirCasteoIlusionista('te golpearon');
+        }
+        // Sonido de hurt: solo clases mágicas (Clérigo/Mago/Necromancer/Ilusionista), con throttle
+        if (recibioDano && esClaseMagica(pClassName)) {
+            const ahoraHurt = Date.now();
+            if (!window._ultimoSonidoHurt || ahoraHurt - window._ultimoSonidoHurt > 350) {
+                window._ultimoSonidoHurt = ahoraHurt;
+                reproducirSonidoKey('hurtClasesMagicas', Math.min(1, window.volumenFX * 1.2));
+            }
         }
         if (data.hp !== undefined) playerHP = data.hp;
 
@@ -17108,6 +17149,8 @@ socket.on('playerDeath', (data) => {
             
             // ═══ FIX: NO ocultar, dejar visible como cadáver ═══
             efectoMuerteJugador(currentScene, other, other.x, other.y, data.esLetalOCritica || false);
+            // Sonido de muerte del jugador remoto según su clase (intercalando variantes)
+            if (!enMapaNevado) reproducirSonidoMuerte(other.pClass, window.volumenFX);
             other.once('animationcomplete', () => {
                 if (!other || !other.active) return;
                 if (other._respawnLlegado) return;   // FIX: ya revivió, no crear cadáver
@@ -21779,9 +21822,9 @@ candidatos.forEach(a => {
       } else {
         console.warn('[GUARDIA DEATH] No existe animacion die para', prefijoDie, 'dir:', dirLetra, '| probadas:', posiblesKeys.join(', '));
       }
-      // Sonido de muerte segun el tipo de guardia (mismo que usan los jugadores de cada clase)
+      // Sonido de muerte segun el tipo de guardia (mismo que usan los jugadores de cada clase), intercalando variantes
       if (currentScene.sound && !enMapaNevado) {
-        reproducirSonidoKey(g.tipoGuardia === 'clerigo' ? 'muerteClasesMagicas' : 'muerteClasesFisicas', window.volumenFX);
+        reproducirSonidoMuerte(g.tipoGuardia, window.volumenFX);
       }
       // Muerte violenta igual que el jugador: sangre + el cuerpo se arrastra por el suelo
       if (g.active) { g.lastDir = dirLetra; efectoMuerteJugador(currentScene, g, g.x, g.y, true); }
@@ -21992,7 +22035,22 @@ function _registrarHandlers(){
     socket.on("guardiaMoved", _handlerMoved);
     socket.on("guardiaAttack", _handlerAttack);
     socket.on("guardiaCast", _handlerCast);
-    socket.on("guardiaDamaged", function(data){ if (!window.guardiasGrupo || !data) return; var g = window.guardiasGrupo.getChildren().find(function(x){ return x.guardiaId === data.id; }); if (!g) return; if (Number.isFinite(Number(data.hp))) g.hp = Number(data.hp); if (Number.isFinite(Number(data.maxHp))) g.maxHp = Number(data.maxHp); });
+    socket.on("guardiaDamaged", function(data){
+      if (!window.guardiasGrupo || !data) return;
+      var g = window.guardiasGrupo.getChildren().find(function(x){ return x.guardiaId === data.id; });
+      if (!g) return;
+      var hpAnteriorGuardia = Number(g.hp);
+      if (Number.isFinite(Number(data.hp))) g.hp = Number(data.hp);
+      if (Number.isFinite(Number(data.maxHp))) g.maxHp = Number(data.maxHp);
+      // Hurt: solo guardias clérigo (mágicos) al recibir daño, con throttle
+      if (g.tipoGuardia === 'clerigo' && Number.isFinite(hpAnteriorGuardia) && Number(data.hp) < hpAnteriorGuardia && !g._muerto && currentScene.sound && !enMapaNevado) {
+        var ahoraHurtG = Date.now();
+        if (!window._ultimoHurtGuardia || ahoraHurtG - window._ultimoHurtGuardia > 350) {
+          window._ultimoHurtGuardia = ahoraHurtG;
+          reproducirSonidoKey('hurtClasesMagicas', Math.min(1, window.volumenFX * 1.1));
+        }
+      }
+    });
 socket.on("guardiaDeath", _handlerDeath);
     socket.on("guardiaRespawn", function(info){
       if (!window.guardiasGrupo) return;
