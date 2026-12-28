@@ -980,10 +980,9 @@ function lanzarConoFuegoDragon(d, objetivo) {
             const obj = enemigosParaDragon(d).find(e => e.id === objetivoId);
             const pBase = (obj && esEnemigoDragonValido(obj)) ? posicionEnemigoDragon(obj) : pos;
             if (!pBase) return;
-            // Re-apuntar SIEMPRE en cardinal (snap) — el dragón gira solo entre 4 direcciones
+            // Dirección CONGELADA durante todo el aliento: el cono no gira ni cambia de lado.
+            // El punto de puntería se recalcula sobre la MISMA radial cardinal (solo varía el largo).
             const pAim = puntoAimConoCardinal(d, pBase.x, pBase.y);
-            const nd = dirEspanol(pAim.x - d.x, pAim.y - d.y);
-            if (nd !== d.dir) { d.dir = nd; emitirMovimientoDragon(d, true); }
             // Re-apuntar el chorro visual al punto cardinal actual del cono
             _ctx.io.emit('dragonConoAim', { id: d.id, x: Math.round(pAim.x), y: Math.round(pAim.y), mapa: d.mapa });
             for (const e of enemigosEnConoFuegoDragon(d, pAim.x, pAim.y)) {
