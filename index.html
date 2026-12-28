@@ -4311,9 +4311,9 @@ function efectoMuerteJugador(escena, sp, x, y, esLetalOCritica) {
     if (!escena || !sp || !sp.active) return;
     const dirX = sp.lastDir === 'Izquierda' ? -1 : sp.lastDir === 'Derecha' ? 1 : (Math.random() < 0.5 ? -1 : 1);
 
-    // Si es muerte letal/crítica hay chance de explotar EN EL LUGAR (en la dirección del ataque)
+    // Si es muerte letal/crítica hay chance de explotar EN EL LUGAR (fragmentos para todos lados)
     if (esLetalOCritica && Math.random() < PROB_EXPLOSION_MUERTE) {
-        explosionMuerteJugador(escena, sp, x, y, -dirX);
+        explosionMuerteJugador(escena, sp, x, y);
         return;
     }
 
@@ -4382,19 +4382,11 @@ function efectoMuerteJugador(escena, sp, x, y, esLetalOCritica) {
     }
 }
 
-// ═══ EXPLOSIÓN DE MUERTE: el cuerpo se desintegra en pedazos de carne, sangre y huesos ═══
-function explosionMuerteJugador(escena, sp, x, y, dirX) {
+// ═══ EXPLOSIÓN DE MUERTE: el cuerpo se desintegra en pedazos que explotan PARA TODOS LADOS ═══
+function explosionMuerteJugador(escena, sp, x, y) {
     if (!escena || !sp) return;
     const centroX = x;
     const centroY = y - 20; // centro del cuerpo
-    // Dirección del ataque: el spray sale hacia donde el personaje miraba (dirección del golpe)
-    const dirExpl = (dirX === undefined || dirX === 0) ? (sp.lastDir === 'Izquierda' ? -1 : 1) : dirX;
-    const anguloBase = dirExpl > 0 ? 0 : Math.PI;
-    // 70% de las partículas salen en un cono hacia la dirección del ataque, 30% dispersión total
-    function anguloAtaque() {
-        if (Math.random() < 0.3) return Math.random() * Math.PI * 2;
-        return anguloBase + (Math.random() - 0.5) * 2.4;
-    }
 
     // Ocultar el sprite inmediatamente (el cuerpo "explota")
     // Solo setVisible + parar anims: NO setActive(false) para que el respawn lo reactive bien
@@ -4516,8 +4508,8 @@ function explosionMuerteJugador(escena, sp, x, y, dirX) {
                 const fx = Math.max(0, Math.min(fw - hw, Math.round((fw - hw) / 2 + (Math.random() - 0.5) * fw * 0.2)));
                 const cabeza = crearPedazoSprite(fx, 0, hw, hh);
                 cabeza.setDepth((sp.depth || 0) + 40); // encima de los demás pedazos
-                // Sale volando hacia la dirección del ataque (70%) y rueda girando
-                const dirC = Math.random() < 0.7 ? dirExpl : (Math.random() < 0.5 ? -1 : 1);
+                // Sale volando hacia cualquier lado, cae y rueda girando
+                const dirC = Math.random() < 0.5 ? -1 : 1;
                 const upX = cabeza.x + dirC * (60 + Math.random() * 60);
                 const upY = cabeza.y - (60 + Math.random() * 50);
                 const landX = upX + dirC * (80 + Math.random() * 90);
