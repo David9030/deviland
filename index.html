@@ -4815,8 +4815,8 @@ function registrarEventosDragon() {
                 x: spOrigin.x + fxO * (spOrigin.displayWidth || 120) * 0.18,
                 y: spOrigin.y + fyO * (spOrigin.displayHeight || 120) * 0.10
             };
-            // De costado (izq/der) el cono se levanta un poco
-            if (dirO === 'Derecha' || dirO === 'Izquierda') boca.y -= (spOrigin.displayHeight || 120) * 0.09;
+            // De costado (izq/der) el cono se levanta un poco (reducido)
+            if (dirO === 'Derecha' || dirO === 'Izquierda') boca.y -= (spOrigin.displayHeight || 120) * 0.05;
         } else {
             boca = bocaDragon(d || datos);
         }
@@ -4874,14 +4874,33 @@ function registrarEventosDragon() {
             pulsoLuzImpactoFuego(escena, tx, ty, 1.4, 0.55);
         });
         };
-        // Esperar a que la animación fire esté reproduciendo su frame para lanzar el cono
+        // Esperar a que la animación fire esté en el ÚLTIMO frame para lanzar el cono
         const spFire = d && d._visual && d._visual.sprite;
         const fireKeyCono = 'dragon_fire_' + dirArchivoDragon(datos.dir || 'down');
         let _intentosCono = 0;
         const _checkFireCono = () => {
-            if (_intentosCono++ > 20 || !spFire || !spFire.active || !currentScene) { spawnCono(); return; }
-            if (spFire.anims.isPlaying && spFire.anims.currentAnim && spFire.anims.currentAnim.key === fireKeyCono) spawnCono();
-            else currentScene.time.delayedCall(50, _checkFireCono);
+            if (_intentosCono++ > 30 || !spFire || !spFire.active || !currentScene) { spawnCono(); return; }
+            if (spFire.anims.isPlaying && spFire.anims.currentAnim && spFire.anims.currentAnim.key === fireKeyCono) {
+                // Verificar si está en el último frame
+                const totalFrames = spFire.anims.currentAnim.frames ? spFire.anims.currentAnim.frames.length : 1;
+                const currentFrame = spFire.anims.currentFrame ? spFire.anims.currentFrame.index : 0;
+                if (currentFrame >= totalFrames - 1) {
+                    // Último frame: congelar animación y lanzar cono
+                    spFire.anims.pause();
+                    spawnCono();
+                    // Al terminar el cono, restaurar animación a idle
+                    currentScene.time.delayedCall(dur, () => {
+                        if (spFire && spFire.active) {
+                            spFire.anims.stop();
+                            spFire.estaAtacando = false;
+                        }
+                    });
+                } else {
+                    currentScene.time.delayedCall(30, _checkFireCono);
+                }
+            } else {
+                currentScene.time.delayedCall(50, _checkFireCono);
+            }
         };
         _checkFireCono();
     });

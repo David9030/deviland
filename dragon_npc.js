@@ -963,7 +963,7 @@ function lanzarConoFuegoDragon(d, objetivo) {
     const enCielo = !!(d.volando && (d.volando.altura || 0) > 0.4);
     emitirMovimientoDragon(d, true);
     // El cono sube su posición Y solo cuando el dragón mira a la derecha o izquierda
-    const offsetConoY = (d.dir === 'Derecha' || d.dir === 'Izquierda') ? -40 : 0;
+    const offsetConoY = (d.dir === 'Derecha' || d.dir === 'Izquierda') ? -20 : 0;
     _ctx.io.emit('dragonConoFuego', {
         id: d.id, ownerId: d.ownerId,
         x: Math.round(d.x), y: Math.round(d.y + offsetConoY),
