@@ -582,6 +582,17 @@ function updateClerigo(g, dt){
   // Cooldown 4s para no spamear
   // ═══════════════════════════════════════════════════════════
   if (enemigo && mejorD < 250) {
+    // NUNCA quedarse parado pegado al enemigo: si esta muy cerca, retroceder
+    // para mantener distancia de lanzador (el clerigo no es cuerpo a cuerpo)
+    if (mejorD < 140) {
+      const dxA = g.x - enemigo.x, dyA = g.y - enemigo.y;
+      const dA = Math.hypot(dxA, dyA) || 1;
+      g.dir = dirDesde(dxA, dyA);
+      g.x += (dxA / dA) * g.velocidad;
+      g.y += (dyA / dA) * g.velocidad;
+      emitirMovimiento(g, true);
+      return;
+    }
     // Si el enemigo esta a mas de 200px, caminar hacia el hasta estar en rango de Photon
     if (mejorD > 200) {
       const dxE = enemigo.x - g.x, dyE = enemigo.y - g.y;

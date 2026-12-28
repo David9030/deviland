@@ -5845,6 +5845,24 @@ function moverEsqueletoHaciaObjetivo(e, objetivo, distanciaDetener = 35, multipl
     if (Math.abs(dx) > Math.abs(dy)) e.dir = dx > 0 ? 'Derecha' : 'Izquierda'; else e.dir = dy > 0 ? 'Abajo' : 'Arriba';
     emitirMovEsqueleto(e, true, false, velE / CONFIG.SKELETON.SPEED);
 }
+// Hitbox frontal del esqueleto segun su direccion (misma formula que usa al pegar)
+function hitboxFrontalDeEsqueleto(e) {
+    let hb = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 };
+    switch(e.dir) {
+        case 'Derecha': hb = { x: e.x + 15, y: e.y - 10, w: 25, h: 20 }; break;
+        case 'Izquierda': hb = { x: e.x - 40, y: e.y - 10, w: 25, h: 20 }; break;
+        case 'Arriba': hb = { x: e.x - 15, y: e.y - 35, w: 30, h: 20 }; break;
+    }
+    return hb;
+}
+// Cuerpo solido del objetivo para verificar que el hitbox realmente colisiona antes de pegar
+function cuerpoSolidoObjetivoEsq(obj, esAliadoAtacante) {
+    if (!obj) return null;
+    if (obj.id === 'demonlord') return { x: demonlord.x - 25, y: demonlord.y - 40, w: 50, h: 80 };
+    if (obj.esDragon) return { x: obj.x - 26, y: obj.y - 34, w: 52, h: 64 };
+    if (invocadores.find(i => i.id === obj.id)) return esAliadoAtacante ? { x: obj.x - 5, y: obj.y + 15, w: 10, h: 10 } : { x: obj.x - 25, y: obj.y + 15, w: 10, h: 10 };
+    return { x: obj.x - 20, y: obj.y - 20, w: 40, h: 40 };
+}
 function aplicarCongelamiento(objetivoId, duracionMs, atacanteId = null, skillId = null) {
     const elemental = encontrarElementalInvocadoPorId(objetivoId) || elementales.find(e => e.id === objetivoId && e.isAlive);
     if (elemental) {
@@ -7839,8 +7857,18 @@ setInterval(() => {
                 return;
             }
             const dx = closest.x - e.x, dy = closest.y - e.y, dist = Math.hypot(dx, dy);
-            if (dist > 35) { moverEsqueletoHaciaObjetivo(e, closest); } else { emitirMovEsqueleto(e, false); }
+            if (dist > 35) { moverEsqueletoHaciaObjetivo(e, closest); } else {
+                // Quieto en rango: girar SIEMPRE de frente al objetivo antes de pegar
+                e.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'Derecha' : 'Izquierda') : (dy > 0 ? 'Abajo' : 'Arriba');
+                emitirMovEsqueleto(e, false);
+            }
             if (e.attackCooldown <= 0 && closestDist < 45) {
+                // Solo pegar si el hitbox frontal toca el cuerpo; si no, seguir acercandose
+                const hbPreAli = hitboxFrontalDeEsqueleto(e);
+                const cuerpoPreAli = cuerpoSolidoObjetivoEsq(closest, true);
+                if (cuerpoPreAli && !rectanguloColisiona(hbPreAli, cuerpoPreAli)) {
+                    moverEsqueletoHaciaObjetivo(e, closest);
+                } else {
                 e.attackCooldown = CONFIG.SKELETON.ATTACK_COOLDOWN;
                 let hitbox = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 };
                 switch(e.dir) { case 'Derecha': hitbox = { x: e.x + 15, y: e.y - 10, w: 25, h: 20 }; break; case 'Izquierda': hitbox = { x: e.x - 40, y: e.y - 10, w: 25, h: 20 }; break; case 'Arriba': hitbox = { x: e.x - 15, y: e.y - 35, w: 30, h: 20 }; break; case 'Abajo': hitbox = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 }; break; }
@@ -7875,6 +7903,7 @@ setInterval(() => {
                         }
                     } else { io.emit('esqueletoAttackMiss', { id: esqueletoRef.id, targetId: closestRef.id }); }
                 }, 400);
+                }
             }
             if (e.attackCooldown > 0) e.attackCooldown -= 100;
             return;
@@ -7892,8 +7921,18 @@ setInterval(() => {
         const espMuroCerca = espejoMuroCercaDeEnemigo(e, 55, closest.id);
         const espMuroDist = espMuroCerca ? Math.hypot(espMuroCerca.em.x - e.x, espMuroCerca.em.y - e.y) : Infinity;
         if (espMuroCerca) {
-            if (espMuroDist > 35) moverEsqueletoHaciaObjetivo(e, espMuroCerca.em, 35, 1, true); else emitirMovEsqueleto(e, false);
-        } else if (dist > 35) { moverEsqueletoHaciaObjetivo(e, closest); } else { emitirMovEsqueleto(e, false); }
+            if (espMuroDist > 35) moverEsqueletoHaciaObjetivo(e, espMuroCerca.em, 35, 1, true);
+            else {
+                // Quieto pegado al espejo: girar de frente a el
+                const dxE2 = espMuroCerca.em.x - e.x, dyE2 = espMuroCerca.em.y - e.y;
+                e.dir = Math.abs(dxE2) > Math.abs(dyE2) ? (dxE2 > 0 ? 'Derecha' : 'Izquierda') : (dyE2 > 0 ? 'Abajo' : 'Arriba');
+                emitirMovEsqueleto(e, false);
+            }
+        } else if (dist > 35) { moverEsqueletoHaciaObjetivo(e, closest); } else {
+            // Quieto en rango: girar SIEMPRE de frente al objetivo antes de pegar
+            e.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'Derecha' : 'Izquierda') : (dy > 0 ? 'Abajo' : 'Arriba');
+            emitirMovEsqueleto(e, false);
+        }
         if (espMuroCerca && e.attackCooldown <= 0 && espMuroDist < 45) {
             e.attackCooldown = CONFIG.SKELETON.ATTACK_COOLDOWN;
             let hbEsp = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 };
@@ -7911,6 +7950,12 @@ setInterval(() => {
                 }
             }, 400);
         } else if (e.attackCooldown <= 0 && closestDist < 45) {
+            // Solo pegar si el hitbox frontal toca el cuerpo; si no, seguir acomodandose
+            const hbPre = hitboxFrontalDeEsqueleto(e);
+            const cuerpoPre = cuerpoSolidoObjetivoEsq(closest, false);
+            if (cuerpoPre && !rectanguloColisiona(hbPre, cuerpoPre)) {
+                moverEsqueletoHaciaObjetivo(e, closest);
+            } else {
             e.attackCooldown = CONFIG.SKELETON.ATTACK_COOLDOWN;
             let hitbox = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 };
             switch(e.dir) { case 'Derecha': hitbox = { x: e.x + 15, y: e.y - 10, w: 25, h: 20 }; break; case 'Izquierda': hitbox = { x: e.x - 40, y: e.y - 10, w: 25, h: 20 }; break; case 'Arriba': hitbox = { x: e.x - 15, y: e.y - 35, w: 30, h: 20 }; break; case 'Abajo': hitbox = { x: e.x - 15, y: e.y + 5, w: 30, h: 20 }; break; }
@@ -7966,6 +8011,7 @@ setInterval(() => {
                     }
                 } else { io.emit('esqueletoAttackMiss', { id: esqueletoRef.id, targetId: closestRef.id }); }
             }, 400);
+            }
         }
         if (e.attackCooldown > 0) e.attackCooldown -= 100;
     });
