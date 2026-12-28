@@ -4494,6 +4494,10 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
         if (esClaseFisica(claseSp)) {
             const volExplosion = volumenSonidoEnPosicion(x, y, window.volumenFX);
             if (volExplosion > 0.01) reproducirSonidoKey('muerteExplosionFisica', volExplosion);
+        } else if (esClaseMagica(claseSp)) {
+            // Clases magicas: misma explosion pero sin voz
+            const volExplosionM = volumenSonidoEnPosicion(x, y, window.volumenFX);
+            if (volExplosionM > 0.01) reproducirSonidoKey('muerteExplosionMagica', volExplosionM);
         }
     } catch (e) {}
 
@@ -13975,7 +13979,8 @@ for (let i = 1; i <= 9; i++) {
     this.load.audio('muerteClasesFisicas2', 'caballero_barbaro_warrior_cazadordead2.mp3'); // muerte de Caballero/Bárbaro/Warrior/Cazador v2
     this.load.audio('muerteClasesMagicas', 'muerteclerigo,mago,necromancer.mp3');         // muerte de Clérigo/Mago/Necromancer v1
     this.load.audio('muerteClasesMagicas2', 'muerteclerigo,mago,necromancer2.mp3');        // muerte de Clérigo/Mago/Necromancer/Ilusionista v2
-    this.load.audio('muerteExplosionFisica', 'caballero_barbaro_warrior_cazadordeadexplosion.mp3'); // muerte por explosion (solo clases físicas)
+    this.load.audio('muerteExplosionFisica', 'caballero_barbaro_warrior_cazadordeadexplosion.mp3'); // muerte por explosion (solo clases físicas, con voz)
+    this.load.audio('muerteExplosionMagica', 'muerteexplosionmagica.mp3'); // misma explosion sin voz (clases magicas)
     this.load.audio('hurtClasesMagicas', 'hurtclerigo,mago,necromancer.mp3');             // daño recibido por Clérigo/Mago/Necromancer/Ilusionista
     this.load.audio('ataqueBasicoMagos2', 'clerigo,necromancer,magoataquebasico2.mp3');   // ataque básico de Clérigo/Necromancer/Mago
     this.load.audio('espada1', 'espada1.mp3');                                            // ataque cuerpo a cuerpo (Bárbaro/Warrior/Caballero) v1
