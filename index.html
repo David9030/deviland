@@ -4543,9 +4543,18 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
             duration: durVuelo + 140,
             ease: 'Quad.easeIn',
             onComplete: () => {
-                // Mancha pixel en el suelo donde "cae" la gota
-                const mancha = escena.add.rectangle(Math.round(gota.x), y + 5, size + 2, size, tono, 0.35).setDepth(y - 1);
-                escena.tweens.add({ targets: mancha, alpha: 0.16, duration: 2200, ease: 'Sine.easeOut', onComplete: () => mancha.destroy() });
+                // Mancha en el suelo: se dispersa radialmente desde el centro de la explosion (no en linea)
+                // La mayoria chicas, algunas grandes
+                const angM = Math.random() * Math.PI * 2;
+                const radioM = 6 + Math.random() * 58;
+                const esGrande = Math.random() < 0.18;
+                const tamMancha = esGrande ? size * 3 + 4 : size + 2;
+                const mancha = escena.add.rectangle(
+                    Math.round(centroX + Math.cos(angM) * radioM),
+                    Math.round(y + 4 + Math.sin(angM) * radioM * 0.3 + Math.random() * 5),
+                    tamMancha, esGrande ? Math.round(tamMancha * 0.6) : size, tono, esGrande ? 0.30 : 0.35
+                ).setDepth(y - 1);
+                escena.tweens.add({ targets: mancha, alpha: esGrande ? 0.20 : 0.16, duration: 2200, ease: 'Sine.easeOut', onComplete: () => mancha.destroy() });
                 gota.destroy();
             }
         });
@@ -4816,6 +4825,21 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
         // Charco central más chico
         const pr = escena.add.ellipse(centroX, y + 5, 18, 9, 0x6b0d0d, 0).setDepth(y - 1);
         escena.tweens.add({ targets: pr, alpha: 0.45, scaleX: 4 + Math.random() * 2, scaleY: 2.5 + Math.random(), duration: 3200, ease: 'Sine.easeOut' });
+        // Mancha principal debajo de la explosion + algunas medianas/grandes alrededor
+        const numGrandes = 2 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < numGrandes; i++) {
+            const angG = Math.random() * Math.PI * 2;
+            const radioG = Math.random() * 30;
+            const tamG = 14 + Math.random() * 16;
+            const gran = escena.add.ellipse(
+                Math.round(centroX + Math.cos(angG) * radioG),
+                Math.round(y + 4 + Math.sin(angG) * radioG * 0.3 + Math.random() * 4),
+                Math.round(tamG * 1.6), Math.round(tamG),
+                [0x7a0e0e, 0x6b0d0d, 0x5c0b0b][Math.floor(Math.random() * 3)], 0
+            ).setDepth(y - 1);
+            escena.tweens.add({ targets: gran, alpha: 0.30 + Math.random() * 0.10, duration: 600, ease: 'Sine.easeOut' });
+            escena.tweens.add({ targets: gran, alpha: 0.12, duration: 5000, delay: 900 + Math.random() * 800, ease: 'Sine.easeOut', onComplete: () => gran.destroy() });
+        }
         // Manchas de sangre pixeladas alrededor: se dispersan desde el centro hacia afuera en TODAS direcciones
         const numManchas = 10 + Math.floor(Math.random() * 6);
         for (let i = 0; i < numManchas; i++) {
