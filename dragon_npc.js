@@ -625,6 +625,9 @@ function empujarEnemigoDragon(d, objetivo) {
     } else {
         objetivo.x = nx; objetivo.y = ny;
     }
+    // Marcar que el dragón tiene enemigos enfrentados: aumenta chance de cono
+    d._enemigosEnfrentados = true;
+    d._timerEnfrentados = Date.now() + 3000; // 3 segundos de bonus
     return { x: nx, y: ny, dirX: dx / dd, dirY: dy / dd };
 }
 
@@ -1011,7 +1014,12 @@ function intentarConoFuegoDragon(d, objetivo, dd) {
         d._usarConoDespuesParabola = true;
         return false; // No usar cono ahora, esperar a la parábola
     }
-    if (Math.random() >= C.CONO_CHANCE) return false;
+    // Chance aumentada si hay enemigos enfrentados (después de un empuje)
+    let chanceCono = C.CONO_CHANCE;
+    if (d._enemigosEnfrentados && Date.now() < (d._timerEnfrentados || 0)) {
+        chanceCono *= 3; // Triple chance cuando tiene enemigos enfrentados
+    }
+    if (Math.random() >= chanceCono) return false;
     return lanzarConoFuegoDragon(d, objetivo);
 }
 
