@@ -19163,6 +19163,8 @@ function update(time, delta) {
     // y la skin se quedaba congelada en idle/walk.
     if (player && player.active) actualizarSkinTela(player, jugadorLocalTieneTela());
     if (player && player.active) actualizarAudioCiudadYArbol();
+    // Barras de enemigos: SIEMPRE (tambien muerto, si no quedan congeladas y no siguen a los enemigos)
+    actualizarBarrasEnemigos();
     if (!player || !player.isAlive) return;
     // Montura: el jugador va pegado al dragón (postura según dir/altura) en TODO momento
     if (window._monturaDragonId != null) poseMonturaDragon();
@@ -19188,7 +19190,6 @@ function update(time, delta) {
     //    redibujándose mientras el jugador está casteando.
     // ═══════════════════════════════════════════════════════════
     crearAroJugador();
-    actualizarBarrasEnemigos();
     actualizarEspadasGiratorias();
     actualizarBarrasPilares();
 
