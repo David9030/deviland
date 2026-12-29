@@ -226,6 +226,8 @@ body.modo-movil #btn-liga-hud {
 /* Posiciones: fila superior (Team, Dragon HUD, Fullscreen, Inventario) */
 body.modo-movil #team-icon           { top: 10px !important; left: 10px !important; }
 body.modo-movil #dragon-hud-bar      { top: 10px !important; left: 66px !important; width: 80px !important; height: 44px !important; }
+body.modo-movil #dragones-hud-extra .dex-fila { width: 80px !important; height: 40px !important; }
+body.modo-movil #dragones-hud-extra   { top: 58px !important; left: 66px !important; }
 body.modo-movil #btn-fullscreen-movil{ top: 10px !important; left: 150px !important; }
 body.modo-movil #btn-inventario-movil{ top: 10px !important; left: 195px !important; }
 
@@ -391,6 +393,8 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         <div class="dragon-hp-text" id="dragon-hud-hp-text" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:8px; color:#fff; font-family:monospace; text-shadow:1px 1px 0 #000; font-weight:bold;">500/500</div>
     </div>
 </div>
+<!-- Mini-HUDs de los demás dragones del jugador (debug multi-dragón), uno debajo del principal -->
+<div id="dragones-hud-extra" style="display:none; position:fixed; top:68px; left:72px; flex-direction:column; gap:4px; z-index:999999; pointer-events:none;"></div>
 <div id="btn-fullscreen-movil" onclick="toggleFullscreen()" style="display:none; position:fixed; top:15px; left:170px; width:50px; height:50px; background:rgba(0,0,0,0.75); border:2px solid #fff; border-radius:8px; cursor:pointer; z-index:999999; align-items:center; justify-content:center; font-size:26px; color:#fff; -webkit-tap-highlight-color:transparent;">⛶</div>
 <div id="btn-inventario-movil" onclick="toggleInventario()" style="display:none; position:fixed; top:15px; left:225px; width:50px; height:50px; background-color:rgba(0,0,0,0.75); border:2px solid #fff; border-radius:8px; cursor:pointer; z-index:999999; background-image:url('iconos/inventario.png'); background-size:80%; background-repeat:no-repeat; background-position:center; -webkit-tap-highlight-color:transparent;"></div>
 <!-- BOTÓN PILARES (HUD) -->
@@ -501,6 +505,7 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
     </div>
 </div>
 <div id="team-ui" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#000; border:3px solid #fff; padding:15px; z-index:999999; min-width:250px;"><div style="text-align:center; color:#fff; margin-bottom:10px;"><h3 style="margin:0;">EQUIPO</h3></div><div id="team-info" style="color:#fff; font-size:11px; text-align:center;"><div style="color:#666;">No estas en un equipo</div></div><div id="team-invitar-section" style="margin-top:10px; text-align:center;"><input type="text" id="team-invitar-input" placeholder="Nombre del jugador" style="padding:5px; width:180px; background:#000; border:1px solid #fff; color:#fff; text-align:center; font-family:monospace; font-size:11px;"><button onclick="invitarPorNombre()" style="margin-top:5px; padding:5px 15px; cursor:pointer; background:#000; color:#88ff88; border:1px solid #88ff88; font-family:monospace; width:100%;">INVITAR</button></div><div id="team-invitacion-recibida" style="display:none; margin-top:10px; text-align:center; border:1px solid #ffaa00; padding:10px;"><div id="team-invitacion-texto" style="color:#ffaa00; font-size:12px; margin-bottom:8px;">X te invita a su equipo</div><button onclick="aceptarInvitacionUI()" style="padding:5px 15px; background:#000; color:#88ff88; border:1px solid #88ff88; cursor:pointer; font-family:monospace; margin-right:5px;">ACEPTAR</button><button onclick="rechazarInvitacionUI()" style="padding:5px 15px; background:#000; color:#ff4444; border:1px solid #ff4444; cursor:pointer; font-family:monospace;">RECHAZAR</button></div><div style="margin-top:10px; text-align:center;"><button onclick="salirDelEquipo()" id="btn-salir-team" style="display:none; padding:5px 15px; cursor:pointer; background:#000; color:#ff4444; border:1px solid #ff4444; font-family:monospace;">SALIR</button></div><button onclick="cerrarTeam()" style="margin-top:10px; padding:5px 15px; cursor:pointer; background:#000; color:#fff; border:1px solid #fff; width:100%;">CERRAR</button></div>
+<div id="duelo-ui" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#000; border:3px solid #ff4444; padding:15px; z-index:9999999; min-width:300px; box-shadow:0 0 30px rgba(255,0,0,.4);"><div style="text-align:center; color:#fff; margin-bottom:8px;"><h3 style="margin:0; color:#ff5555; letter-spacing:2px;">¡DUELO!</h3></div><div id="duelo-info" style="color:#fff; font-size:12px; text-align:center; margin-bottom:12px; line-height:1.5;"></div><div style="text-align:center;"><button onclick="aceptarDueloUI()" style="padding:6px 18px; background:#000; color:#88ff88; border:1px solid #88ff88; cursor:pointer; font-family:monospace; margin-right:8px; font-weight:bold;">ACEPTAR</button><button onclick="rechazarDueloUI()" style="padding:6px 18px; background:#000; color:#ff4444; border:1px solid #ff4444; cursor:pointer; font-family:monospace; font-weight:bold;">RECHAZAR</button></div></div>
 <div id="skills-full-ui" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; z-index:2000000; overflow:hidden; background:#04050c url('ui/arbol_estrellas_pixel.png') center/cover no-repeat; image-rendering:pixelated; color:#e8d9b0; font-family:monospace; box-sizing:border-box;">
     <style>
         #skills-full-ui::before { content:''; position:absolute; top:0; left:0; right:0; bottom:0; background:radial-gradient(circle at 50% 45%, rgba(8,7,18,.18) 0%, rgba(4,4,9,.68) 78%); pointer-events:none; }
@@ -2491,7 +2496,8 @@ NECROMANCER: [
     { id: 'atqTierra', nombre: 'Tierra', desc: '+1 daño tierra', icono: 'skills/especialidades/TIERRA.png', stat: 'atqTierra' },
     { id: 'atqLuz', nombre: 'Luz', desc: '+1 daño luz', icono: 'skills/especialidades/LUZ.png', stat: 'atqLuz' },
     { id: 'atqRayo', nombre: 'Rayo', desc: '+1 daño rayo', icono: 'skills/trueno.png', stat: 'atqRayo' },
-    { id: 'atqOscuridad', nombre: 'Oscuridad', desc: '+1 daño oscuridad', icono: 'skills/especialidades/OSCURIDAD.png', stat: 'atqOscuridad' }
+    { id: 'atqOscuridad', nombre: 'Oscuridad', desc: '+1 daño oscuridad', icono: 'skills/especialidades/OSCURIDAD.png', stat: 'atqOscuridad' },
+    { id: 'sombra', nombre: 'Sombra', desc: '+1% vida, +1% def. física, +1% ataque físico y -1% defensa contra luz de tus esbirros por nivel', icono: 'skills/especialidades/OSCURIDAD.png', stat: 'sombra' }
 ],
     WARRIOR: [
         { id: 'corte', nombre: 'Corte', desc: '+1% daño corte', icono: 'skills/especialidades/CORTE.png', stat: 'corte' },
@@ -2894,6 +2900,16 @@ function invitarPorNombre() { const nombre = document.getElementById('team-invit
 function salirDelEquipo() { if (confirm("¿Seguro que querés salir del equipo?")) { socket.emit('salirEquipo'); document.getElementById('team-ui').style.display = 'none'; } }
 function aceptarInvitacionUI() { if (invitacionPendienteDe && socket) { socket.emit('aceptarInvitacion', { de: invitacionPendienteDe }); } document.getElementById('team-invitacion-recibida').style.display = 'none'; document.getElementById('team-dot').style.display = 'none'; invitacionPendienteDe = null; }
 function rechazarInvitacionUI() { if (socket) { socket.emit('rechazarInvitacion'); } document.getElementById('team-invitacion-recibida').style.display = 'none'; document.getElementById('team-dot').style.display = 'none'; invitacionPendienteDe = null; }
+
+// ═══ DUELOS PVP ═══
+let dueloInvitacionPendiente = null;
+let dueloActivo = false;
+let dueloRivalesIds = {};
+function aceptarDueloUI() { if (dueloInvitacionPendiente !== null && socket) socket.emit('responderDuelo', { aceptar: true }); ocultarDueloUI(); }
+function rechazarDueloUI() { if (socket) socket.emit('responderDuelo', { aceptar: false }); ocultarDueloUI(); }
+function ocultarDueloUI() { const u = document.getElementById('duelo-ui'); if (u) u.style.display = 'none'; dueloInvitacionPendiente = null; }
+window.aceptarDueloUI = aceptarDueloUI;
+window.rechazarDueloUI = rechazarDueloUI;
 function cerrarTeam() { document.getElementById('team-ui').style.display = 'none'; }
 function mostrarMensaje(m, t = 'info') { agregarMensajeChat('general', m, t); }
 function encontrarItemPorId(id) {
@@ -4147,15 +4163,40 @@ function registrarEventosLobos() {
 // ═══════════════════════════════════════════════════════════
 const dragonesCliente = new Map();
 
+// Sombra del wyvern: sigue la animación del dragón (mismo layout 56x8, keys dragonshadow_*)
+function sincronizarSombraDragon(sprite) {
+    const sp = sprite && sprite._sombraSpr;
+    if (!sp || !sp.active || !sprite.anims || !sprite.anims.currentAnim) return;
+    const m = (sprite.anims.currentAnim.key || '').match(/^dragon_(?:fuego|agua|tierra)_(.+)_(left|up|right|down)$/);
+    if (!m) return;
+    const key = `dragonshadow_${m[1]}_${m[2]}`;
+    if (sprite.scene.anims.exists(key) && sp.anims.currentAnim?.key !== key) sp.play(key, true);
+    sp.anims.timeScale = sprite.anims.timeScale;
+}
 function dirArchivoDragon(dir) {
     return { 'Abajo': 'down', 'Arriba': 'up', 'Izquierda': 'left', 'Derecha': 'right', down: 'down', up: 'up', left: 'left', right: 'right' }[dir] || 'down';
+}
+
+// ═══ DRAGONES ELEMENTALES: fuego (wyvern), tierra (set clásico), agua (wyvern agua=hielo) ═══
+const DRAGON_TEX_POR_ELEMENTO = { fuego: 'dragondefuego', agua: 'dragonagua' }; // tierra usa frames sueltos drt_*
+const DRAGON_ELEMENTO_INFO = {
+    fuego:  { color: 0xff6622, colorCss: '#ff6622', texto: '¡Fuego!',       textoGrande: '¡GRAN FUEGO!',  emoji: '🔥', sonidoProy: 'fireballsound', sonidoImpacto: 'fireballimpact' },
+    tierra: { color: 0xcc8844, colorCss: '#cc8844', texto: '¡Tierra!',      textoGrande: '¡Gran Tierra!', emoji: '🪨', sonidoProy: 'fireballsound', sonidoImpacto: 'sonidoPicosHit' },
+    agua:   { color: 0x55bbff, colorCss: '#55bbff', texto: '¡Hielo!',       textoGrande: '¡Gran Hielo!',  emoji: '💧', sonidoProy: 'sonidoEstacaHielo', sonidoImpacto: 'sonidoImpactoHielo' }
+};
+function elementoDeDragon(data) {
+    return (data && data.elemento) || (data && data.id ? ((dragonesCliente.get(data.id) || {}).elemento) : null) || 'fuego';
+}
+function dragonAnimKey(elemento, anim, dirEsp) {
+    return `dragon_${elemento || 'fuego'}_${anim}_${dirArchivoDragon(dirEsp)}`;
 }
 
 function destruirVisualDragon(data) {
     if (!data) return;
     const v = data._visual;
     if (v) {
-        for (const o of [v.sprite, v.nombre, v.hpFondo, v.hp, v.sombra, v.nivelTexto, v.resplandor]) { if (o?.active) o.destroy(); }
+        for (const o of [v.sprite, v.sombra, v.sombraSpr, v.nombre, v.hpFondo, v.hp, v.nivelTexto, v.resplandor]) { if (o?.active) o.destroy(); }
+        destruirFxAlasDragon(v._fxAlas);
         data._visual = null;
     }
     if (data._textoCooldown?.active) data._textoCooldown.destroy();
@@ -4174,12 +4215,59 @@ function guardarDatosDragon(datos, completo = false) {
 
 function animKeyDragon(data) {
     const letra = dirArchivoDragon(data.dir);
-    if (!data.isAlive) return `dragon_dead_${letra}`;
-    if (data.anim === 'attack' || data.anim === 'attack2') return `dragon_${data.anim}_${letra}`;
-    if (data.anim === 'fire') return `dragon_fire_${letra}`;
-    if (data.anim === 'herida') return `dragon_herida_${letra}`;
-    if (data.isMoving || data.anim === 'walk') return `dragon_walk_${letra}`;
-    return `dragon_idle_${letra}`;
+    const el = elementoDeDragon(data);
+    if (!data.isAlive) return `dragon_${el}_dead_${letra}`;
+    if (data.anim === 'attack' || data.anim === 'attack2') return `dragon_${el}_${data.anim}_${letra}`;
+    if (data.anim === 'fire') return `dragon_${el}_fire_${letra}`;
+    if (data.anim === 'herida') return `dragon_${el}_herida_${letra}`;
+    if (data.isMoving || data.anim === 'walk') return `dragon_${el}_walk_${letra}`;
+    return `dragon_${el}_idle_${letra}`;
+}
+
+// ═══ Partículas sutiles bajo las alas mientras el dragón vuela ═══
+// fuego: chispas diminutas que suben · agua: copos de hielo diminutos · tierra: motas de roca que suben y bajan
+const FX_ALAS_DRAGON = {
+    fuego:  { tex: 'alas_fuego',  tint: [0xff8830, 0xffcc55, 0xff5522], blend: 'ADD',    speed: { min: 10, max: 34 }, angle: { min: 250, max: 290 }, gravityY: 8,  lifespan: 800,  freq: 95,  scale: { start: 0.5, end: 0 },    alpha: { start: 0.5, end: 0 },    qty: 1 },
+    agua:   { tex: 'alas_hielo',  tint: [0xcfeaff, 0x9fd4ff, 0xffffff], blend: 'NORMAL', speed: { min: 12, max: 32 }, angle: { min: 70, max: 110 },  gravityY: 10, lifespan: 1400, freq: 150, scale: { start: 0.45, end: 0.15 }, alpha: { start: 0.4, end: 0 },    qty: 1 },
+    tierra: { tex: 'alas_tierra', tint: [0x9a7b52, 0x7a5c3d, 0xb08d5f], blend: 'NORMAL', speed: { min: 8, max: 22 },  angle: { min: 255, max: 285 }, gravityY: 18, lifespan: 2000, freq: 170, scale: { start: 0.5, end: 0 },    alpha: { start: 0.4, end: 0 },    qty: 1, rotate: { min: 0, max: 360 } }
+};
+function asegurarTexturasFxAlas(escena) {
+    if (!escena) return;
+    if (!escena.textures.exists('alas_fuego')) {
+        const g = escena.add.graphics();
+        g.fillStyle(0xffffff, 1); g.fillCircle(4, 4, 4);
+        g.generateTexture('alas_fuego', 8, 8); g.destroy();
+    }
+    if (!escena.textures.exists('alas_hielo')) {
+        const g = escena.add.graphics();
+        g.fillStyle(0xffffff, 1); g.fillRoundedRect(1, 1, 6, 6, 2);
+        g.generateTexture('alas_hielo', 8, 8); g.destroy();
+    }
+    if (!escena.textures.exists('alas_tierra')) {
+        const g = escena.add.graphics();
+        g.fillStyle(0xffffff, 1);
+        g.fillPoints([{ x: 4, y: 0 }, { x: 8, y: 3 }, { x: 7, y: 8 }, { x: 1, y: 8 }, { x: 0, y: 3 }], true);
+        g.generateTexture('alas_tierra', 8, 8); g.destroy();
+    }
+}
+function crearFxAlasDragon(escena, elemento, sprite, escala) {
+    asegurarTexturasFxAlas(escena);
+    const cfg = FX_ALAS_DRAGON[elemento] || FX_ALAS_DRAGON.fuego;
+    const em = escena.add.particles(0, 0, cfg.tex, {
+        speed: cfg.speed, angle: cfg.angle, gravityY: cfg.gravityY,
+        lifespan: cfg.lifespan, frequency: cfg.freq, quantity: cfg.qty,
+        scale: cfg.scale, alpha: cfg.alpha, tint: cfg.tint,
+        rotate: cfg.rotate || 0,
+        emitZone: { type: 'random', source: new Phaser.Geom.Circle(0, 0, Math.max(30, escala * 150)) }
+    });
+    if (cfg.blend === 'ADD') em.setBlendMode(Phaser.BlendModes.ADD);
+    em.startFollow(sprite, 0, Math.round(escala * 120)); // debajo de las alas
+    return em;
+}
+function destruirFxAlasDragon(fx) {
+    if (!fx) return;
+    try { fx.stop(); } catch (e) {}
+    if (fx.active) fx.destroy();
 }
 
 // ═══ Resplandor de fuego: glow cálido que sigue al dragón al castear poderes de fuego ═══
@@ -4199,12 +4287,13 @@ function asegurarTexturaResplandorFuego(escena) {
     } catch (e) {}
 }
 
-// Resplandor de fuego para PROYECTILES: sigue al sprite y se apaga con él
-function agregarGlowProyectil(escena, sprite, escalaGlow = 1, alpha = 0.55) {
+// Resplandor de fuego para PROYECTILES: sigue al sprite y se apaga con él (tint = color del elemento)
+function agregarGlowProyectil(escena, sprite, escalaGlow = 1, alpha = 0.55, tint = null) {
     asegurarTexturaResplandorFuego(escena);
     const g = escena.add.sprite(sprite.x, sprite.y, 'dragon_fuego_glow')
         .setDepth((sprite.depth || 0) - 1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(alpha)
         .setScale(escalaGlow);
+    if (tint != null) g.setTint(tint);
     sprite._glowFuego = g;
     return g;
 }
@@ -4213,11 +4302,48 @@ function moverGlowConSprite(sprite) {
     if (g && g.active) g.setPosition(sprite.x, sprite.y);
 }
 // Pulso de luz en el impacto: más grande que el del proyectil pero se apaga rápido
-function pulsoLuzImpactoFuego(escena, x, y, escala = 1, alpha = 0.7) {
+function pulsoLuzImpactoFuego(escena, x, y, escala = 1, alpha = 0.7, tint = null) {
     asegurarTexturaResplandorFuego(escena);
     const g = escena.add.sprite(x, y, 'dragon_fuego_glow').setDepth(8997)
         .setBlendMode(Phaser.BlendModes.ADD).setAlpha(alpha).setScale(escala * 0.35);
+    if (tint != null) g.setTint(tint);
     escena.tweens.add({ targets: g, scale: escala, alpha: 0, duration: 300, ease: 'Quad.easeOut', onComplete: () => { if (g.active) g.destroy(); } });
+}
+
+// Cono de elemento para dragones sin aliento OpenVFX de fuego (agua=hielo, tierra):
+// chorro continuo de sprites tintados desde la boca hacia el punto de puntería.
+// Devuelve un handle { aim(x,y), stop() } compatible con dragonConoAim.
+function conoElementalDragon(escena, boca, tx, ty, dur, vis, depthBase) {
+    const aim = { x: tx, y: ty };
+    const tinte = vis.color;
+    const esAgua = vis === DRAGON_ELEMENTO_INFO.agua;
+    let activo = true;
+    const em = escena.time.addEvent({
+        delay: 60, loop: true,
+        callback: () => {
+            if (!activo || !escena) return;
+            const chispas = esAgua ? 2 : 3;
+            for (let k = 0; k < chispas; k++) {
+                const t = Math.random();
+                const spread = 10 + t * 26;
+                const px = Phaser.Math.Linear(boca.x, aim.x, t) + (Math.random() - 0.5) * spread;
+                const py = Phaser.Math.Linear(boca.y, aim.y, t) + (Math.random() - 0.5) * spread;
+                const p = escena.add.sprite(px, py, 'flame_sprite').setScale(0.30 + Math.random() * 0.25).setDepth((depthBase || 8999) - 1).setAlpha(0.95);
+                if (tinte != null) p.setTint(tinte);
+                p.play('fireball_anim');
+                escena.tweens.add({ targets: p, alpha: 0, scale: 0.05, duration: 320 + Math.random() * 120, onComplete: () => p.destroy() });
+                if (!esAgua && Math.random() < 0.3) { // tierra: algún fragmento de roca
+                    const r = escena.add.sprite(px, py, 'roca').setScale(0.2).setDepth((depthBase || 8999) - 1).setAlpha(0.9).setRotation(Math.random() * 6);
+                    escena.tweens.add({ targets: r, alpha: 0, y: r.y - 20, duration: 400, onComplete: () => r.destroy() });
+                }
+            }
+        }
+    });
+    escena.time.delayedCall(dur, () => { activo = false; escena.time.removeEvent(em); });
+    return {
+        aim(nx, ny) { aim.x = nx; aim.y = ny; },
+        stop() { activo = false; try { escena.time.removeEvent(em); } catch (e) {} }
+    };
 }
 
 function actualizarVisualDragon(data) {
@@ -4227,7 +4353,7 @@ function actualizarVisualDragon(data) {
     let v = data._visual;
     if (!data.isAlive) {
         if (v?.sprite?.active) {
-            const key = `dragon_dead_${dirArchivoDragon(data.dir)}`;
+            const key = dragonAnimKey(elementoDeDragon(data), 'dead', data.dir);
             v.sprite.estaAtacando = false; // soltar flag de ataque para que al revivir no quede tildado
             if (escena.anims.exists(key) && v.sprite.anims.currentAnim?.key !== key) {
                 v.sprite.play(key, true);
@@ -4263,20 +4389,29 @@ function actualizarVisualDragon(data) {
     const barraAlto  = Math.max(5, Math.round(escala * 14));
     const offYSprite = Math.round(escala * 30);
     if (!v) {
-        const sprite = escena.add.sprite(data.x, data.y - offYSprite, `dragon_idle_down_1`).setDepth(data.y).setScale(escala);
+        const elSpr = elementoDeDragon(data);
+        const texSpr = DRAGON_TEX_POR_ELEMENTO[elSpr];
+        // tierra usa frames sueltos (primer frame idle/down); fuego/agua usan sheet (frame 336 = idle/down)
+        const sprite = texSpr
+            ? escena.add.sprite(data.x, data.y - offYSprite, texSpr, 336).setDepth(data.y).setScale(escala)
+            : escena.add.sprite(data.x, data.y - offYSprite, 'drt_idle_down_1').setDepth(data.y).setScale(escala);
         sprite.estaAtacando = false;
         // Barra de salud y nivel ahora están en el HUD, no sobre el sprite
         const hpFondo = escena.add.rectangle(data.x - barraAncho / 2, data.y - offBarra, barraAncho, barraAlto, 0x000000, 0.65).setOrigin(0, 0.5).setDepth(200002).setVisible(false);
         const hp = escena.add.rectangle(data.x - barraAncho / 2, data.y - offBarra, barraAncho, barraAlto, 0xdd4444, 1).setOrigin(0, 0.5).setDepth(200003).setVisible(false);
         const nivelTexto = escena.add.text(data.x, data.y - offBarra - barraAlto - 6, `Nv.${data.nivel || 1}`, { fontSize: '11px', fill: '#ffdd88', fontFamily: 'monospace', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(200004).setVisible(false);
-        const sombra = escena.add.ellipse(data.x, data.y + 6, escala * 200, escala * 46, 0x000000, 0.38).setDepth(data.y - 1);
-        v = { sprite, nombre: null, hpFondo, hp, nivelTexto, sombra, _escala: escala, _anclaVuelo: null, _frame7: null };
+        // Sombra: wyvern usa el sprite 'dragonsombra' (hoja de sombras); tierra usa la elipse
+        const sombra = texSpr ? null : escena.add.ellipse(data.x, data.y + 6, escala * 200, escala * 46, 0x000000, 0.38).setDepth(data.y - 1);
+        const sombraSpr = (!texSpr || !escena.textures.exists('dragonsombra')) ? null
+            : escena.add.sprite(data.x, data.y + 6, 'dragonsombra', 336).setOrigin(0.5, 1).setDepth(data.y - 1).setVisible(false);
+        if (sombraSpr) { sprite._sombraSpr = sombraSpr; sprite.on('animationstart', () => sincronizarSombraDragon(sprite)); }
+        v = { sprite, nombre: null, hpFondo, hp, nivelTexto, sombra, sombraSpr, _escala: escala, _anclaVuelo: null, _frame7: null };
         data._visual = v;
         // Aleteo sutil en el frame 7 de idle/walk
         sprite.on('animationupdate', () => {
             if (!sprite.active || !sprite.anims?.isPlaying) return;
             const keyAnim = sprite.anims.currentAnim?.key || '';
-            if (!keyAnim.startsWith('dragon_idle_') && !keyAnim.startsWith('dragon_walk_')) { v._frame7 = null; return; }
+            if (!/_idle_|_walk_/.test(keyAnim)) { v._frame7 = null; return; }
             if ((sprite.anims.currentFrame?.index ?? -1) !== 6) { v._frame7 = null; return; }
             if (v._frame7 === keyAnim) return;
             v._frame7 = keyAnim;
@@ -4284,7 +4419,7 @@ function actualizarVisualDragon(data) {
             sonidoDragon('aleteodragon', data, volAleteo, rateDragon(data, 1) * (0.9 + Math.random() * 0.25));
         });
     }
-    const { sprite, hpFondo, hp, nivelTexto, sombra } = v;
+    const { sprite, hpFondo, hp, nivelTexto, sombra, sombraSpr } = v;
     // ═══ Sombra en el suelo: proyectada en el piso (x sigue al dragón, y queda en el suelo) ═══
     if (!alturaVuelo && !oculto) v._anclaVuelo = null; // en el suelo: ancla = posición actual
     if (alturaVuelo > 0.02 && !v._anclaVuelo) v._anclaVuelo = { x: data.x, y: data.y };
@@ -4292,12 +4427,32 @@ function actualizarVisualDragon(data) {
     const ancla = (alturaVuelo > 0.02 || oculto) && v._anclaVuelo
         ? { x: data.x, y: v._anclaVuelo.y }
         : { x: data.x, y: data.y + 6 };
-    const factorSombra = Math.max(0.15, 1 - alturaVuelo * 0.8);
+    // Sombra: SIN desvanecer ni achicar con la altura — se mantiene grande abajo
+    // mientras el dragón vuela (crece junto con él) y solo vuelve a su tamaño
+    // original cuando el dragón se acerca al suelo.
+    const factorSombra = 1;
+    const alphaSombra = oculto ? 0 : 0.9;
+    const ratioCrecimiento = (sprite.scaleX || escala) / (v._escala || escala || 1);
     if (sombra?.active) {
         sombra.setPosition(ancla.x, ancla.y + 6)
-            .setScale(factorSombra)
-            .setAlpha(oculto ? 0.06 : 0.38 * (1 - alturaVuelo * 0.55));
+            .setScale(ratioCrecimiento)
+            .setAlpha(oculto ? 0.06 : 0.38);
     }
+    // Sombra sprite (wyvern): pegada al suelo — sigue la X del dragón, queda en el
+    // punto de despegue y se dibuja siempre debajo.
+    if (sombraSpr?.active) {
+        const escalaSombra = (sprite.scaleX || escala) * factorSombra;
+        // En el suelo el dragón queda en depth=data.y: la sombra va justo debajo (data.y-0.5).
+        // En vuelo el dragón tiene depth enorme: la sombra ordena por el punto de despegue.
+        const depthSombra = alturaVuelo > 0.02 ? ancla.y - 1 : data.y - 0.5;
+        sombraSpr.setPosition(ancla.x, ancla.y + 4)
+            .setDepth(depthSombra)
+            .setScale(escalaSombra)
+            .setAlpha(alphaSombra)
+            .setVisible(true);
+        if (sombraSpr.anims.timeScale !== sprite.anims.timeScale) sombraSpr.anims.timeScale = sprite.anims.timeScale;
+        if (!sprite.anims.isPlaying) sincronizarSombraDragon(sprite);
+    } else if (sombraSpr) sombraSpr.setVisible(false);
     // ═══ Sprite / HP / nivel: ocultos cuando vuela demasiado alto ═══
     const visible = !oculto;
     sprite.setVisible(visible);
@@ -4329,27 +4484,53 @@ function actualizarVisualDragon(data) {
         hp.width = barraAncho * Math.max(0, Math.min(1, (data.hp || 0) / Math.max(1, data.maxHp || 1)));
         nivelTexto.setPosition(data.x, yBarra - barraAlto - 8).setText(`Nv.${data.nivel || 1}`);
     }
+    // ═══ Partículas bajo las alas: solo mientras vuela (o flota tras un levante) ═══
+    const quiereFxAlas = visible && alturaTotal > 0.05 && sprite.active;
+    if (quiereFxAlas && !(v._fxAlas && v._fxAlas.active)) {
+        v._fxAlas = crearFxAlasDragon(escena, elementoDeDragon(data), sprite, escala);
+    } else if (!quiereFxAlas && v._fxAlas) {
+        destruirFxAlasDragon(v._fxAlas); v._fxAlas = null;
+    }
+    if (v._fxAlas && v._fxAlas.active) v._fxAlas.setDepth(sprite.depth - 2);
     // Recuperación: si murió a mitad de ataque/fuego la flag queda colgada y el
     // sprite no puede cambiar de animación → soltarla cuando ya no está en anim de acción
     const keyAnimSprite = sprite.anims.currentAnim?.key || '';
-    if (sprite.estaAtacando && !keyAnimSprite.startsWith('dragon_attack') && !keyAnimSprite.startsWith('dragon_fire') && !keyAnimSprite.startsWith('dragon_herida')) {
+    if (sprite.estaAtacando && !/_(attack2?|fire|firerel|herida)_/.test(keyAnimSprite)) {
         sprite.estaAtacando = false;
     }
+    // Salida del casteo: si el dragón venía en 'fire' (frame de brillo sostenido)
+    // y el server ya volvió a idle/walk, primero toca los frames de salida (firerel)
+    // y recién después retoma la IA visual normal.
+    const veniaDeFire = v._estabaFire;
+    v._estabaFire = (data.anim === 'fire');
     if (!sprite.estaAtacando) {
         const key = animKeyDragon(data);
-        if (escena.anims.exists(key) && sprite.anims.currentAnim?.key !== key) sprite.play(key, true);
+        if (escena.anims.exists(key) && sprite.anims.currentAnim?.key !== key) {
+            const relKey = `dragon_${elementoDeDragon(data)}_firerel_${dirArchivoDragon(data.dir)}`;
+            if (veniaDeFire && data.anim !== 'fire' && escena.anims.exists(relKey)) {
+                sprite.estaAtacando = true;
+                sprite.play(relKey, true);
+                sprite.once('animationcomplete', () => { sprite.estaAtacando = false; });
+            } else {
+                sprite.play(key, true);
+            }
+        }
     }
     // Velocidad de animación: walk lento = velocidad común; persecución = más rápido
     const keyAnimActual = sprite.anims.currentAnim?.key || '';
-    const tsAnim = keyAnimActual.startsWith('dragon_walk_') ? (data.velocidadAnim || 1) : 1;
+    const tsAnim = /_walk_/.test(keyAnimActual) ? (data.velocidadAnim || 1) : 1;
     if (sprite.anims.timeScale !== tsAnim) sprite.anims.timeScale = tsAnim;
     // La rotación diagonal solo existe durante el casteo de fuego — fuera de él, siempre 0
-    if (!keyAnimActual.startsWith('dragon_fire')) sprite.rotation = 0;
+    if (!/_fire_/.test(keyAnimActual)) sprite.rotation = 0;
 }
 
 // ═══ MUERTE VIOLENTA: el jugador sale volando como trapo + sangre sutil + charco que crece ═══
 // PROB_EXPLOSION_MUERTE: chance de que una muerte letal/crítica sea una explosión en pedazos
 const PROB_EXPLOSION_MUERTE = 0.35;
+// Gobernador de FPS para explosiones simultáneas (esqueletos/players en cadena).
+const EXPLOSION_FX_MAX_COMPLETAS = 3;   // explosiones "completas" permitidas por ventana
+const EXPLOSION_FX_VENTANA_MS = 900;    // ventana para contar explosiones
+let _explosionFxTimestamps = [];        // timestamps de explosiones completas recientes
 
 function efectoMuerteJugador(escena, sp, x, y, esLetalOCritica, sinSangre, soloExplosion) {
     if (!escena || !sp || !sp.active) return;
@@ -4482,9 +4663,19 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
     sp.setVisible(false);
     if (sp.anims && sp.anims.isPlaying) sp.anims.stop();
     if (sp.body) sp.body.enable = false;
+    // Si el sprite lleva overlay de skin (armadura_tela), también hay que tumbarlo:
+    // si no, queda un frame de 'die' congelado aunque el cuerpo haya explotado.
+    if (sp._skinTela && sp._skinTela.active) sp._skinTela.destroy();
+    sp._skinTela = null;
+    sp._skinOcultaBase = false;
 
-    // Sonido de explosion: SOLO clases físicas (caballero, barbaro, warrior, cazador)
-    try {
+    // ═══ GOBERNADOR DE FPS: si explotan muchos a la vez, las extras usan versión lite ═══
+    const ahoraFx = Date.now();
+    _explosionFxTimestamps = _explosionFxTimestamps.filter(t => ahoraFx - t < EXPLOSION_FX_VENTANA_MS);
+    const explosionCompleta = _explosionFxTimestamps.length < EXPLOSION_FX_MAX_COMPLETAS;
+    if (explosionCompleta) _explosionFxTimestamps.push(ahoraFx);
+
+    if (explosionCompleta) try {
         let claseSp = null;
         if (typeof player !== 'undefined' && sp === player) claseSp = pClassName;
         else if (sp.tipoGuardia) claseSp = (sp.tipoGuardia === 'clerigo') ? 'CLERIGO' : 'CABALLERO';
@@ -4502,6 +4693,11 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
             if (volExplosionBase > 0.01) reproducirSonidoKey('muerteExplosionMagica', volExplosionBase);
         }
     } catch (e) {}
+
+    if (!explosionCompleta) {
+        explosionMuerteLite(escena, centroX, y, sinSangre);
+        return;
+    }
 
     // 1) CHOQUE INICIAL pixelado: cuadrados blancos que parpadean y se apagan
     for (let i = 0; i < 6; i++) {
@@ -4893,6 +5089,47 @@ function explosionMuerteJugador(escena, sp, x, y, sinSangre) {
     });
 }
 
+// ═══ EXPLOSIÓN LITE: versión barata para cuando explotan muchos a la vez ═══
+// Mantiene la lectura de "explosión" (flash + pocos fragmentos + mancha) sin
+// escanear texturas ni crear decenas de tweens por cada muerte.
+function explosionMuerteLite(escena, x, y, sinSangre) {
+    if (!escena) return;
+    const centroY = y - 20;
+
+    // Flash inicial
+    for (let i = 0; i < 3; i++) {
+        const s = 14 - i * 3 + Math.random() * 3;
+        const f = escena.add.rectangle(x, centroY, s, s, 0xffffff, 0.8 - i * 0.22).setDepth(9500);
+        escena.tweens.add({ targets: f, alpha: 0, scale: 1.4, duration: 120 + i * 40, ease: 'Quad.easeOut', onComplete: () => { if (f && f.active) f.destroy(); } });
+    }
+
+    // Pocos fragmentos (huesos si es sinSangre, sangre si no)
+    const colores = sinSangre ? [0xd8d0c0, 0xcfc7b4, 0xe4dccb] : [0x7a0e0e, 0x8f1414, 0x6b0d0d];
+    const num = sinSangre ? 6 : 8;
+    for (let i = 0; i < num; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const vel = 60 + Math.random() * 120;
+        const size = 2 + Math.random() * 2;
+        const p = escena.add.rectangle(Math.round(x), Math.round(centroY), size, size, colores[i % colores.length], 0.85).setDepth(8999);
+        const dur = 220 + Math.random() * 120;
+        escena.tweens.add({
+            targets: p,
+            x: x + Math.cos(ang) * vel * dur / 1000,
+            y: centroY + (Math.sin(ang) * vel - 60) * dur / 1000 + 50,
+            alpha: 0,
+            duration: dur + 120,
+            ease: 'Quad.easeIn',
+            onComplete: () => { if (p && p.active) p.destroy(); }
+        });
+    }
+
+    // Mancha pequeña en el suelo
+    escena.time.delayedCall(180, () => {
+        const mancha = escena.add.ellipse(x + (Math.random() - 0.5) * 20, y + 18, sinSangre ? 14 : 12, sinSangre ? 7 : 5, sinSangre ? 0xcfc7b4 : 0x6b0d0d, 0).setDepth(y - 1);
+        escena.tweens.add({ targets: mancha, alpha: sinSangre ? 0.25 : 0.3, duration: 1200, ease: 'Sine.easeOut', onComplete: () => { if (mancha && mancha.active) mancha.destroy(); } });
+    });
+}
+
 // ═══ LEVANTAR: el dragón alza un enemigo — crece en el aire y muere al caer ═══
 function spriteEnemigoPorIdLevante(id, mapa) {
     const buscarEnGrupo = (grp) => {
@@ -4931,6 +5168,27 @@ function iniciarLevanteVisual(data) {
     const clave = (data.mapa || 'principal') + ':' + data.targetId;
     levantesDragones.set(clave, { sprite: sp, t0: Date.now(), dragonId: data.id, sueloX: sp.x, sueloY: sp.y, baseScale: sp.scaleX, baseDepth: sp.depth });
     sp.setDepth(900000); // vuela por encima de todo
+    // El enemigo cargado queda en IDLE mientras vuela (sin caminar/atacar en el aire)
+    const dirLev = sp.currentDir || data.dir || 'Abajo';
+    const letraLev = dirALetra?.(dirLev) || { 'Abajo': 'down', 'Arriba': 'up', 'Izquierda': 'left', 'Derecha': 'right' }[dirLev] || 'down';
+    const candidatosIdle = [
+        sp.esqueletoId != null && `ns_idle_${letraLev}`,
+        sp.invocadorId != null && `mago_enemigo_idle_${letraLev}`,
+        sp.elementalId != null && `ele_idle_${letraLev}`,
+        sp === (typeof demonlord_sprite !== 'undefined' ? demonlord_sprite : null) && `dl_idle_${dirLev}`
+    ].filter(Boolean);
+    const idleKeyLev = candidatosIdle.find(k => sp.scene && sp.scene.anims.exists(k));
+    if (idleKeyLev && sp.anims) { sp.estaAtacando = false; sp.play(idleKeyLev, true); }
+    // El dragón que alza queda en idle mientras vuela con el enemigo
+    const dLev = dragonesCliente.get(data.id);
+    const spDragLev = dLev && dLev._visual && dLev._visual.sprite;
+    if (spDragLev && spDragLev.active && dLev) {
+        const keyIdleDrag = animKeyDragon({ ...dLev, anim: 'idle', isMoving: false });
+        if (spDragLev.scene.anims.exists(keyIdleDrag)) {
+            spDragLev.estaAtacando = false;
+            spDragLev.play(keyIdleDrag, true);
+        }
+    }
     const escena = resolverEscenaEfecto(data.mapa);
     if (escena && data.x !== undefined) crearTextoDmg(escena, data.x, data.y - 110, '¡LO ALZA!', '#88ccff', '14px');
 }
@@ -4960,7 +5218,7 @@ function actualizarLevantesDragones() {
             // AGARRADO: colgado PEGADO debajo del dragón (subida + cima)
             const px = (dVisual && dVisual.active) ? dVisual.x : L.sueloX;
             const py = (dVisual && dVisual.active)
-                ? dVisual.y + (dVisual.displayHeight || 120) * 0.30 + 8
+                ? dVisual.y + (dVisual.displayHeight || 120) * 0.16 + 4
                 : L.sueloY - LEV_DUR.altura;
             sp.setPosition(px, py);
             // Mismo plano que el dragón (un pelo detrás) → se ve cargado, no flotando abajo
@@ -5071,7 +5329,7 @@ function animarAtaqueDragon(datos) {
     const v = data._visual;
     if (!v?.sprite?.active) { actualizarVisualDragon(data); return; }
     const sprite = v.sprite;
-    const key = `dragon_${data.anim}_${dirArchivoDragon(data.dir)}`;
+    const key = dragonAnimKey(elementoDeDragon(data), data.anim, data.dir);
     if (!escena.anims.exists(key)) return;
     if (sprite.anims.isPlaying) sprite.anims.stop();
     sprite.estaAtacando = true;
@@ -5165,12 +5423,14 @@ function animarFuegoDragon(datos) {
     if (!data || !data.isAlive) return;
     data.anim = 'fire';
     if (datos.dir) data.dir = datos.dir;
-    sonidoDragon('fireballsound', data, 1.1, rateDragon(data, 0.7));
+    const elFuego = elementoDeDragon(data);
+    const visFuego = DRAGON_ELEMENTO_INFO[elFuego] || DRAGON_ELEMENTO_INFO.fuego;
+    sonidoDragon(visFuego.sonidoProy, data, 1.1, rateDragon(data, elFuego === 'fuego' ? 0.7 : 0.9));
     const escena = resolverEscenaEfecto(data.mapa);
     if (!escena) return;
     // ═══ RAYO DE FUEGO: sprites de llama desde la BOCA del dragón al objetivo ═══
     const boca = bocaDragon(data);
-    pulsoLuzImpactoFuego(escena, boca.x, boca.y, 0.7, 0.55); // fogonazo de origen
+    pulsoLuzImpactoFuego(escena, boca.x, boca.y, 0.7, 0.55, elFuego === 'fuego' ? null : visFuego.color); // fogonazo de origen
     const x1 = boca.x, y1 = boca.y, x2 = datos.targetX, y2 = datos.targetY - 20;
     const distF = Phaser.Math.Distance.Between(x1, y1, x2, y2);
     const pasos = Math.max(3, Math.min(8, Math.floor(distF / 45)));
@@ -5178,16 +5438,23 @@ function animarFuegoDragon(datos) {
         const t = i / (pasos + 1);
         const fx = Phaser.Math.Linear(x1, x2, t) + (Math.random() - 0.5) * 24;
         const fy = Phaser.Math.Linear(y1, y2, t) + (Math.random() - 0.5) * 24 - 10;
-        const llama = escena.add.sprite(fx, fy, 'flame_sprite').setScale(0.35 + Math.random() * 0.2).setDepth(8999).setAlpha(0.95);
-        llama.play('fireball_anim');
-        const glowLlama = agregarGlowProyectil(escena, llama, 1.5);
+        const esAguaF = elFuego === 'agua';
+        const esTierraF = elFuego === 'tierra';
+        const llama = esAguaF
+            ? escena.add.sprite(fx, fy, 'flame_sprite').setScale(0.35 + Math.random() * 0.2).setDepth(8999).setAlpha(0.95).setTint(visFuego.color)
+            : esTierraF
+                ? escena.add.sprite(fx, fy, 'roca').setScale(0.28 + Math.random() * 0.12).setDepth(8999).setAlpha(0.95)
+                : escena.add.sprite(fx, fy, 'flame_sprite').setScale(0.35 + Math.random() * 0.2).setDepth(8999).setAlpha(0.95);
+        if (!esTierraF) llama.play('fireball_anim');
+        if (esTierraF) llama.setRotation(Math.random() * Math.PI * 2);
+        const glowLlama = agregarGlowProyectil(escena, llama, 1.5, 0.55, elFuego === 'fuego' ? null : visFuego.color);
         escena.tweens.add({ targets: llama, alpha: 0, scale: 0.1, duration: 450, delay: i * 60, onComplete: () => { if (glowLlama.active) glowLlama.destroy(); llama.destroy(); } });
         escena.tweens.add({ targets: glowLlama, alpha: 0, scale: 0.15, duration: 450, delay: i * 60 });
     }
     const v = data._visual;
     if (v?.sprite?.active) {
         const sprite = v.sprite;
-        const key = `dragon_fire_${dirArchivoDragon(data.dir)}`;
+        const key = dragonAnimKey(elFuego, 'fire', data.dir);
         if (escena.anims.exists(key)) {
             if (sprite.anims.isPlaying) sprite.anims.stop();
             sprite.estaAtacando = true;
@@ -5213,7 +5480,8 @@ function registrarEventosDragon() {
     socket.on('dragonInvocado', (datos) => {
         sonidoDragon('lobo_invocar', datos, 1.4, 0.9);
         const escena = resolverEscenaEfecto(datos.mapa);
-        if (escena && datos.x !== undefined) crearTextoDmg(escena, datos.x, datos.y - 60, '¡Dragón Bebé!', '#ffbb66', '14px');
+        const _visInv = DRAGON_ELEMENTO_INFO[elementoDeDragon(datos)] || DRAGON_ELEMENTO_INFO.fuego;
+        if (escena && datos.x !== undefined) crearTextoDmg(escena, datos.x, datos.y - 60, `¡Dragón Bebé de ${_visInv.texto.replace('¡','').replace('!','')}!`, '#ffbb66', '14px');
     });
     socket.on('dragonAttack', animarAtaqueDragon);
     socket.on('dragonFire', animarFuegoDragon);
@@ -5246,6 +5514,216 @@ function registrarEventosDragon() {
             escena.tweens.add({ targets: p, alpha: 0, scale: 0.2, duration: 300 + Math.random() * 150, delay: i * 40, onComplete: () => p.destroy() });
         }
     });
+    // FREEZE (dragón de agua): el dragón se planta y una línea de picos de
+    // hielo crece de a uno desde él hacia el objetivo; el último estalla.
+    socket.on('dragonFreeze', (datos) => {
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (!escena || datos.x === undefined) return;
+        const dFr = dragonesCliente.get(datos.id);
+        sonidoDragon('sonidoEstacaHielo', dFr || datos, 1.0, 0.85);
+        const tier = datos.tier || 0;
+        const n = datos.segmentos || 6;
+        const x1 = datos.x, y1 = datos.y, x2 = datos.tx ?? datos.x, y2 = datos.ty ?? datos.y;
+        // Los picos crecen con el dragón: escala base por nivel (tier) + tamaño del dragón
+        const escDragon = datos.escala || 0.5;
+        const escPico = Math.max(0.85, Math.min(2.6, 0.7 + escDragon * 1.5 + tier * 0.15));
+        const DELAY0 = 300, STEP = 140; // mismos tiempos que el servidor
+        const haySheet = escena.textures.exists('dragon_freeze') && escena.anims.exists(`dragon_freeze_t${tier}`);
+        // Escarcha tenue en toda la línea desde el inicio
+        for (let i = 0; i < n; i++) {
+            const f = n === 1 ? 1 : i / (n - 1);
+            const gx = x1 + (x2 - x1) * f, gy = y1 + (y2 - y1) * f;
+            const marca = escena.add.circle(gx, gy, 4, 0x9fd4ff, 0.25).setDepth(gy - 1);
+            escena.tweens.add({ targets: marca, alpha: 0, scale: 2.2, duration: 700, delay: DELAY0 + i * STEP, onComplete: () => marca.destroy() });
+        }
+        for (let i = 0; i < n; i++) {
+            const f = n === 1 ? 1 : i / (n - 1);
+            const gx = x1 + (x2 - x1) * f, gy = y1 + (y2 - y1) * f;
+            const delay = DELAY0 + i * STEP;
+            if (haySheet) {
+                // El pico crece desde el suelo: scale 0 → tamaño, anim de 4 frames
+                const sp = escena.add.sprite(gx, gy, 'dragon_freeze').setDepth(gy - 0.5).setScale(0.05).setAlpha(0);
+                sp.setFlipX(x2 < x1);
+                escena.tweens.add({ targets: sp, alpha: 1, scale: escPico, duration: 200, delay, ease: 'Back.easeOut' });
+                escena.time.delayedCall(delay, () => { if (sp.active) sp.play(`dragon_freeze_t${tier}`); });
+                // Se mantiene un momento y se deshace
+                escena.tweens.add({ targets: sp, alpha: 0, scale: escPico * 0.25, duration: 260, delay: delay + 620, onComplete: () => { if (sp.active) sp.destroy(); } });
+            } else {
+                // Fallback sin sheet: estaca de hielo estática
+                const pico = escena.add.sprite(gx, gy, 'estaca_down_1').setDepth(gy - 0.5).setScale(0).setAlpha(0);
+                if (escena.anims.exists('estaca_down')) pico.play('estaca_down');
+                escena.tweens.add({ targets: pico, alpha: 1, scale: escPico * 0.8, duration: 200, delay, ease: 'Back.easeOut' });
+                escena.tweens.add({ targets: pico, alpha: 0, scale: 0.4, duration: 260, delay: delay + 620, onComplete: () => { if (pico.active) pico.destroy(); } });
+            }
+            // pequeño estallido de hielo cuando el pico termina de crecer
+            escena.time.delayedCall(delay + 210, () => {
+                if (!escena || !escena.sys || escena.sys.isActive() === false) return;
+                efectoImpactoHielo(escena, gx, gy - 14);
+            });
+        }
+    });
+    socket.on('dragonFreezeHit', (datos) => {
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (!escena || datos.x === undefined) return;
+        efectoImpactoHielo(escena, datos.x, datos.y - 20);
+        crearTextoDmg(escena, datos.x, datos.y - 70, '¡Hielo!', '#55bbff', '14px');
+    });
+    socket.on('dragonFreezeFin', (datos) => {
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (!escena || datos.x === undefined) return;
+        const tier = datos.tier || 0;
+        // Estallido grande de hielo al final del tramo
+        efectoImpactoHielo(escena, datos.x, datos.y - 20);
+        escena.time.delayedCall(120, () => efectoImpactoHielo(escena, datos.x + 30, datos.y - 10));
+        pulsoLuzImpactoFuego(escena, datos.x, datos.y - 20, 1.6 + tier * 0.5, 0.7, 0x55bbff);
+        asegurarTexturaParticulaHielo(escena);
+        const emisor = escena.add.particles(datos.x, datos.y - 20, 'particula_hielo', {
+            speed: { min: 80, max: 260 }, angle: { min: 0, max: 360 },
+            scale: { start: 1.1, end: 0 }, alpha: { start: 0.8, end: 0 },
+            tint: [0x99ddff, 0xccf0ff, 0x77bbff], lifespan: 600, frequency: -1, quantity: 26, blendMode: 'ADD'
+        }).setDepth(900001);
+        escena.time.delayedCall(700, () => { if (emisor && emisor.active) emisor.destroy(); });
+        if (tier >= 1) crearTextoDmg(escena, datos.x, datos.y - 90, tier >= 2 ? '¡Gran Hielo!' : '¡Hielo!', '#aaddff', '18px');
+    });
+    // ═══ TERREMOTO (dragón de tierra): pantalla tiembla, picos/rocas y
+    // enemigos levantados y paralizados durante el temblor ═══
+    function buscarSpriteTerremoto(id, tipo) {
+        const escena = typeof currentScene !== 'undefined' ? currentScene : null;
+        if (!escena) return null;
+        if (tipo === 'player') {
+            if (socket && socket.id === id) return (typeof player !== 'undefined' ? player : null);
+            const found = (typeof otherPlayers !== 'undefined' && otherPlayers) ? otherPlayers.getChildren().find(o => o.id === id) : null;
+            return found || null;
+        }
+        if (tipo === 'esqueleto' && window.esqueletosGrupo) {
+            const cands = window.esqueletosGrupo.getChildren().filter(e => e.esqueletoId === id && e.active);
+            return cands.find(e => !e.estaMuerto) || cands[0] || null;
+        }
+        if (tipo === 'invocador' && window.invocadoresGrupo) {
+            return window.invocadoresGrupo.getChildren().find(i => i.invocadorId === id && i.active) || null;
+        }
+        if (tipo === 'demonlord' && typeof demonlord_sprite !== 'undefined' && demonlord_sprite) return demonlord_sprite;
+        if (tipo === 'elemental' && escena && escena.elementalesGrupo) {
+            return escena.elementalesGrupo.getChildren().find(e => e.elementalId === id && e.active) || null;
+        }
+        return null;
+    }
+    socket.on('terremotoLevantar', (datos) => {
+        const sp = buscarSpriteTerremoto(datos.id, datos.tipo);
+        if (sp && sp.active) {
+            sp._terremotoLift = 45;
+            //Balanceo + polvo bajo sus pies
+            const escena = resolverEscenaEfecto(datos.mapa) || sp.scene;
+            if (escena) {
+                for (let i = 0; i < 5; i++) {
+                    const p = escena.add.circle(sp.x + (Math.random() - 0.5) * 40, sp.y + 10, 3 + Math.random() * 4, 0x9a7b52, 0.7).setDepth(sp.y - 1);
+                    escena.tweens.add({ targets: p, y: p.y - 30 - Math.random() * 30, alpha: 0, scale: 0.4, duration: 500 + Math.random() * 300, onComplete: () => p.destroy() });
+                }
+            }
+        }
+    });
+    socket.on('terremotoBajar', () => {
+        // Quita el offset de todos los sprites levantados
+        const limpiar = (sp) => { if (sp && sp.active) sp._terremotoLift = 0; };
+        if (typeof otherPlayers !== 'undefined' && otherPlayers) otherPlayers.getChildren().forEach(limpiar);
+        if (window.esqueletosGrupo) window.esqueletosGrupo.getChildren().forEach(limpiar);
+        if (window.invocadoresGrupo) window.invocadoresGrupo.getChildren().forEach(limpiar);
+        const escElem = (typeof currentScene !== 'undefined' && currentScene && currentScene.elementalesGrupo) ? currentScene.elementalesGrupo.getChildren() : [];
+        escElem.forEach(limpiar);
+        limpiar(typeof demonlord_sprite !== 'undefined' ? demonlord_sprite : null);
+        limpiar(typeof player !== 'undefined' ? player : null);
+        window._terremotoParalizadoHasta = 0;
+    });
+    socket.on('terremotoJugador', (datos) => {
+        // Jugador rival golpeado por el terremoto en PvP
+        if (socket && socket.id === datos.id) {
+            // Yo soy el afectado: bloqueo de movimiento local + pantalla sacudida
+            window._terremotoParalizadoHasta = Date.now() + 1200;
+            const escena = resolverEscenaEfecto(datos.mapa);
+            if (escena && escena.cameras && escena.cameras.main) escena.cameras.main.shake(300, 0.01);
+            return;
+        }
+        const sp = buscarSpriteTerremoto(datos.id, 'player');
+        if (sp && sp.active) {
+            sp._terremotoLift = 45;
+            const escena = resolverEscenaEfecto(datos.mapa) || sp.scene;
+            if (escena) pulsoLuzImpactoFuego(escena, datos.x, datos.y, 0.5, 0.3, 0xa08050);
+        }
+    });
+    socket.on('dragonPicado', (datos) => {
+        // Estela de picada del dragón de tierra (meteoro → terremoto)
+        const dPic = dragonesCliente.get(datos.id);
+        sonidoDragon('sonidoPicosHit', dPic || datos, 1.0, 1.4);
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (!escena || datos.x === undefined) return;
+        for (let i = 0; i < 8; i++) {
+            const p = escena.add.circle(datos.x + (Math.random() - 0.5) * 40, datos.y + (Math.random() - 0.5) * 30, 3 + Math.random() * 3, 0x8a6f4d, 0.6).setDepth(datos.y - 1);
+            escena.tweens.add({ targets: p, alpha: 0, scale: 0.2, duration: 400, delay: i * 50, onComplete: () => p.destroy() });
+        }
+    });
+    socket.on('dragonTerremoto', (datos) => {
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (!escena) return;
+        const dT = dragonesCliente.get(datos.id);
+        sonidoDragon('sonidoPicosHit', dT || datos, 1.3, rateDragon(dT || datos, 0.75));
+        const dur = datos.duracion || 4200;
+        const cam = escena.cameras && escena.cameras.main;
+        if (cam && cam.shake) cam.shake(dur, 0.008);
+        // Sprite del terremoto: crece con el tamaño del dragón, fila superior.
+        // Ida lenta → último frame → reversa rápida sin la onda expansiva.
+        const escT = Math.max(1.1, ((dT && dT.escala) || 0.5) * 3.4);
+        if (escena.textures.exists('terremoto')) {
+            const sp = escena.add.sprite(datos.x, datos.y - 10, 'terremoto', 0).setDepth(datos.y - 0.5).setScale(escT * 0.5).setAlpha(0);
+            escena.tweens.add({ targets: sp, alpha: 1, scale: escT, duration: 1500, ease: 'Quad.easeOut' });
+            escena.time.delayedCall(1300, () => { if (sp.active) sp.play('terremoto'); });
+            // La anim 'terremoto' termina en su ÚLTIMO frame (~2s) y queda ahí;
+            // el fade y el shake cierran junto con la duración del quake.
+            escena.tweens.add({ targets: sp, alpha: 0, duration: 500, delay: dur - 300 });
+            escena.time.delayedCall(dur + 400, () => { if (sp.active) sp.destroy(); });
+        }
+        // Rocas que caen + polvo en todo el radio durante el temblor
+        const radio = datos.radio || 420;
+        const emTer = escena.time.addEvent({
+            delay: 200, loop: true,
+            callback: () => {
+                if (!escena.sys || !escena.sys.isActive()) { escena.time.removeEvent(emTer); return; }
+                const a = Math.random() * Math.PI * 2;
+                const r = Math.sqrt(Math.random()) * radio;
+                const px = datos.x + Math.cos(a) * r;
+                const py = datos.y + Math.sin(a) * r * 0.55;
+                const roca = escena.add.sprite(px, py - 140 - Math.random() * 160, 'roca')
+                    .setScale(0.3 + Math.random() * 0.5).setDepth(py).setRotation(Math.random() * 6).setAlpha(0.95);
+                escena.tweens.add({ targets: roca, y: py, alpha: 0, duration: 480 + Math.random() * 320, onComplete: () => roca.destroy() });
+                if (Math.random() < 0.3) {
+                    const polvo = escena.add.circle(px, py, 3 + Math.random() * 5, 0x9a7b52, 0.65).setDepth(py - 1);
+                    escena.tweens.add({ targets: polvo, y: polvo.y - 26 - Math.random() * 26, alpha: 0, scale: 0.4, duration: 550 + Math.random() * 300, onComplete: () => polvo.destroy() });
+                }
+            }
+        });
+        escena.time.delayedCall(dur + 400, () => { try { escena.time.removeEvent(emTer); } catch (e) {} });
+        // Si yo soy el dragón, también tiembla un poco la pantalla
+        if (dT && dT.ownerId === socket?.id && cam && cam.shake) cam.shake(600, 0.006);
+    });
+    socket.on('dragonTerremotoFin', (datos) => {
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (!escena) return;
+        const cam = escena.cameras && escena.cameras.main;
+        if (cam && cam.shake) cam.shake(500, 0.014);
+        const dTF = dragonesCliente.get(datos.id);
+        sonidoDragon('sonidoPicosHit', dTF || datos, 1.1, rateDragon(dTF || datos, 1.2));
+        // Estallido final de polvo/piedras en el punto del dragón
+        for (let i = 0; i < 14; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const p = escena.add.circle(datos.x + Math.cos(a) * 60, datos.y + Math.sin(a) * 35, 4 + Math.random() * 6, 0x9a7b52, 0.75).setDepth(datos.y);
+            escena.tweens.add({ targets: p, x: p.x + Math.cos(a) * (60 + Math.random() * 120), y: p.y - 40 - Math.random() * 80, alpha: 0, scale: 0.3, duration: 600 + Math.random() * 400, onComplete: () => p.destroy() });
+        }
+    });
+    socket.on('terremotoTick', (datos) => {
+        // Sacudida extra en cada tick del servidor
+        const escena = resolverEscenaEfecto(datos.mapa);
+        const cam = escena && escena.cameras && escena.cameras.main;
+        if (cam && cam.shake) cam.shake(120, 0.003);
+    });
     socket.on('dragonEmpuje', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
@@ -5258,50 +5736,76 @@ function registrarEventosDragon() {
     });
     socket.on('dragonFireball', (datos) => {
         const dFb = dragonesCliente.get(datos.id);
+        const elFb = elementoDeDragon(dFb || datos);
+        const visFb = DRAGON_ELEMENTO_INFO[elFb] || DRAGON_ELEMENTO_INFO.fuego;
+        const tintFb = elFb === 'fuego' ? null : visFb.color;
         // Force fire animation on sprite (server sets anim='fire')
         if (dFb && dFb._visual && dFb._visual.sprite && dFb._visual.sprite.active) {
             const sp = dFb._visual.sprite;
-            const fireKey = 'dragon_fire_' + dirArchivoDragon(datos.dir || 'down');
+            const fireKey = dragonAnimKey(elFb, 'fire', datos.dir || 'down');
             if (sp.scene && sp.scene.anims && sp.scene.anims.exists(fireKey)) {
                 if (sp.anims.isPlaying) sp.anims.stop();
                 sp.estaAtacando = false;
                 sp.play(fireKey, true);
             }
         }
-        sonidoDragon('fireballsound', dFb || datos, 1.0, rateDragon(dFb || datos, 1.1));
+        sonidoDragon(visFb.sonidoProy, dFb || datos, 1.0, rateDragon(dFb || datos, elFb === 'fuego' ? 1.1 : 1.0));
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
-        // Proyectil de fuego del dragón: nace en su BOCA
+        // Proyectil del dragón: nace en su BOCA — sprite según elemento
         const bocaFb = bocaDragon(dFb || datos);
-        pulsoLuzImpactoFuego(escena, bocaFb.x, bocaFb.y, 0.8, 0.6);
+        pulsoLuzImpactoFuego(escena, bocaFb.x, bocaFb.y, 0.8, 0.6, tintFb);
         const x1 = bocaFb.x, y1 = bocaFb.y, x2 = datos.targetX, y2 = datos.targetY - 20;
         const esGrand = !!datos.grand;
         const _escalaBase = esGrand
             ? ((datos.desdeCielo) ? (0.95 + (datos.escala || 0.5) * 1.1) : 0.85)
-            : ((datos.desdeCielo) ? (0.6 + (datos.escala || 0.5) * 0.8) : 0.5);
-        const _escalaFin = esGrand ? ((datos.desdeCielo) ? 0.5 : 0.7) : ((datos.desdeCielo) ? 0.3 : 0.5);
+            : ((datos.desdeCielo) ? (0.6 + (datos.escala || 0.5) * 0.8) : (0.3 + (datos.escala || 0.5) * 0.9));
+        const _escalaFin = esGrand ? ((datos.desdeCielo) ? 0.5 : 0.7) : ((datos.desdeCielo) ? 0.3 : (0.25 + (datos.escala || 0.5) * 0.7));
         const _durVuelo = esGrand ? 780 : 380;
-        const proj = escena.add.sprite(x1, y1, 'flame_sprite').setScale(_escalaBase).setDepth(8999);
-        proj.play('fireball_anim');
+        const dirCardFb = dirArchivoDragon(datos.dir || 'down');
+        let proj;
+        if (elFb === 'agua' && escena.textures.exists(`estaca_${dirCardFb}_1`)) {
+            // Estaca de hielo orientada a la trayectoria (como la skill del mago)
+            proj = escena.add.sprite(x1, y1, `estaca_${dirCardFb}_1`).setScale(esGrand ? 1.6 : (1.0 + (datos.escala || 0.5) * 0.8)).setDepth(8999);
+            const angEst = Math.atan2(y2 - y1, x2 - x1);
+            const anguloBaseEst = { down: Math.PI / 2, up: -Math.PI / 2, right: 0, left: Math.PI }[dirCardFb] || 0;
+            proj.setRotation(Phaser.Math.Angle.Wrap(angEst - anguloBaseEst));
+            if (escena.anims.exists(`estaca_${dirCardFb}`)) proj.play(`estaca_${dirCardFb}`);
+        } else if (elFb === 'tierra') {
+            // Dragón de tierra: roca que vuela girando
+            proj = escena.add.sprite(x1, y1, 'roca').setScale(esGrand ? 0.9 : (0.45 + (datos.escala || 0.5) * 0.5)).setDepth(8999).setRotation(Math.random() * Math.PI * 2);
+            proj._gira = true;
+        } else {
+            proj = escena.add.sprite(x1, y1, 'flame_sprite').setScale(_escalaBase).setDepth(8999);
+            proj.play('fireball_anim');
+        }
         // Glow: grand se ilumina bien; el fireball normal es super sutil
-        agregarGlowProyectil(escena, proj, esGrand ? _escalaBase * 3.0 : _escalaBase * 1.1, esGrand ? 0.7 : 0.22);
+        agregarGlowProyectil(escena, proj, esGrand ? _escalaBase * 3.0 : _escalaBase * 1.1, esGrand ? 0.7 : 0.22, tintFb);
+        if (elFb === 'agua') crearEstelaHieloProyectil(escena, proj);
         escena.tweens.add({
-            targets: proj, x: x2, y: y2, scale: _escalaFin, duration: _durVuelo, ease: 'Linear',
+            targets: proj, x: x2, y: y2, scale: elFb === 'agua' ? (esGrand ? 1.1 : (0.7 + (datos.escala || 0.5) * 0.5)) : _escalaFin, duration: _durVuelo, ease: 'Linear',
             onUpdate: function () {
                 moverGlowConSprite(proj);
-                // Estela de llamas
+                if (proj._gira) proj.angle += 10;
+                // Estela del proyectil
                 if (Math.random() < 0.5) {
-                    const l = escena.add.sprite(proj.x + (Math.random() - 0.5) * 14, proj.y + (Math.random() - 0.5) * 14, 'flame_sprite').setScale(0.22).setDepth(8998).setAlpha(0.9);
-                    l.play('fireball_anim');
+                    const l = escena.add.sprite(proj.x + (Math.random() - 0.5) * 14, proj.y + (Math.random() - 0.5) * 14, 'flame_sprite')
+                        .setScale(0.22).setDepth(8998).setAlpha(0.9);
+                    if (tintFb != null) l.setTint(tintFb);
+                    if (elFb !== 'tierra') l.play('fireball_anim');
                     escena.tweens.add({ targets: l, alpha: 0, scale: 0.06, duration: 300, onComplete: () => l.destroy() });
                 }
             },
             onComplete: () => {
                 if (proj._glowFuego?.active) proj._glowFuego.destroy();
+                if (elFb === 'agua') detenerEstelaHieloProyectil(proj);
                 proj.destroy();
-                pulsoLuzImpactoFuego(escena, x2, y2, esGrand ? 2.8 : 0.9, esGrand ? 0.85 : 0.35);
+                pulsoLuzImpactoFuego(escena, x2, y2, esGrand ? 2.8 : 0.9, esGrand ? 0.85 : 0.35, tintFb);
+                if (elFb === 'agua') efectoImpactoHielo(escena, x2, y2);
+                if (elFb === 'tierra') reproducirPicosDeTierra(x2, y2, 60, 0, false, { escena });
                 for (let i = 0; i < (esGrand ? 10 : 5); i++) {
                     const p = escena.add.sprite(x2 + (Math.random() - 0.5) * 40, y2 + (Math.random() - 0.5) * 30, 'flame_sprite').setScale(0.28).setDepth(8998);
+                    if (tintFb != null) p.setTint(tintFb);
                     p.play('fireball_anim');
                     escena.tweens.add({ targets: p, alpha: 0, scale: 0.06, duration: 320, delay: Math.random() * 80, onComplete: () => p.destroy() });
                 }
@@ -5311,15 +5815,22 @@ function registrarEventosDragon() {
     socket.on('dragonLanzaImpact', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
+        const elLzi = DRAGON_ELEMENTO_INFO[datos.elemento] ? datos.elemento : 'fuego';
+        const visLzi = DRAGON_ELEMENTO_INFO[elLzi] || DRAGON_ELEMENTO_INFO.fuego;
+        const tintLzi = elLzi === 'fuego' ? null : visLzi.color;
+        const colorLzi = elLzi === 'fuego' ? 0xff5500 : visLzi.color;
         // El fuego se expande desde el punto de impacto sobre el objetivo/suelo
         const radioImp = datos.radio || 140;
-        const nucleo = escena.add.circle(datos.x, datos.y - 8, radioImp * 0.9, 0xff5500, 0.5).setDepth(8997).setScale(0.12);
+        const nucleo = escena.add.circle(datos.x, datos.y - 8, radioImp * 0.9, colorLzi, 0.5).setDepth(8997).setScale(0.12);
         escena.tweens.add({ targets: nucleo, scale: 1, alpha: 0.28, duration: 320, ease: 'Quad.easeOut' });
         escena.tweens.add({ targets: nucleo, alpha: 0, duration: 800, delay: 350, ease: 'Quad.easeIn', onComplete: () => { if (nucleo.active) nucleo.destroy(); } });
-        pulsoLuzImpactoFuego(escena, datos.x, datos.y - 8, radioImp / 80, 0.45);
+        pulsoLuzImpactoFuego(escena, datos.x, datos.y - 8, radioImp / 80, 0.45, tintLzi);
+        if (elLzi === 'agua') efectoImpactoHielo(escena, datos.x, datos.y - 8);
+        if (elLzi === 'tierra') reproducirPicosDeTierra(datos.x, datos.y - 8, radioImp * 0.5, 0, false, { escena });
         for (let i = 0; i < 12; i++) {
             const p = escena.add.sprite(datos.x + (Math.random() - 0.5) * radioImp * 0.9, datos.y - 12 + (Math.random() - 0.5) * 45, 'flame_sprite')
                 .setScale(0.4 + Math.random() * 0.35).setDepth(8998).setAlpha(0.95);
+            if (tintLzi != null) p.setTint(tintLzi);
             p.play('fireball_anim');
             escena.tweens.add({ targets: p, alpha: 0, scale: 0.1, y: p.y - 25, duration: 550 + Math.random() * 350, delay: Math.random() * 200, onComplete: () => p.destroy() });
         }
@@ -5327,9 +5838,12 @@ function registrarEventosDragon() {
     socket.on('dragonLanza', (datos) => {
         // Fuerza animacion fire en el sprite (el server ya la manda por dragonMoved)
         const dLz = dragonesCliente.get(datos.id);
+        const elLz = elementoDeDragon(dLz || datos);
+        const visLz = DRAGON_ELEMENTO_INFO[elLz] || DRAGON_ELEMENTO_INFO.fuego;
+        const tintLz = elLz === 'fuego' ? null : visLz.color;
         if (dLz && dLz._visual && dLz._visual.sprite && dLz._visual.sprite.active) {
             const sp = dLz._visual.sprite;
-            const fireKey = 'dragon_fire_' + dirArchivoDragon(datos.dir || 'down');
+            const fireKey = dragonAnimKey(elLz, 'fire', datos.dir || 'down');
             if (sp.scene && sp.scene.anims && sp.scene.anims.exists(fireKey)) {
                 if (sp.anims.isPlaying) sp.anims.stop();
                 sp.estaAtacando = false;
@@ -5337,7 +5851,7 @@ function registrarEventosDragon() {
             }
         }
         // Lanza de Llamas: rugido de dragón (dura ~5s — el casteo dura lo mismo)
-        sonidoDragon('dragonreturn', dLz || datos, 1.35, rateDragon(dLz || datos, 0.85));
+        sonidoDragon(elLz === 'agua' ? 'sonidoEstacaHielo' : 'dragonreturn', dLz || datos, 1.35, rateDragon(dLz || datos, elLz === 'fuego' ? 0.85 : 1));
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         // Lluvia de fuego desde ARRIBA de la pantalla: cada dardo nace fuera del borde
@@ -5348,7 +5862,7 @@ function registrarEventosDragon() {
         const origenLz = (spLz && spLz.active)
             ? { x: spLz.x, y: spLz.y + (spLz.displayHeight || 120) * 0.22 }
             : bocaDragon(dLz || datos);
-        pulsoLuzImpactoFuego(escena, origenLz.x, origenLz.y - (datos.desdeCielo ? 60 : 0), 1.0, 0.65);
+        pulsoLuzImpactoFuego(escena, origenLz.x, origenLz.y - (datos.desdeCielo ? 60 : 0), 1.0, 0.65, tintLz);
         const cx = datos.targetX, cy = datos.targetY - 15;
         const _escBase = datos.desdeCielo ? (0.7 + (datos.escala || 0.5) * 1.0) : 0.75;
         const camLz = escena.cameras && escena.cameras.main;
@@ -5367,17 +5881,30 @@ function registrarEventosDragon() {
             // El dardo se crea recién al lanzarse (no queda quieto arriba de la pantalla)
             escena.time.delayedCall(i * (4200 / n), () => {
                 // Grandes arriba (como el dragón en el cielo) → se achican al llegar al suelo
-                const dardo = escena.add.sprite(sx, sy, 'flame_sprite').setScale(_escBase * (1.7 + Math.random() * 0.5)).setDepth(8999).setAlpha(0.95);
-                dardo.play('fireball_anim');
-                agregarGlowProyectil(escena, dardo, _escBase * 0.9, 0.28);
+                let dardo;
+                if (elLz === 'agua' && escena.textures.exists('estaca_down_1')) {
+                    // Chuzos de hielo que caen
+                    dardo = escena.add.sprite(sx, sy, 'estaca_down_1').setScale(_escBase * 1.4).setDepth(8999).setAlpha(0.95);
+                    if (escena.anims.exists('estaca_down')) dardo.play('estaca_down');
+                } else if (elLz === 'tierra') {
+                    // Rocas que caen girando
+                    dardo = escena.add.sprite(sx, sy, 'roca').setScale(_escBase * 1.1).setDepth(8999).setAlpha(0.95).setRotation(Math.random() * Math.PI * 2);
+                    dardo._gira = true;
+                } else {
+                    dardo = escena.add.sprite(sx, sy, 'flame_sprite').setScale(_escBase * (1.7 + Math.random() * 0.5)).setDepth(8999).setAlpha(0.95);
+                    dardo.play('fireball_anim');
+                }
+                agregarGlowProyectil(escena, dardo, _escBase * 0.9, 0.28, tintLz);
                 escena.tweens.add({
-                    targets: dardo, x: tx, y: ty, scale: _escBase * 0.35, duration: dur, ease: 'Linear',
+                    targets: dardo, x: tx, y: ty, scale: elLz === 'agua' ? _escBase * 0.9 : _escBase * 0.35, duration: dur, ease: 'Linear',
                     onUpdate: function () {
                         moverGlowConSprite(dardo);
+                        if (dardo._gira) dardo.angle += 12;
                         const g = dardo._glowFuego;
                         if (g && g.active) g.setScale(dardo.scaleX * 1.8); // el glow crece/achica con el dardo
                         if (Math.random() < 0.85) {
                             const l = escena.add.sprite(dardo.x + (Math.random() - 0.5) * 14, dardo.y + (Math.random() - 0.5) * 14, 'flame_sprite').setScale(0.26).setDepth(8998).setAlpha(0.95);
+                            if (tintLz != null) l.setTint(tintLz);
                             l.play('fireball_anim');
                             escena.tweens.add({ targets: l, alpha: 0, scale: 0.06, duration: 300, onComplete: () => l.destroy() });
                         }
@@ -5386,9 +5913,12 @@ function registrarEventosDragon() {
                         if (!dardo.active) return;
                         if (dardo._glowFuego?.active) dardo._glowFuego.destroy();
                         dardo.destroy();
-                        pulsoLuzImpactoFuego(escena, tx, ty, 0.6, 0.4);
+                        pulsoLuzImpactoFuego(escena, tx, ty, 0.6, 0.4, tintLz);
+                        if (elLz === 'agua') efectoImpactoHielo(escena, tx, ty);
+                        if (elLz === 'tierra' && Math.random() < 0.5) reproducirPicosDeTierra(tx, ty, 45, 0, false, { escena });
                         for (let j = 0; j < 4; j++) {
                             const p = escena.add.sprite(tx + (Math.random() - 0.5) * 34, ty + (Math.random() - 0.5) * 24, 'flame_sprite').setScale(0.3).setDepth(8998).setAlpha(0.95);
+                            if (tintLz != null) p.setTint(tintLz);
                             p.play('fireball_anim');
                             escena.tweens.add({ targets: p, alpha: 0, scale: 0.05, duration: 300, delay: Math.random() * 70, onComplete: () => p.destroy() });
                         }
@@ -5400,11 +5930,14 @@ function registrarEventosDragon() {
     // ═══ CONO DE FUEGO: aliento de dragón — sheet OpenVFX apuntado a la boca ═══
     socket.on('dragonConoFuego', (datos) => {
         const d = dragonesCliente.get(datos.id);
+        const elCono = elementoDeDragon(d || datos);
+        const visCono = DRAGON_ELEMENTO_INFO[elCono] || DRAGON_ELEMENTO_INFO.fuego;
+        const tintCono = elCono === 'fuego' ? null : visCono.color;
         if (d) { d.anim = 'fire'; if (datos.dir) d.dir = datos.dir; }
         // fuerza anim fire en el sprite
         if (d && d._visual && d._visual.sprite && d._visual.sprite.active) {
             const sp = d._visual.sprite;
-            const fireKey = 'dragon_fire_' + dirArchivoDragon(datos.dir || 'down');
+            const fireKey = dragonAnimKey(elCono, 'fire', datos.dir || 'down');
             if (sp.scene && sp.scene.anims && sp.scene.anims.exists(fireKey)) {
                 if (sp.anims.isPlaying) sp.anims.stop();
                 sp.estaAtacando = false;
@@ -5413,7 +5946,7 @@ function registrarEventosDragon() {
         }
         // El cono aparece recién cuando el dragón está en el FRAME de anim fire
         const spawnCono = () => {
-        sonidoDragon('fireballsound', d || datos, 1.3, rateDragon(d || datos, 0.55));
+        sonidoDragon(visCono.sonidoProy, d || datos, 1.3, rateDragon(d || datos, elCono === 'fuego' ? 0.55 : 0.8));
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         // Origen del cono: más al CENTRO del dragón que la boca — sin espacio entre cabeza y fuego
@@ -5437,9 +5970,11 @@ function registrarEventosDragon() {
         const dirCono = datos.dir || 'Abajo';
         const spConoDepth = (d && d._visual && d._visual.sprite && d._visual.sprite.active)
             ? d._visual.sprite.depth : (datos.y || 0);
-        // ═══ ALIENTO REAL OpenVFX: fire.flamethrower variante dragon, desde la boca ═══
+        // ═══ ALIENTO: fuego usa OpenVFX real; agua/tierra usan chorro de partículas tintadas ═══
         let handleVfx = null;
-        if (window._openVfxHost && window.OpenVFX && OpenVFX.EFFECTS) {
+        if (elCono !== 'fuego') {
+            handleVfx = conoElementalDragon(escena, boca, tx, ty, dur, visCono, spConoDepth);
+        } else if (window._openVfxHost && window.OpenVFX && OpenVFX.EFFECTS) {
             try {
                 const fireEl = (OpenVFX.ELEMENTS || []).find(t => t.id === 'fire') || null;
                 handleVfx = window._openVfxHost.vfx.play('fire.flamethrower', {
@@ -5475,6 +6010,7 @@ function registrarEventosDragon() {
         asegurarTexturaResplandorFuego(escena);
         const glowCono = escena.add.sprite(boca.x, boca.y, 'dragon_fuego_glow')
             .setDepth(spConoDepth - 2).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.8).setScale(1.8);
+        if (tintCono != null) glowCono.setTint(tintCono);
         escena.tweens.add({ targets: glowCono, alpha: 0, scale: 0.3, duration: 450, delay: dur - 450, onComplete: () => { if (glowCono.active) glowCono.destroy(); } });
         // Al terminar: corta el aliento y hay un pulso de impacto en la zona
         escena.time.delayedCall(dur, () => {
@@ -5483,13 +6019,15 @@ function registrarEventosDragon() {
             if (jet && jet.active) {
                 escena.tweens.add({ targets: jet, alpha: 0, scale: 2.1 * 0.7, duration: 350, onComplete: () => { if (jet.active) jet.destroy(); } });
             }
-            pulsoLuzImpactoFuego(escena, tx, ty, 1.4, 0.55);
+            pulsoLuzImpactoFuego(escena, tx, ty, 1.4, 0.55, tintCono);
+            if (elCono === 'agua') efectoImpactoHielo(escena, tx, ty);
+            if (elCono === 'tierra') reproducirPicosDeTierra(tx, ty, 70, 0, false, { escena });
             // Liberar al dragón del frame de fire inmediatamente cuando termina el cono
             if (spFire && spFire.active) {
                 spFire.anims.stop();
                 spFire.estaAtacando = false;
                 // Restaurar animación idle según la dirección actual
-                const keyIdle = 'dragon_idle_' + dirArchivoDragon(datos.dir || 'down');
+                const keyIdle = dragonAnimKey(elCono, 'idle', datos.dir || 'down');
                 if (spFire.scene && spFire.scene.anims && spFire.scene.anims.exists(keyIdle)) {
                     spFire.play(keyIdle, true);
                 }
@@ -5498,7 +6036,7 @@ function registrarEventosDragon() {
         };
         // Esperar a que la animación fire esté en el ÚLTIMO frame para lanzar el cono
         const spFire = d && d._visual && d._visual.sprite;
-        const fireKeyCono = 'dragon_fire_' + dirArchivoDragon(datos.dir || 'down');
+        const fireKeyCono = dragonAnimKey(elCono, 'fire', datos.dir || 'down');
         let _intentosCono = 0;
         const _checkFireCono = () => {
             if (_intentosCono++ > 30 || !spFire || !spFire.active || !currentScene) { spawnCono(); return; }
@@ -5528,23 +6066,33 @@ function registrarEventosDragon() {
     socket.on('dragonFireballHit', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
+        const elHit = DRAGON_ELEMENTO_INFO[datos.elemento] ? datos.elemento : 'fuego';
+        const visHit = DRAGON_ELEMENTO_INFO[elHit];
+        const tintHit = elHit === 'fuego' ? null : visHit.color;
+        const colorHit = elHit === 'fuego' ? 0xff5500 : visHit.color;
+        const colorTextoHit = elHit === 'fuego' ? '#ff6622' : visHit.colorCss;
         if (datos.grand) {
-            // GRAN FIREBALL: explosión en área — fuego que se expande + luz + texto
+            // GRAN disparo: explosión en área — elemento que se expande + luz + texto
             const radio = datos.radio || 90;
-            crearTextoDmg(escena, datos.x, datos.y - 50, '¡GRAN FUEGO!', '#ff6622', '16px', 2);
-            const nucleoG = escena.add.circle(datos.x, datos.y - 10, radio * 0.85, 0xff5500, 0.45).setDepth(8997).setScale(0.1);
+            crearTextoDmg(escena, datos.x, datos.y - 50, visHit.textoGrande, colorTextoHit, '16px', 2);
+            const nucleoG = escena.add.circle(datos.x, datos.y - 10, radio * 0.85, colorHit, 0.45).setDepth(8997).setScale(0.1);
             escena.tweens.add({ targets: nucleoG, scale: 1, alpha: 0.25, duration: 380, ease: 'Quad.easeOut' });
             escena.tweens.add({ targets: nucleoG, alpha: 0, duration: 900, delay: 400, ease: 'Quad.easeIn', onComplete: () => { if (nucleoG.active) nucleoG.destroy(); } });
-            pulsoLuzImpactoFuego(escena, datos.x, datos.y - 10, radio / 38, 0.9);
+            pulsoLuzImpactoFuego(escena, datos.x, datos.y - 10, radio / 38, 0.9, tintHit);
+            if (elHit === 'agua') efectoImpactoHielo(escena, datos.x, datos.y - 10);
+            if (elHit === 'tierra') reproducirPicosDeTierra(datos.x, datos.y - 10, radio * 0.6, 0, false, { escena });
             for (let i = 0; i < 14; i++) {
                 const p = escena.add.sprite(datos.x + (Math.random() - 0.5) * radio, datos.y - 14 + (Math.random() - 0.5) * 50, 'flame_sprite')
                     .setScale(0.35 + Math.random() * 0.3).setDepth(8998).setAlpha(0.95);
+                if (tintHit != null) p.setTint(tintHit);
                 p.play('fireball_anim');
                 escena.tweens.add({ targets: p, alpha: 0, scale: 0.08, y: p.y - 30, duration: 600 + Math.random() * 350, delay: Math.random() * 220, onComplete: () => p.destroy() });
             }
             return;
         }
-        crearTextoDmg(escena, datos.x, datos.y - 30, '¡Fuego!', '#ff8844', '13px');
+        crearTextoDmg(escena, datos.x, datos.y - 30, visHit.texto, elHit === 'fuego' ? '#ff8844' : visHit.colorCss, '13px');
+        if (elHit === 'agua') efectoImpactoHielo(escena, datos.x, datos.y - 10);
+        if (elHit === 'tierra' && Math.random() < 0.6) reproducirPicosDeTierra(datos.x, datos.y - 10, 50, 0, false, { escena });
     });
     socket.on('dragonFireballMiss', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
@@ -5553,18 +6101,25 @@ function registrarEventosDragon() {
     socket.on('dragonFireImpact', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
+        const elImp = DRAGON_ELEMENTO_INFO[datos.elemento] ? datos.elemento : 'fuego';
+        const tintImp = elImp === 'fuego' ? null : DRAGON_ELEMENTO_INFO[elImp].color;
         for (let i = 0; i < 6; i++) {
             const p = escena.add.sprite(datos.x + (Math.random() - 0.5) * 90, datos.y + (Math.random() - 0.5) * 60, 'flame_sprite').setScale(0.3).setDepth(8998);
+            if (tintImp != null) p.setTint(tintImp);
             p.play('fireball_anim');
             escena.tweens.add({ targets: p, alpha: 0, scale: 0.08, duration: 380, delay: Math.random() * 120, onComplete: () => p.destroy() });
         }
+        if (elImp === 'agua') efectoImpactoHielo(escena, datos.x, datos.y);
     });
     socket.on('dragonCriticoFuego', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
-        crearTextoDmg(escena, datos.x, datos.y - 60, '¡CRÍTICO!', '#ff3333', '20px', 2);
+        const elCrit = DRAGON_ELEMENTO_INFO[datos.elemento] ? datos.elemento : 'fuego';
+        const tintCrit = elCrit === 'fuego' ? null : DRAGON_ELEMENTO_INFO[elCrit].color;
+        crearTextoDmg(escena, datos.x, datos.y - 60, '¡CRÍTICO!', elCrit === 'fuego' ? '#ff3333' : DRAGON_ELEMENTO_INFO[elCrit].colorCss, '20px', 2);
         for (let i = 0; i < 4; i++) {
             const chisp = escena.add.sprite(datos.x + (Math.random() - 0.5) * 30, datos.y - 20 + (Math.random() - 0.5) * 20, 'flame_sprite').setScale(0.3).setDepth(8999);
+            if (tintCrit != null) chisp.setTint(tintCrit);
             chisp.play('fireball_anim');
             escena.tweens.add({ targets: chisp, alpha: 0, scale: 0.08, duration: 300, delay: Math.random() * 60, onComplete: () => chisp.destroy() });
         }
@@ -6556,7 +7111,7 @@ class NevadoScene extends Phaser.Scene {
         const el = this.elementalPorId(d.id);
         if (!el || !el.active || el.estaMuerto) return;
         if (enemigoEnLevanteDragon(d.id)) return; // agarrado por dragón: el levante controla el sprite
-        el.setPosition(d.x, d.y);
+        el.setPosition(d.x, d.y - (el._terremotoLift || 0));
         el.setDepth(d.y);
         el.currentDir = d.dir;
         if (!el.estaAtacando) {
@@ -7114,6 +7669,7 @@ class NevadoScene extends Phaser.Scene {
                     this.proyectilesNevado.splice(i, 1);
                     continue;
                 }
+                aplicarAlturaProyectil(p, alturaProyectil(p));
                 if (!p.esTeledirigido || !p.body || !p.body.enable || !this.elementalesGrupo) continue;
                 let objetivo = null;
                 let menorDist = 400;
@@ -9150,8 +9706,9 @@ function actualizarStatsUI() {
         const rowLvl = document.getElementById('row-dragon-lvl');
         const rowsStats = ['row-dragon-vida', 'row-dragon-def-fis', 'row-dragon-def-mag', 'row-dragon-atq-fis', 'row-dragon-atq-mag'];
         let miDragon = null;
+        const misDragones = [];
         if (typeof dragonesCliente !== 'undefined' && socket && socket.id) {
-            for (const dg of dragonesCliente.values()) { if (dg.ownerId === socket.id) { miDragon = dg; break; } }
+            for (const dg of dragonesCliente.values()) { if (dg.ownerId === socket.id) { misDragones.push(dg); if (!miDragon) miDragon = dg; } }
         }
         if (miDragon) {
             rowExp.style.display = ''; rowLvl.style.display = '';
@@ -9167,12 +9724,42 @@ function actualizarStatsUI() {
             const hudDragon = document.getElementById('dragon-hud-bar');
             if (hudDragon) {
                 hudDragon.style.display = 'flex';
-                document.getElementById('dragon-hud-nivel').textContent = `Nv.${miDragon.nivel || 1}`;
+                const _emojiEl = (DRAGON_ELEMENTO_INFO[elementoDeDragon(miDragon)] || DRAGON_ELEMENTO_INFO.fuego).emoji;
+                document.getElementById('dragon-hud-nivel').textContent = `${_emojiEl} Nv.${miDragon.nivel || 1}`;
                 const hpActual = Math.round(miDragon.hp || 0);
                 const hpMax = miDragon.maxHp || 1;
                 const pctHp = Math.max(0, Math.min(100, (hpActual / hpMax) * 100));
                 document.getElementById('dragon-hud-hp-fill').style.width = `${pctHp}%`;
                 document.getElementById('dragon-hud-hp-text').textContent = `${hpActual}/${hpMax}`;
+            }
+            // Mini-HUDs de los OTROS dragones del jugador (modo debug multi-dragón):
+            // uno debajo del principal, con su elemento, nivel y vida.
+            const contExtra = document.getElementById('dragones-hud-extra');
+            if (contExtra) {
+                const extras = misDragones.filter(dg => dg !== miDragon);
+                contExtra.style.display = extras.length ? 'flex' : 'none';
+                const idsVivos = new Set(extras.map(dg => dg.id));
+                Array.from(contExtra.children).forEach(el => { if (!idsVivos.has(el.dataset.dragonId)) el.remove(); });
+                extras.forEach(dg => {
+                    let fila = contExtra.querySelector(`[data-dragon-id="${dg.id}"]`);
+                    if (!fila) {
+                        fila = document.createElement('div');
+                        fila.className = 'dex-fila';
+                        fila.dataset.dragonId = dg.id;
+                        fila.style.cssText = 'width:88px;height:44px;background:rgba(0,0,0,0.75);border:2px solid #ff4444;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;';
+                        fila.innerHTML = '<div class="dex-nivel" style="font-size:10px;color:#ffdd88;font-family:monospace;text-shadow:1px 1px 0 #000;font-weight:bold;"></div>'
+                            + '<div style="width:80px;height:12px;background:rgba(0,0,0,0.7);border:1px solid #ff4444;border-radius:2px;overflow:hidden;position:relative;">'
+                            + '<div class="dex-fill" style="height:100%;background:linear-gradient(90deg,#ff2222,#ff6666);transition:width 0.3s;width:100%;"></div>'
+                            + '<div class="dex-text" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:8px;color:#fff;font-family:monospace;text-shadow:1px 1px 0 #000;font-weight:bold;"></div></div>';
+                        contExtra.appendChild(fila);
+                    }
+                    const infoEl = DRAGON_ELEMENTO_INFO[elementoDeDragon(dg)] || DRAGON_ELEMENTO_INFO.fuego;
+                    fila.style.borderColor = infoEl.colorCss || '#ff4444';
+                    fila.querySelector('.dex-nivel').textContent = `${infoEl.emoji} Nv.${dg.nivel || 1}`;
+                    const hpA = Math.round(dg.hp || 0), hpM = dg.maxHp || 1;
+                    fila.querySelector('.dex-fill').style.width = `${Math.max(0, Math.min(100, (hpA / hpM) * 100))}%`;
+                    fila.querySelector('.dex-text').textContent = `${hpA}/${hpM}`;
+                });
             }
         } else {
             rowExp.style.display = 'none'; rowLvl.style.display = 'none';
@@ -9180,6 +9767,8 @@ function actualizarStatsUI() {
             // Ocultar HUD del dragón si no tiene dragón
             const hudDragon = document.getElementById('dragon-hud-bar');
             if (hudDragon) hudDragon.style.display = 'none';
+            const contExtra = document.getElementById('dragones-hud-extra');
+            if (contExtra) { contExtra.style.display = 'none'; Array.from(contExtra.children).forEach(el => el.remove()); }
         }
     } catch (e) {}
     if (pClassName === 'CABALLERO') { const benditoBonus = (playerStats.bendito || 0) * 2; playerStats.defFuego = (playerStats.defFuego || 0) + benditoBonus; playerStats.defLuz = (playerStats.defLuz || 0) + benditoBonus; }
@@ -11042,6 +11631,20 @@ function efectoImpactoHielo(escena, x, y) {
     escena.time.delayedCall(520, () => { if (emisor && emisor.active) emisor.destroy(); });
 }
 
+// ═══ Altura de proyectiles ═══
+// 0 = en el suelo, 1 = en el cielo. El proyectil crece sutilmente al subir
+// y vuelve a su tamaño original al bajar. En el aire solo alcanza enemigos aéreos.
+const ALTURA_MAX_PROYECTIL = 160;
+function alturaProyectil(p) {
+    if (p._sueloY === undefined) p._sueloY = (p.startY != null ? p.startY : p.y);
+    return Phaser.Math.Clamp((p._sueloY - p.y) / ALTURA_MAX_PROYECTIL, 0, 1);
+}
+function aplicarAlturaProyectil(p, alt) {
+    p.setScale((p._escalaBase || 1) * (1 + alt * 0.55));
+    if (p._depthBase == null) p._depthBase = p.depth;
+    p.setDepth(p._depthBase + alt * 200000);
+}
+
 function crearProyectil(origenX, origenY, targetX, targetY, damage, esLocal = true, opciones = {}) {
     const escena = opciones.escena || (opciones.mapa ? resolverEscenaEfecto(opciones.mapa) : escenaCombateActual());
     if (!escena) return;
@@ -11087,6 +11690,8 @@ function crearProyectil(origenX, origenY, targetX, targetY, damage, esLocal = tr
         proyectil.setRotation(angle - Math.PI / 2);
     }
     proyectil.setDepth(9000);
+    proyectil._escalaBase = proyectil.scaleX;
+    proyectil._sueloY = origenY;
     if (esEstacaHielo) { /* la estaca ya tiene su propio color de hielo */ }
     else if (esNecromancer) proyectil.setTint(0x444444);
     else if (clase === 'MAGO') proyectil.setTint(0xff6600);
@@ -11376,6 +11981,8 @@ function crearFlechaCazador(escena, origenX, origenY, targetX, targetY, dano, op
     const flecha = escena.add.sprite(origenX, origenY, 'flecha_cazador').setDepth(9500).setAlpha(opciones.alpha || 0.5);
     flecha.setRotation(angle);
     flecha.setTint(opciones.tinte || 0xdeb887);
+    flecha._escalaBase = flecha.scaleX || 1;
+    flecha._sueloY = origenY;
 
     // EFECTO ÉPICO SUTIL DE FLECHA POTENTE (solo flechas que atraviesan):
     // estela dorada que sigue a la flecha + halo dorado pulsante debajo, con blend ADD.
@@ -11452,6 +12059,7 @@ function crearFlechaCazador(escena, origenX, origenY, targetX, targetY, dano, op
         onUpdate: () => {
             // El halo dorado sigue a la flecha en todo momento
             if (haloFlecha && haloFlecha.active && flecha.active) haloFlecha.setPosition(flecha.x, flecha.y);
+            if (flecha && flecha.active) aplicarAlturaProyectil(flecha, alturaProyectil(flecha));
             if (opciones.remoto || !flecha.active) return;
             if (!opciones.atravesar && yaGolpeo) return;
             // La flecha golpea SIEMPRE que toque visiblemente a un enemigo durante el vuelo.
@@ -13638,6 +14246,7 @@ function preload() {
     this.load.image('aro', 'aro.png');
     this.load.image('pino_sin_nieve', 'assets/pino_sin_nieve.png');
     this.load.image('pino_con_nieve', 'assets/pino_con_nieve.png');
+    this.load.image('tronco_con_hacha', 'troncoconhacha.png');
     this.load.image('pino_1', 'pino_1.png');
     this.load.image('rotosuelo', 'rotosuelo.png');
     this.load.image('mina', 'mina.png');
@@ -13873,15 +14482,22 @@ Object.keys(skinTelaAnimsPreload).forEach(anim => {
     this.load.audio('dragonattack', 'dragonattack.mp3');
     this.load.audio('dragondie', 'dragondie.mp3');
     this.load.audio('dragonreturn', 'dragonreturn.mp3');
-    // ═══ DRAGÓN BEBÉ: huevo en el suelo + 7 animaciones × 4 direcciones × 8 frames ═══
+    // ═══ DRAGÓN BEBÉ: huevo en el suelo + wyvern de fuego (sheet 56×8 de 256px) ═══
     this.load.image('huevo_drop', 'huevodedragondrop.png');
-    const dragonAnimsPreload = ['idle', 'walk', 'attack', 'attack2', 'fire', 'herida', 'dead'];
-    const dragonDirsPreload = ['up', 'down', 'left', 'right'];
-    dragonDirsPreload.forEach(dir => {
-        dragonAnimsPreload.forEach(anim => {
-            for (let i = 1; i <= 8; i++) {
-                this.load.image(`dragon_${anim}_${dir}_${i}`, `dragon/${anim}/${dir}/0 (${i}).png`);
-            }
+    // Wyvern fire (Flare): 8 filas de dirección (left, up-left, up, up-right, right, down-right, down, down-left)
+    // y 56 columnas = 7 animaciones de 8 frames: hover/idle, fly/walk, sting/attack, breathe/fire, ram/attack2, hit/herida, die/dead
+    this.load.spritesheet('dragondefuego', 'dragondefuego/wyvern_fire.png', { frameWidth: 256, frameHeight: 256 });
+    // Dragón de agua: wyvern_water (mismo layout 56×8 de 256px)
+    this.load.spritesheet('dragonagua', 'dragondeagua/wyvern_water.png', { frameWidth: 256, frameHeight: 256 });
+    this.load.spritesheet('dragonsombra', 'dragonsombra/wyvern_shadow%20(1).png', { frameWidth: 256, frameHeight: 256 });
+    // Freeze: picos de hielo del dragón — hoja 4 cols × 6 filas de 64px.
+    // Se usan solo las 3 primeras filas (tiers por nivel del dragón).
+    this.load.spritesheet('dragon_freeze', 'freeze.png', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('terremoto', 'terremoto.png', { frameWidth: 256, frameHeight: 128 });
+    // Dragón de tierra: set individual clásico dragon/{anim}/{dir}/0 (i).png (256px, 8 frames)
+    ['idle','walk','attack','attack2','fire','herida','dead'].forEach(_anT => {
+        ['down','left','right','up'].forEach(_dirT => {
+            for (let _iT = 1; _iT <= 8; _iT++) this.load.image(`drt_${_anT}_${_dirT}_${_iT}`, `dragon/${_anT}/${_dirT}/0 (${_iT}).png`);
         });
     });
     this.load.spritesheet('flame_sprite', 'flame_sprite.png', { frameWidth: 256, frameHeight: 256, endFrame: 5 });
@@ -14389,15 +15005,79 @@ const clerigoAnimsConfig = {
         this.anims.create({ key: `lobo_dead_normal_${dir}`, frames: framesDeLobo('dead_normal'), frameRate: 8,  repeat: 0 });
         this.anims.create({ key: `lobo_dead_critic_${dir}`, frames: framesDeLobo('dead_critic'), frameRate: 8,  repeat: 0 });
     });
-    // Animaciones del DRAGÓN BEBÉ (7 anims × 4 dirs × 8 frames)
-    // idle/walk loopean; attack, attack2, fire, herida y dead son de una sola pasada
+    // Animaciones de los DRAGONES por elemento.
+    // fuego/agua: sheets wyvern 56 cols × 8 filas de 256px — filas left=0, up=2, right=4, down=6;
+    // columnas: hover/idle, fly/walk, sting/attack, breathe/fire, ram/attack2, hit/herida, die/dead.
+    // tierra: set individual clásico dragon/{anim}/{dir}/0 (i).png (8 frames por animación).
     const dragonAnimsUnaPasada = { attack: 1, attack2: 1, fire: 1, herida: 1, dead: 1 };
-    const dragonFrameRates = { idle: 6, walk: 10, attack: 13, attack2: 13, fire: 12, herida: 12, dead: 8 };
+    const dragonFrameRates = { idle: 6, walk: 10, attack: 13, attack2: 13, fire: 12, herida: 12, dead: 8, firerel: 14 };
+    const dragonSheetRows = { left: 0, up: 2, right: 4, down: 6 };
+    const dragonSheetCols = { idle: 0, walk: 1, attack: 2, fire: 3, attack2: 4, herida: 5, dead: 6 };
+    // 'fire' = frames 0-4 (termina en el frame de brillo para lanzar); 'firerel' = frames 5-7 (salida)
+    [['fuego', 'dragondefuego'], ['agua', 'dragonagua']].forEach(([elDragon, texDragon]) => {
+        dirsLobo.forEach(dir => {
+            const row = dragonSheetRows[dir];
+            Object.keys(dragonFrameRates).forEach(anim => {
+                if (anim === 'firerel') return; // se crea aparte con sus frames
+                const startFrame = row * 56 + dragonSheetCols[anim] * 8;
+                const finFrame = anim === 'fire' ? startFrame + 4 : startFrame + 7;
+                const frames = this.anims.generateFrameNumbers(texDragon, { start: startFrame, end: finFrame });
+                this.anims.create({ key: `dragon_${elDragon}_${anim}_${dir}`, frames, frameRate: dragonFrameRates[anim], repeat: dragonAnimsUnaPasada[anim] ? 0 : -1 });
+                if (anim === 'fire') {
+                    const framesRel = this.anims.generateFrameNumbers(texDragon, { start: startFrame + 5, end: startFrame + 7 });
+                    this.anims.create({ key: `dragon_${elDragon}_firerel_${dir}`, frames: framesRel, frameRate: dragonFrameRates.firerel, repeat: 0 });
+                }
+            });
+        });
+    });
+    // Sombra del wyvern: mismo layout 56x8 que los dragones — se sincroniza con su animación
     dirsLobo.forEach(dir => {
+        const row = dragonSheetRows[dir];
         Object.keys(dragonFrameRates).forEach(anim => {
-            const frames = [];
-            for (let i = 1; i <= 8; i++) frames.push({ key: `dragon_${anim}_${dir}_${i}` });
-            this.anims.create({ key: `dragon_${anim}_${dir}`, frames, frameRate: dragonFrameRates[anim], repeat: dragonAnimsUnaPasada[anim] ? 0 : -1 });
+            if (anim === 'firerel') return;
+            const startFrame = row * 56 + dragonSheetCols[anim] * 8;
+            const finFrame = anim === 'fire' ? startFrame + 4 : startFrame + 7;
+            const frames = this.anims.generateFrameNumbers('dragonsombra', { start: startFrame, end: finFrame });
+            this.anims.create({ key: `dragonshadow_${anim}_${dir}`, frames, frameRate: dragonFrameRates[anim], repeat: dragonAnimsUnaPasada[anim] ? 0 : -1 });
+            if (anim === 'fire') {
+                const framesRel = this.anims.generateFrameNumbers('dragonsombra', { start: startFrame + 5, end: startFrame + 7 });
+                this.anims.create({ key: `dragonshadow_firerel_${dir}`, frames: framesRel, frameRate: dragonFrameRates.firerel, repeat: 0 });
+            }
+        });
+    });
+    // tierra: frames individuales — fire = 1..5 (frame de brillo), firerel = 6..8
+    Object.keys(dragonFrameRates).forEach(anim => {
+        if (anim === 'firerel') return;
+        dirsLobo.forEach(dir => {
+            const finI = anim === 'fire' ? 5 : 8;
+            const framesT = [];
+            for (let i = 1; i <= finI; i++) framesT.push({ key: `drt_${anim}_${dir}_${i}` });
+            this.anims.create({ key: `dragon_tierra_${anim}_${dir}`, frames: framesT, frameRate: dragonFrameRates[anim], repeat: dragonAnimsUnaPasada[anim] ? 0 : -1 });
+            if (anim === 'fire') {
+                this.anims.create({
+                    key: `dragon_tierra_firerel_${dir}`,
+                    frames: [{ key: `drt_fire_${dir}_6` }, { key: `drt_fire_${dir}_7` }, { key: `drt_fire_${dir}_8` }],
+                    frameRate: dragonFrameRates.firerel, repeat: 0
+                });
+                this.anims.create({
+                    key: `dragonshadow_firerel_tierra_${dir}`,
+                    frames: [{ key: `drt_fire_${dir}_6` }, { key: `drt_fire_${dir}_7` }, { key: `drt_fire_${dir}_8` }],
+                    frameRate: dragonFrameRates.firerel, repeat: 0
+                });
+            }
+        });
+    });
+    // Terremoto (dragón de tierra): fila superior, ida lenta y reversa rápida
+    // sin la onda expansiva (frames 4→0).
+    this.anims.create({ key: 'terremoto', frames: this.anims.generateFrameNumbers('terremoto', { start: 0, end: 5 }), frameRate: 9, repeat: 0 });
+    this.anims.create({ key: 'terremoto_rev', frames: [{ key: 'terremoto', frame: 'terremoto_4' }, { key: 'terremoto', frame: 'terremoto_3' }, { key: 'terremoto', frame: 'terremoto_2' }, { key: 'terremoto', frame: 'terremoto_1' }, { key: 'terremoto', frame: 'terremoto_0' }], frameRate: 16, repeat: 0 });
+    // Freeze del dragón de agua: 3 tiers (filas 0/1/2 de la hoja, 4 frames c/u).
+    // tier 0 = dragón chico, tier 1 = dragón crecido, tier 2 = nivel 30+ (más potente).
+    [0, 1, 2].forEach(tier => {
+        this.anims.create({
+            key: `dragon_freeze_t${tier}`,
+            frames: this.anims.generateFrameNumbers('dragon_freeze', { start: tier * 4, end: tier * 4 + 3 }),
+            frameRate: 14, repeat: 0
         });
     });
     // Cono de fuego (aliento de dragón): sheet OpenVFX, 30 frames @15fps en loop mientras canaliza
@@ -14605,7 +15285,17 @@ this.anims.create({
     this.physics.add.overlap(window.proyectilesGrupo, window.esqueletosGrupo, (p, esqueleto) => { if (!p.active || !esqueleto.active || esqueleto.isAlly || esqueleto.estaMuerto) return; if (p.puedeDanar && socket && socket.connected) socket.emit('esqueletoHit', Object.assign({ id: esqueleto.esqueletoId, damageBonus: p.damage, elemento: p.elemento || (pClassName === 'MAGO' ? 'fuego' : 'oscuridad') }, flagsCriticoCliente(p.esCritico))); if (currentScene && currentScene.sound) { if (!window.ultimoSonidoImpacto || Date.now() - window.ultimoSonidoImpacto > 100) { window.ultimoSonidoImpacto = Date.now(); if (p.elemento !== 'hielo') currentScene.sound.play('fireballimpact', { volume: window.volumenFX, allowMultiple: true }); } } if (p.elemento === 'hielo') efectoImpactoHielo(currentScene, p.x, p.y); window.destruirProyectilGlobal(p); }, (p, esq) => p.active && esq.active && !esq.isAlly && !esq.estaMuerto, this);
     if (demonlord_sprite) { this.physics.add.overlap(window.proyectilesGrupo, demonlord_sprite, (p, demon) => { if (!p.active || !demon.active || demonlordHP <= 0) return; if (p.puedeDanar && socket && socket.connected) socket.emit('demonlordHit', Object.assign({ damageBonus: p.damage, esCritico: false, elemento: pClassName === 'MAGO' ? 'fuego' : 'oscuridad' }, flagsCriticoCliente(p.esCritico))); if (currentScene && currentScene.sound) { if (!window.ultimoSonidoImpacto || Date.now() - window.ultimoSonidoImpacto > 80) { window.ultimoSonidoImpacto = Date.now(); if (p.elemento !== 'hielo') { const s = currentScene.sound.get('fireballimpact'); if (s) reproducirSonido(s, window.volumenFX); } } } crearTextoDmg(currentScene, demon.x, demon.y, Math.floor(p.damage).toString(), p.esCritico ? "#ff1a1a" : "#ff6666", "18px", p.esCritico ? 1 : false); if (p.elemento === 'hielo') efectoImpactoHielo(currentScene, p.x, p.y); window.destruirProyectilGlobal(p); }, (p, demon) => p.active && demon.active && demonlordHP > 0, this); }
     if (window.invocadoresGrupo) { this.physics.add.overlap(window.proyectilesGrupo, window.invocadoresGrupo, (p, inv) => { if (!p.active || !inv.active || inv.estaMuerto) return; if (p.puedeDanar && socket && socket.connected) socket.emit('esqueletoHit', Object.assign({ id: inv.invocadorId, damageBonus: p.damage, elemento: p.elemento || (pClassName === 'MAGO' ? 'fuego' : 'oscuridad') }, flagsCriticoCliente(p.esCritico))); if (currentScene && currentScene.sound) { if (!window.ultimoSonidoImpacto || Date.now() - window.ultimoSonidoImpacto > 80) { window.ultimoSonidoImpacto = Date.now(); if (p.elemento !== 'hielo') { const s = currentScene.sound.get('fireballimpact'); if (s) reproducirSonido(s, window.volumenFX); } } } crearTextoDmg(currentScene, inv.x, inv.y, Math.floor(p.damage).toString(), p.esCritico ? "#ff1a1a" : "#ff6666", "18px", p.esCritico ? 1 : false); if (p.elemento === 'hielo') efectoImpactoHielo(currentScene, inv.x, inv.y); window.destruirProyectilGlobal(p); }, (p, inv) => p.active && inv.active && !inv.estaMuerto, this); }
-    this.events.on('update', () => { if (!player || !player.active) return; const ahora = Date.now(); const alcanceMax = Math.max(window.innerWidth, window.innerHeight) * 1.2; for (let i = proyectiles.length - 1; i >= 0; i--) { const p = proyectiles[i]; if (!p || !p.active) { proyectiles.splice(i, 1); continue; } if (ahora - p.creadoEn > 6000) { window.destruirProyectilGlobal(p); continue; } const distAlJugador = Phaser.Math.Distance.Between(player.x, player.y, p.x, p.y); if (distAlJugador > alcanceMax) { window.destruirProyectilGlobal(p); continue; } if (p.distMax && p.startX !== undefined && Phaser.Math.Distance.Between(p.startX, p.startY, p.x, p.y) > p.distMax) { window.destruirProyectilGlobal(p); continue; } if (p.esTeledirigido && p.body && p.body.enable) { let objetivo = null; let menorDist = 400; if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (esq.active && !esq.isAlly && !esq.estaMuerto) { const d = Phaser.Math.Distance.Between(p.x, p.y, esq.x, esq.y); if (d < menorDist) { menorDist = d; objetivo = esq; } } }); } if (window.invocadoresGrupo) { window.invocadoresGrupo.getChildren().forEach(inv => { if (inv.active && !inv.estaMuerto) { const d = Phaser.Math.Distance.Between(p.x, p.y, inv.x, inv.y); if (d < menorDist) { menorDist = d; objetivo = inv; } } }); } if (demonlord_sprite && demonlord_sprite.active && demonlordHP > 0) { const d = Phaser.Math.Distance.Between(p.x, p.y, demonlord_sprite.x, demonlord_sprite.y); if (d < menorDist) { menorDist = d; objetivo = demonlord_sprite; } } if (objetivo) { const anguloActual = Math.atan2(p.body.velocity.y, p.body.velocity.x); const anguloObjetivo = Math.atan2(objetivo.y - p.y, objetivo.x - p.x); let diff = anguloObjetivo - anguloActual; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2; const maxGiro = 0.08; diff = Math.max(-maxGiro, Math.min(maxGiro, diff)); const nuevoAngulo = anguloActual + diff; p.velocidadActual = Math.min(450, p.velocidadActual + 6); p.body.setVelocity(Math.cos(nuevoAngulo) * p.velocidadActual, Math.sin(nuevoAngulo) * p.velocidadActual); p.setRotation(nuevoAngulo - Math.PI / 2); } } } });
+    // PVP duelo: los proyectiles también impactan a los jugadores rivales del duelo
+    this.physics.add.overlap(window.proyectilesGrupo, otherPlayers, (p, op) => {
+        if (!p.active || !op.active || op.isDead) return;
+        if (!dueloRivalesIds[op.id]) return;
+        if (p.puedeDanar && socket && socket.connected) socket.emit('esqueletoHit', Object.assign({ id: op.id, damageBonus: p.damage, elemento: p.elemento || (pClassName === 'MAGO' ? 'fuego' : 'oscuridad') }, flagsCriticoCliente(p.esCritico)));
+        if (currentScene && currentScene.sound) { if (!window.ultimoSonidoImpacto || Date.now() - window.ultimoSonidoImpacto > 80) { window.ultimoSonidoImpacto = Date.now(); if (p.elemento !== 'hielo') { const s = currentScene.sound.get('fireballimpact'); if (s) reproducirSonido(s, window.volumenFX); } } }
+        if (currentScene) crearTextoDmg(currentScene, op.x, op.y, Math.floor(p.damage).toString(), '#ff6666', '18px');
+        if (p.elemento === 'hielo') efectoImpactoHielo(currentScene, p.x, p.y);
+        window.destruirProyectilGlobal(p);
+    }, (p, op) => p.active && op.active && !op.isDead && !!dueloRivalesIds[op.id], this);
+    this.events.on('update', () => { if (!player || !player.active) return; const ahora = Date.now(); const alcanceMax = Math.max(window.innerWidth, window.innerHeight) * 1.2; for (let i = proyectiles.length - 1; i >= 0; i--) { const p = proyectiles[i]; if (!p || !p.active) { proyectiles.splice(i, 1); continue; } if (ahora - p.creadoEn > 6000) { window.destruirProyectilGlobal(p); continue; } const distAlJugador = Phaser.Math.Distance.Between(player.x, player.y, p.x, p.y); if (distAlJugador > alcanceMax) { window.destruirProyectilGlobal(p); continue; } if (p.distMax && p.startX !== undefined && Phaser.Math.Distance.Between(p.startX, p.startY, p.x, p.y) > p.distMax) { window.destruirProyectilGlobal(p); continue; } aplicarAlturaProyectil(p, alturaProyectil(p)); if (p.esTeledirigido && p.body && p.body.enable) { let objetivo = null; let menorDist = 400; if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (esq.active && !esq.isAlly && !esq.estaMuerto) { const d = Phaser.Math.Distance.Between(p.x, p.y, esq.x, esq.y); if (d < menorDist) { menorDist = d; objetivo = esq; } } }); } if (window.invocadoresGrupo) { window.invocadoresGrupo.getChildren().forEach(inv => { if (inv.active && !inv.estaMuerto) { const d = Phaser.Math.Distance.Between(p.x, p.y, inv.x, inv.y); if (d < menorDist) { menorDist = d; objetivo = inv; } } }); } if (demonlord_sprite && demonlord_sprite.active && demonlordHP > 0) { const d = Phaser.Math.Distance.Between(p.x, p.y, demonlord_sprite.x, demonlord_sprite.y); if (d < menorDist) { menorDist = d; objetivo = demonlord_sprite; } } if (objetivo) { const anguloActual = Math.atan2(p.body.velocity.y, p.body.velocity.x); const anguloObjetivo = Math.atan2(objetivo.y - p.y, objetivo.x - p.x); let diff = anguloObjetivo - anguloActual; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2; const maxGiro = 0.08; diff = Math.max(-maxGiro, Math.min(maxGiro, diff)); const nuevoAngulo = anguloActual + diff; p.velocidadActual = Math.min(450, p.velocidadActual + 6); p.body.setVelocity(Math.cos(nuevoAngulo) * p.velocidadActual, Math.sin(nuevoAngulo) * p.velocidadActual); p.setRotation(nuevoAngulo - Math.PI / 2); } } } });
 
 const INFO_COFRES_CLIENTE = {
     comun:      { nombre: 'Cofre Común',      llave: 'llave_comun',      llaveNombre: 'Llave Común',      aura: null,     color: '#ffffff' },
@@ -14887,7 +15577,7 @@ function crearVegetacionMapa(escena) {
         const key = pastosKeys[(Math.random() * pastosKeys.length) | 0];
         grupo.add(escena.add.image(x, y, key)
             .setOrigin(0.5, 0.92)                       // la base del dibujo queda en (x,y)
-            .setScale(0.6 + Math.random() * 0.4)        // tamaño variado
+            .setScale(0.7 + Math.random() * 0.45)       // tamaño variado: original → un poco más grande
             .setFlipX(Math.random() < 0.5)              // más variedad con las mismas texturas
             .setAlpha(0.9 + Math.random() * 0.1)
             .setDepth(y));
@@ -14898,7 +15588,7 @@ function crearVegetacionMapa(escena) {
         const key = plantasKeys[(Math.random() * plantasKeys.length) | 0];
         grupo.add(escena.add.image(x, y, key)
             .setOrigin(0.5, 0.95)
-            .setScale(0.5 + Math.random() * 0.35)
+            .setScale(0.6 + Math.random() * 0.45)       // tamaño variado: original → un poco más grande
             .setFlipX(Math.random() < 0.5)
             .setAlpha(0.92 + Math.random() * 0.08)
             .setDepth(y));
@@ -14939,6 +15629,29 @@ function crearVegetacionMapa(escena) {
     }
 }
 window.crearVegetacionMapa = crearVegetacionMapa;
+
+// ═══════════════════════════════════════════════════════════════════════
+// TRONCOS CON HACHA: decoración pura (sin interacción ni recogida).
+// Máximo 4 en todo el mapa, todos FUERA de la ciudad:
+//   · 1 cerca de los pinos del norte (franja superior del mapa)
+//   · 3 repartidos por las afueras, alejados de la ciudad
+// ═══════════════════════════════════════════════════════════════════════
+const POS_TRONCOS_HACHA = [
+    { x: 640,  y: 600  },   // norte: junto a la franja de pinos, fuera del muro
+    { x: 260,  y: 2650 },   // suroeste, lejos de la ciudad
+    { x: 2750, y: 2600 },   // sureste, lejos de la ciudad
+    { x: 2700, y: 400  }    // noreste, lejos de la ciudad
+];
+function crearTroncosDecorativos(escena) {
+    if (!escena || !escena.add || !escena.textures || !escena.textures.exists('tronco_con_hacha')) return;
+    for (const p of POS_TRONCOS_HACHA) {
+        escena.add.image(p.x, p.y, 'tronco_con_hacha')
+            .setOrigin(0.5, 1)
+            .setFlipX(Math.random() < 0.5)
+            .setDepth(p.y);
+    }
+}
+window.crearTroncosDecorativos = crearTroncosDecorativos;
 function crearVasijasCiudad(escena) {
     if (!escena || !escena.add || !escena.textures || !escena.physics) return;
     if (!escena.textures.exists('vasijagris') && !escena.textures.exists('vasijamarron')) return;
@@ -15097,6 +15810,9 @@ if (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === '
 
     // ── Vegetación natural del mapa (pasto predominante · plantas subordinadas) ──
     crearVegetacionMapa(this);
+
+    // ── Troncos con hacha: decorativos, máximo 4, todos fuera de la ciudad ──
+    crearTroncosDecorativos(this);
 
     // ═══════════════════════════════════════════════════════════════════════
     // ÁRBOL DE NAVIDAD: uno solo, en el centro de la ciudad.
@@ -15973,12 +16689,12 @@ socket.on('playerMoved', (info) => {
         // Snap SOLO si desync es grave (>300px)
         const dist = Phaser.Math.Distance.Between(other.x, other.y, info.x, info.y);
         if (dist > 300) {
-            other.setPosition(info.x, info.y);
+            other.setPosition(info.x, info.y - (other._terremotoLift || 0));
             other.targetX = info.x;
-            other.targetY = info.y;
+            other.targetY = info.y - (other._terremotoLift || 0);
         } else {
-            other.targetX = info.x; 
-            other.targetY = info.y; 
+            other.targetX = info.x;
+            other.targetY = info.y - (other._terremotoLift || 0);
         }
         
         // Aura
@@ -16061,6 +16777,11 @@ socket.on('playerAttackHit', (data) => {
     // Registrar PvP - si alguien me ataca, lo marco como enemigo reciente
     if (data.playerId && data.targetId === socket.id) {
         pvpAtacantesRecientes[data.playerId] = Date.now();
+    }
+    // Daño de duelo recibido: mostrar el número sobre el propio jugador
+    if (data.targetId === socket.id && data.damage > 0 && player && player.isAlive && currentScene && typeof crearTextoDmg === 'function') {
+        const pos = (typeof posicionCombateActual === 'function') ? posicionCombateActual() : { x: player.x, y: player.y };
+        crearTextoDmg(currentScene, pos.x, pos.y - 55, '-' + data.damage, '#ff5555', '20px', false, true);
     }
 
     if (!currentScene) return;
@@ -16155,7 +16876,7 @@ socket.on('playerHeartbeat', (info) => {
         // Solo corregir si esta MUY desincronizado
         if (dist > 80) {
             other.targetX = info.x;
-            other.targetY = info.y;
+            other.targetY = info.y - (other._terremotoLift || 0);
         }
     });
 });
@@ -16305,6 +17026,13 @@ socket.on('enemyDamaged', (data) => {
     else if (data.tipo === 'mascota') color = '#ffdd66';   // daño de mascota (lobo) → amarillo
     
     crearTextoDmg(currentScene, data.x, data.y - 30, `${Math.floor(data.dmg)}`, color, '18px', data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false));
+});
+
+// Daño elemental bloqueado por inmunidad del enemigo (elemental de su mismo elemento, demonlord vs fuego)
+socket.on('impactoInmune', (data) => {
+    if (!currentScene || !data) return;
+    if ((data.mapa || 'principal') !== (enMapaNevado ? 'nevado' : 'principal')) return;
+    crearTextoDmg(currentScene, data.x, data.y - 46, '¡Inmune!', '#88ddff', '15px');
 });
 
 // Flechas del Cazador de otros jugadores (solo visual)
@@ -17521,6 +18249,25 @@ otherPlayers.getChildren().forEach(other => {
     socket.on('mensaje', (msg) => { mostrarMensaje(msg, 'info'); });
     socket.on('mostrarTextoCuracion', (data) => { if (currentScene && player && player.isAlive) { crearTextoDmg(currentScene, data.x, data.y, data.texto, data.color, data.size); } });
     socket.on('invitacionRecibida', (data) => { invitacionPendienteDe = data.de; document.getElementById('team-invitacion-texto').textContent = `${data.nombre} te invita a su equipo`; document.getElementById('team-dot').style.display = 'block'; document.getElementById('team-icon').style.display = 'flex'; });
+    // ═══ DUELOS PVP ═══
+    socket.on('dueloInvitacionRecibida', (data) => {
+        dueloInvitacionPendiente = data.de;
+        const info = document.getElementById('duelo-info');
+        if (info) info.innerHTML = `<b style="color:#ff6666;font-size:14px;">${data.nombre}</b> te reta a duelo<br><span style="color:#aaa;font-size:11px;">${data.nombresA} vs ${data.nombresB}</span>`;
+        const u = document.getElementById('duelo-ui');
+        if (u) u.style.display = 'block';
+    });
+    socket.on('dueloRechazado', () => { mostrarMensaje('Tu reto de duelo fue rechazado', 'info'); });
+    socket.on('dueloIniciado', (data) => {
+        dueloActivo = true;
+        dueloRivalesIds = {};
+        (data.rivalesIds || []).forEach(id => { dueloRivalesIds[id] = true; });
+        mostrarMensaje('¡DUELO INICIADO! Tus rivales: ' + (data.rivales || []).join(', '), 'info');
+    });
+    socket.on('dueloTerminado', (data) => {
+        dueloActivo = false;
+        dueloRivalesIds = {};
+    });
 // ═══ NUEVO: cuando el server confirma que borró la persistencia, limpiar todo local ═══
 socket.on('persistenciaBorrada', (data) => {
     // FIX: forzar refresco de pilares al confirmar borrado
@@ -17755,7 +18502,7 @@ socket.on('demonlordAtkVisual', (d) => {
         }
         
         demonlord_sprite.cDir = data.dir;
-        demonlord_sprite.setPosition(data.x, data.y);
+        demonlord_sprite.setPosition(data.x, data.y - (demonlord_sprite._terremotoLift || 0));
         demonlord_sprite.setDepth(data.y);
         
         // NUNCA cambiar animación si está ocupado (atacando, riendo, casteando)
@@ -18329,7 +19076,7 @@ socket.on('demonlordAtkVisual', (d) => {
             const esq = candidatos.find(e => !e.estaMuerto) || candidatos[0];
             if (!esq || esq.estaMuerto || esq.estaAtacando) return;
             if (enemigoEnLevanteDragon(data.id)) return; // agarrado por dragón: el levante controla el sprite
-            esq.setPosition(data.x, data.y); 
+            esq.setPosition(data.x, data.y - (esq._terremotoLift || 0));
             esq.setDepth(data.y); 
             esq.currentDir = data.dir; 
             const letra = dirALetra(data.dir); 
@@ -18565,8 +19312,8 @@ function configurarInteraccionRoca(img) {
     });
 }
 
-function crearInvocadorCliente(info) { if (!currentScene) return; const letra = dirALetraMagoCliente(info.dir || 'down'); const img = currentScene.physics.add.sprite(info.x, info.y, `mago_enemigo_idle_${letra}_0`).setScale(0.9); img.invocadorId = info.id; img.currentDir = info.dir || 'down'; img.estado = info.estado || 'idle'; img.setCollideWorldBounds(true); img.setSize(12, 14); img.setOffset(58, 61); img.body.setImmovable(true); img.estaAtacando = false; img.estaMuerto = false; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) img.play(animIdle, true); img.setInteractive(); window.invocadoresGrupo.add(img); return img; } function dirALetraMagoCliente(dir) { return { 'Derecha': 'right', 'Arriba': 'up', 'Abajo': 'down', 'Izquierda': 'left', 'right': 'right', 'up': 'up', 'down': 'down', 'left': 'left' }[dir] || 'down'; } window.dirALetraMagoCliente = dirALetraMagoCliente; socket.on('invocadoresIniciales', (data) => { if (!data || !Array.isArray(data)) return; data.forEach(inv => { if (inv.isAlive) crearInvocadorCliente(inv); }); }); socket.on('invocadorNew', (data) => { if (!currentScene) return; let existe = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (existe) { existe.setPosition(data.x, data.y); existe.setVisible(true); existe.estaMuerto = false; existe._muerteFx = false; existe.setAlpha(1); return; } crearInvocadorCliente({ id: data.id, x: data.x, y: data.y, dir: 'down', estado: 'idle' }); }); socket.on('invocadorMoved', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; if (enemigoEnLevanteDragon(data.id)) return; const letra = window.dirALetraMagoCliente(data.dir); inv.currentDir = data.dir; inv.estado = data.estado || 'idle'; inv.setPosition(data.x, data.y); inv.setDepth(data.y); if (inv.estaAtacando) return; if (inv.estaMuerto) return; const animKey = data.isMoving ? `mago_enemigo_walk_${letra}` : `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animKey)) inv.play(animKey, true); aplicarTimeScaleCaminar(inv, factorAnimCaminar(data.vel)); }); socket.on('invocadorAttack', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; if (enemigoEnLevanteDragon(data.id)) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir); const animAtk = `mago_enemigo_cast_${letra}`; if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (!inv.estaMuerto && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorFuria', (data) => { if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (data.esqueletosIds.includes(esq.esqueletoId)) { esq.setTint(0xff3333); } }); } }); socket.on('invocadorFuriaEnd', (data) => { if (window.esqueletosGrupo) { const ids = Array.isArray(data.esqueletosIds) ? data.esqueletosIds : []; window.esqueletosGrupo.getChildren().forEach(esq => { if (ids.includes(esq.esqueletoId)) { if (esq.isAlly) esq.setTint(0x88ff88); else esq.clearTint(); } }); } }); socket.on('invocadorEscape', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estado = 'huir'; }); socket.on('invocadorTeleportStart', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir); const animTp = `mago_enemigo_levantarse_inv_${letra}`; if (currentScene.anims.exists(animTp)) inv.play(animTp, true); }); socket.on('invocadorTeleportEnd', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.setPosition(data.x, data.y); const letra = inv.currentDir ? window.dirALetraMagoCliente(inv.currentDir) : 'down'; const animLev = `mago_enemigo_levantarse_${letra}`; if (currentScene.anims.exists(animLev)) inv.play(animLev, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; if (inv.estaMuerto) return; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorDeath', (data) => { if (data && data.atacanteId === socket.id) progresoNpcMision(tipoProgresoMision('invocadores'), 1); if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaMuerto = true; const letra = window.dirALetraMagoCliente(inv.currentDir || 'down'); const animDie = `mago_enemigo_die_${letra}`; inv.removeAllListeners('animationcomplete'); if (inv.anims && inv.anims.isPlaying) inv.anims.stop(); if (currentScene.anims.exists(animDie)) { inv.play(animDie, true); inv.once('animationcomplete', () => { inv.setVisible(false); }); } else { inv.setVisible(false); } if (data.esLetalOCritica && inv.scene && !inv._muerteFx) { inv._muerteFx = true; inv.lastDir = ({down:'Abajo',up:'Arriba',left:'Izquierda',right:'Derecha',Abajo:'Abajo',Arriba:'Arriba',Izquierda:'Izquierda',Derecha:'Derecha'})[inv.currentDir] || 'Abajo'; efectoMuerteJugador(currentScene, inv, inv.x, inv.y, true, false, true); currentScene.time.delayedCall(5000, () => { if (inv && inv.scene) inv.destroy(); }); } });
-    socket.on('invocadorAttackMelee', (data) => { if (!currentScene || !data) return; const inv = window.invocadoresGrupo && window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv || !inv.active || inv.estaMuerto) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir || inv.currentDir); inv.currentDir = data.dir || inv.currentDir; const animAtk = `mago_enemigo_attack_${letra}`; if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (inv.active && !inv.estaMuerto && currentScene && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); });
+function crearInvocadorCliente(info) { if (!currentScene) return; const letra = dirALetraMagoCliente(info.dir || 'down'); const img = currentScene.physics.add.sprite(info.x, info.y, `mago_enemigo_idle_${letra}_0`).setScale(0.9); img.invocadorId = info.id; img.currentDir = info.dir || 'down'; img.estado = info.estado || 'idle'; img.setCollideWorldBounds(true); img.setSize(12, 14); img.setOffset(58, 61); img.body.setImmovable(true); img.estaAtacando = false; img.estaMuerto = false; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) img.play(animIdle, true); img.setInteractive(); window.invocadoresGrupo.add(img); return img; } function dirALetraMagoCliente(dir) { return { 'Derecha': 'right', 'Arriba': 'up', 'Abajo': 'down', 'Izquierda': 'left', 'right': 'right', 'up': 'up', 'down': 'down', 'left': 'left' }[dir] || 'down'; } window.dirALetraMagoCliente = dirALetraMagoCliente; socket.on('invocadoresIniciales', (data) => { if (!data || !Array.isArray(data)) return; data.forEach(inv => { if (inv.isAlive) crearInvocadorCliente(inv); }); }); socket.on('invocadorNew', (data) => { if (!currentScene) return; let existe = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (existe) { existe.setPosition(data.x, data.y); existe.setVisible(true); existe.estaMuerto = false; existe._muerteFx = false; existe.setAlpha(1); return; } crearInvocadorCliente({ id: data.id, x: data.x, y: data.y, dir: 'down', estado: 'idle' }); }); socket.on('invocadorMoved', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; if (enemigoEnLevanteDragon(data.id)) return; const letra = window.dirALetraMagoCliente(data.dir); inv.currentDir = data.dir; inv.estado = data.estado || 'idle'; inv.setPosition(data.x, data.y - (inv._terremotoLift || 0)); inv.setDepth(data.y - (inv._terremotoLift || 0)); if (inv.estaAtacando) return; if (inv.estaMuerto) return; const animKey = data.isMoving ? `mago_enemigo_walk_${letra}` : `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animKey)) inv.play(animKey, true); aplicarTimeScaleCaminar(inv, factorAnimCaminar(data.vel)); }); socket.on('invocadorAttack', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; if (enemigoEnLevanteDragon(data.id)) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir); const animAtk = `mago_enemigo_cast_${letra}`; inv.setScale(0.9); if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.setScale(0.9); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (!inv.estaMuerto && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorFuria', (data) => { if (window.esqueletosGrupo) { window.esqueletosGrupo.getChildren().forEach(esq => { if (data.esqueletosIds.includes(esq.esqueletoId)) { esq.setTint(0xff3333); } }); } }); socket.on('invocadorFuriaEnd', (data) => { if (window.esqueletosGrupo) { const ids = Array.isArray(data.esqueletosIds) ? data.esqueletosIds : []; window.esqueletosGrupo.getChildren().forEach(esq => { if (ids.includes(esq.esqueletoId)) { if (esq.isAlly) esq.setTint(0x88ff88); else esq.clearTint(); } }); } }); socket.on('invocadorEscape', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estado = 'huir'; }); socket.on('invocadorTeleportStart', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir); const animTp = `mago_enemigo_levantarse_inv_${letra}`; if (currentScene.anims.exists(animTp)) inv.play(animTp, true); }); socket.on('invocadorTeleportEnd', (data) => { if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.setPosition(data.x, data.y); const letra = inv.currentDir ? window.dirALetraMagoCliente(inv.currentDir) : 'down'; const animLev = `mago_enemigo_levantarse_${letra}`; if (currentScene.anims.exists(animLev)) inv.play(animLev, true); inv.setScale(0.9); inv.once('animationcomplete', () => { inv.estaAtacando = false; if (inv.estaMuerto) return; const animIdle = `mago_enemigo_idle_${letra}`; if (currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); }); socket.on('invocadorDeath', (data) => { if (data && data.atacanteId === socket.id) progresoNpcMision(tipoProgresoMision('invocadores'), 1); if (!currentScene) return; const inv = window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv) return; inv.estaMuerto = true; const letra = window.dirALetraMagoCliente(inv.currentDir || 'down'); const animDie = `mago_enemigo_die_${letra}`; inv.removeAllListeners('animationcomplete'); if (inv.anims && inv.anims.isPlaying) inv.anims.stop(); if (currentScene.anims.exists(animDie)) { inv.play(animDie, true); inv.once('animationcomplete', () => { inv.setVisible(false); }); } else { inv.setVisible(false); } if (data.esLetalOCritica && inv.scene && !inv._muerteFx) { inv._muerteFx = true; inv.lastDir = ({down:'Abajo',up:'Arriba',left:'Izquierda',right:'Derecha',Abajo:'Abajo',Arriba:'Arriba',Izquierda:'Izquierda',Derecha:'Derecha'})[inv.currentDir] || 'Abajo'; efectoMuerteJugador(currentScene, inv, inv.x, inv.y, true, false, true); currentScene.time.delayedCall(5000, () => { if (inv && inv.scene) inv.destroy(); }); } });
+    socket.on('invocadorAttackMelee', (data) => { if (!currentScene || !data) return; const inv = window.invocadoresGrupo && window.invocadoresGrupo.getChildren().find(i => i.invocadorId === data.id); if (!inv || !inv.active || inv.estaMuerto) return; inv.estaAtacando = true; const letra = window.dirALetraMagoCliente(data.dir || inv.currentDir); inv.currentDir = data.dir || inv.currentDir; const animAtk = `mago_enemigo_attack_${letra}`; inv.setScale(0.9); if (currentScene.anims.exists(animAtk)) inv.play(animAtk, true); inv.setScale(0.9); inv.once('animationcomplete', () => { inv.estaAtacando = false; const animIdle = `mago_enemigo_idle_${letra}`; if (inv.active && !inv.estaMuerto && currentScene && currentScene.anims.exists(animIdle)) inv.play(animIdle, true); }); });
     socket.on('invocadorAttackHit', (data) => { if (!currentScene || !data || !player) return; if (data.targetId === socket.id && player.isAlive) { if ((data.damage || 0) > 0 && casteandoActivo && pClassName === 'ILUSIONISTA' && typeof window.interrumpirCasteoIlusionista === 'function') window.interrumpirCasteoIlusionista('te golpearon'); if ((data.damage || 0) > 0) registrarDanoMisionNpc(); crearTextoDmg(currentScene, player.x, player.y - 40, `${Math.floor(data.damage)}`, '#ff4444', '18px', data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false), true); if (currentScene.cameras && currentScene.cameras.main) currentScene.cameras.main.shake(100, 0.004); } else { const dist = Phaser.Math.Distance.Between(player.x, player.y, data.x, data.y); if (dist < 600) crearTextoDmg(currentScene, data.x, data.y - 40, `${Math.floor(data.damage)}`, '#ff8888', '16px', data.esSuperCritico ? 2 : (!!data.esCritico ? 1 : false)); } });
     socket.on('criticoDemonlord', (data) => { if (!currentScene || !data || !player) return; const dist = Phaser.Math.Distance.Between(player.x, player.y, data.x, data.y); if (dist < 900) crearTextoDmg(currentScene, data.x, data.y - 50, '' + Math.floor(data.damage), '#ff0000', '20px', 2); });
     socket.on('furiaNecroticaEffect', (data) => {
@@ -19095,7 +19842,6 @@ function crearCicloDiaNoche(escena) {
         .setBlendMode(Phaser.BlendModes.ADD)
         .setAlpha(0)
         .setVisible(false);
-
     escena._dnRemotos = [];
     escena._dnFase = null;
     actualizarCicloDiaNoche(escena);
@@ -19250,6 +19996,12 @@ function update(time, delta) {
         }
     }
 
+    // Terremoto del dragón de tierra: paralizado — no puede moverse
+    if (window._terremotoParalizadoHasta && Date.now() < window._terremotoParalizadoHasta) {
+        player.setVelocity(0, 0);
+        ocultarRelojMinado();
+        return;
+    }
     if (player.attacking) {
         player.setVelocity(0, 0);
         ocultarRelojMinado();
@@ -21576,6 +22328,7 @@ let pvpAtacantesRecientes = {};
 const PVP_VENTANA_MS = 5000;
 
 function esJugadorEnemigo(nombreOtro, idOtro) {
+    if (dueloRivalesIds && dueloRivalesIds[idOtro]) return true;
     const ahora = Date.now();
     for (let id in pvpAtacantesRecientes) {
         if (ahora - pvpAtacantesRecientes[id] > PVP_VENTANA_MS) delete pvpAtacantesRecientes[id];

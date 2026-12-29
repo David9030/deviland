@@ -20,8 +20,8 @@
     "miembrosNombres": [
       "???"
     ],
-    "boveda": 3000000,
-    "oro": 3000000,
+    "boveda": 13000000,
+    "oro": 13000000,
     "sublíderes": [],
     "sublideres": []
   },
@@ -35,7 +35,7 @@
     "puntos": 0,
     "pilares": [],
     "fechaCreacion": 1791493635730,
-    "oro": 3000001,
+    "oro": 9000001,
     "exp": 0,
     "nivel": 1,
     "misionActual": {
@@ -49,7 +49,7 @@
     "miembrosNombres": [
       "???"
     ],
-    "boveda": 3000001,
+    "boveda": 9000001,
     "sublíderes": [],
     "sublideres": []
   }

@@ -310,11 +310,19 @@ function puedeUsar(g, key, cd){
   return false;
 }
 
+// ¿El dueño de una mascota/esbirro/dragón está en un duelo PvP? Entonces sus
+// criaturas tampoco reciben milagros (son "team enemigo" para el clérigo).
+function ownerEnPvp(ownerId){
+  return !!(ownerId && _ctx.esJugadorEnPvp && _ctx.esJugadorEnPvp(ownerId));
+}
+
 function aliadosCercanos(g, radio, filtro){
   const aliados = [];
+  const enPvp = id => !!(_ctx.esJugadorEnPvp && _ctx.esJugadorEnPvp(id));
   for (let id in _ctx.players){
     const p = _ctx.players[id];
     if (!p || !p.isAlive || p.hp <= 0) continue;
+    if (enPvp(id)) continue; // player enemigo en duelo PvP: no recibe milagros
     if (_ctx.mapaDeJugador && _ctx.mapaDeJugador(id) !== 'principal') continue;
     if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(p.x, p.y)) continue;
     const d = dist(g.x, g.y, p.x, p.y);
@@ -325,16 +333,40 @@ function aliadosCercanos(g, radio, filtro){
   const elementales = _ctx.elementalesInvocados || new Map();
   for (const elemental of elementales.values()){
     if (!elemental || !elemental.isAlive || elemental.hp <= 0 || elemental.mapa !== 'principal') continue;
+    if (ownerEnPvp(elemental.ownerId)) continue;
     if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(elemental.x, elemental.y)) continue;
     const d = dist(g.x, g.y, elemental.x, elemental.y);
     if (d > radio) continue;
     if (filtro && !filtro(elemental, d)) continue;
     aliados.push(elemental);
   }
+  // Mascotas: lobos del Cazador (principal + ayudantes)
+  const lobos = _ctx.lobosAliados || new Map();
+  for (const l of lobos.values()){
+    if (!l || !l.isAlive || l.hp <= 0 || (l.mapa || 'principal') !== 'principal') continue;
+    if (ownerEnPvp(l.ownerId)) continue;
+    if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(l.x, l.y)) continue;
+    const d = dist(g.x, g.y, l.x, l.y);
+    if (d > radio) continue;
+    if (filtro && !filtro(l, d)) continue;
+    aliados.push(l);
+  }
+  // Esbirros del jugador: esqueletos aliados (Necromancer / cosecha ósea)
+  const arrEsq = _ctx.esqueletos || [];
+  for (const e of arrEsq){
+    if (!e || !e.isAlive || !e.isAlly || e.hp <= 0 || (e.mapa || 'principal') !== 'principal') continue;
+    if (ownerEnPvp(e.ownerId)) continue;
+    if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(e.x, e.y)) continue;
+    const d = dist(g.x, g.y, e.x, e.y);
+    if (d > radio) continue;
+    if (filtro && !filtro(e, d)) continue;
+    aliados.push(e);
+  }
   // Dragones aliados: el clérigo también los cura y buffea como a los ciudadanos
   const dragones = (_ctx.dragonNPC && _ctx.dragonNPC.dragones) || new Map();
   for (const dr of dragones.values()){
     if (!dr || !dr.isAlive || dr.hp <= 0 || dr.mapa !== 'principal') continue;
+    if (ownerEnPvp(dr.ownerId)) continue;
     if (_ctx.estaEnZonaSegura && _ctx.estaEnZonaSegura(dr.x, dr.y)) continue;
     const d = dist(g.x, g.y, dr.x, dr.y);
     if (d > radio) continue;
@@ -353,11 +385,23 @@ function jugadorAliadoCercano(g, radio, filtro){
   return mejor;
 }
 
+function esEsqueletoAliado(target){
+  return !!(target && target.isAlly);
+}
+
 function curarJugador(g, target){
   const ahora = Date.now();
   const curacion = Math.floor(target.maxHp * 0.30);
   let real;
-  if (target.esDragon && _ctx.dragonNPC) {
+  if (esEsqueletoAliado(target)) {
+    // Esbirro del jugador: cura directa de HP (no tiene helper propio)
+    const hpAntes = target.hp;
+    target.hp = Math.min(target.maxHp, target.hp + curacion);
+    real = target.hp - hpAntes;
+  } else if (_ctx.curarAliadoClerigo) {
+    // Jugador, elemental invocado, lobo o dragón: helper unificado del server
+    real = _ctx.curarAliadoClerigo(target, curacion);
+  } else if (target.esDragon && _ctx.dragonNPC) {
     real = _ctx.dragonNPC.curarDragon(target.id, curacion);
   } else {
     const hpAntes = target.hp;
@@ -376,7 +420,14 @@ function curarJugador(g, target){
 
 function aplicarBuff(g, target, tipo, valor, duracionMs){
   const datosBuff = { fin: Date.now() + duracionMs, valor: valor };
-  if (target.esDragon && _ctx.dragonNPC) {
+  if (esEsqueletoAliado(target)) {
+    // Los esqueletos no leen buffs de stats, pero queda registrado por si acaso
+    if (!target.buffs) target.buffs = {};
+    target.buffs[tipo] = datosBuff;
+  } else if (_ctx.aplicarBuffAliadoClerigo) {
+    // Jugador, elemental invocado, lobo o dragón: helper unificado del server
+    _ctx.aplicarBuffAliadoClerigo(target, tipo, datosBuff);
+  } else if (target.esDragon && _ctx.dragonNPC) {
     _ctx.dragonNPC.aplicarBuffDragon(target.id, tipo, datosBuff);
   } else {
     if (!target.buffs) target.buffs = {};
@@ -480,8 +531,8 @@ function updateClerigo(g, dt){
   // ═══════════════════════════════════════════════════════════
   if (puedeUsar(g, 'atkFisico', 12000)) {
     const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
-      return (p.esElementalInvocado || p.esDragon || p.enCombate) && !p.buffs?.atkFisico &&
-        (p.esDragon || p.esElementalInvocado || p.className === 'CABALLERO' || p.className === 'WARRIOR' || p.className === 'BARBARO');
+      return (p.esElementalInvocado || p.esDragon || p.esLoboAliado || p.enCombate) && !p.buffs?.atkFisico &&
+        (p.esDragon || p.esElementalInvocado || p.esLoboAliado || p.className === 'CABALLERO' || p.className === 'WARRIOR' || p.className === 'BARBARO');
     });
     if (obj) {
       const dObj = dist(g.x, g.y, obj.x, obj.y);
@@ -501,8 +552,8 @@ function updateClerigo(g, dt){
 
   if (puedeUsar(g, 'buffMagicoAliado', 12000)) {
     const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
-      return (p.esElementalInvocado || p.esDragon || p.enCombate) && !p.buffs?.atkMagico &&
-        (p.esDragon || p.esElementalInvocado || p.className === 'MAGO' || p.className === 'NECROMANCER' || p.className === 'CLERIGO');
+      return (p.esElementalInvocado || p.esDragon || p.esLoboAliado || p.enCombate) && !p.buffs?.atkMagico &&
+        (p.esDragon || p.esElementalInvocado || p.esLoboAliado || p.className === 'MAGO' || p.className === 'NECROMANCER' || p.className === 'CLERIGO');
     });
     if (obj && obj.id !== g.id) {
       const dObj = dist(g.x, g.y, obj.x, obj.y);
@@ -522,7 +573,7 @@ function updateClerigo(g, dt){
 
   if (puedeUsar(g, 'deffis', 12000)) {
     const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
-      return (p.esElementalInvocado || p.esDragon || p.enCombate) && !p.buffs?.defFisica;
+      return (p.esElementalInvocado || p.esDragon || p.esLoboAliado || p.enCombate) && !p.buffs?.defFisica;
     });
     if (obj) {
       const dObj = dist(g.x, g.y, obj.x, obj.y);
@@ -542,7 +593,7 @@ function updateClerigo(g, dt){
 
   if (puedeUsar(g, 'defmag', 12000)) {
     const obj = jugadorAliadoCercano(g, g.rangoBuff, function(p){
-      return (p.esElementalInvocado || p.esDragon || p.enCombate) && !p.buffs?.defMagica;
+      return (p.esElementalInvocado || p.esDragon || p.esLoboAliado || p.enCombate) && !p.buffs?.defMagica;
     });
     if (obj) {
       const dObj = dist(g.x, g.y, obj.x, obj.y);
@@ -564,7 +615,7 @@ function updateClerigo(g, dt){
   // PRIORIDAD 5: ORACION si hay 2+ aliados en combate
   // ═══════════════════════════════════════════════════════════
   if (puedeUsar(g, 'oracion', 18000)) {
-    const aliadosCombate = aliadosCercanos(g, g.rangoBuff, function(p){ return p.esElementalInvocado || p.esDragon || p.enCombate; });
+    const aliadosCombate = aliadosCercanos(g, g.rangoBuff, function(p){ return p.esElementalInvocado || p.esDragon || p.esLoboAliado || p.enCombate; });
     if (aliadosCombate.length >= 2) {
       _ctx.io.emit('guardiaCast', { id: g.id, skill: 'clerigo_oracion', dir: g.dir });
       g.casteoFin = Date.now() + 850; // plantado en idle durante la animación de casteo

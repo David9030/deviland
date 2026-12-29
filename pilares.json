@@ -13,12 +13,12 @@
     "dueñoId": null,
     "dueñoLigaId": null,
     "dueñoOriginalId": null,
-    "conquistadoEn": 1797526109082,
+    "conquistadoEn": 1798506707972,
     "ventanaRecuperacion": null,
     "recursosInvertidos": {
       "buff": 5
     },
-    "ultimoAtaque": 0,
+    "ultimoAtaque": 1798561590221,
     "duenoId": null,
     "duenoNombre": null,
     "duenoLigaId": null,
@@ -44,7 +44,7 @@
     "recursosInvertidos": {
       "buff": 1
     },
-    "ultimoAtaque": 0,
+    "ultimoAtaque": 1798508207303,
     "duenoId": null,
     "duenoNombre": null,
     "duenoLigaId": null,
@@ -70,7 +70,7 @@
     "recursosInvertidos": {
       "buff": 2
     },
-    "ultimoAtaque": 0,
+    "ultimoAtaque": 1798491265501,
     "duenoId": null,
     "duenoNombre": null,
     "duenoLigaId": null,
@@ -94,7 +94,7 @@
     "conquistadoEn": 1797565409624,
     "ventanaRecuperacion": null,
     "recursosInvertidos": {},
-    "ultimoAtaque": 0,
+    "ultimoAtaque": 1798507088861,
     "duenoId": null,
     "duenoNombre": null,
     "duenoLigaId": null,

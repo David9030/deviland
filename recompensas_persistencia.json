@@ -115,10 +115,36 @@
   },
   "Lezard": {
     "racha": 1,
-    "ultimoLogin": 1798111675052,
-    "ultimoDia": "2026-12-24",
-    "totalReclamos": 1,
+    "ultimoLogin": 1798502893322,
+    "ultimoDia": "2026-12-28",
+    "totalReclamos": 2,
     "pendiente": null
+  },
+  "Gandalf": {
+    "racha": 0,
+    "ultimoLogin": 0,
+    "ultimoDia": "",
+    "totalReclamos": 0,
+    "pendiente": {
+      "dia": 1,
+      "oro": 1000,
+      "pociones": 2,
+      "cristanite": 0,
+      "caramelos": 10
+    }
+  },
+  "hgcyrc": {
+    "racha": 0,
+    "ultimoLogin": 0,
+    "ultimoDia": "",
+    "totalReclamos": 0,
+    "pendiente": {
+      "dia": 1,
+      "oro": 1000,
+      "pociones": 2,
+      "cristanite": 0,
+      "caramelos": 10
+    }
   },
   "Arathor": {
     "racha": 0,

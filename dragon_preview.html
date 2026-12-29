@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Preview Dragones Elementales</title>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+<style>
+  body { margin:0; background:#1a1a2e; color:#eee; font-family:monospace; }
+  #wrap { padding:16px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  p { font-size:12px; color:#aaa; margin:0 0 12px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>Dragones Elementales — preview de animaciones</h1>
+  <p>Columnas = left, up, right, down · Filas = idle, walk, attack, fire, attack2, herida, dead.
+     Hacé click en cualquier dragón para verlo grande (click de nuevo para repetir anims de una pasada).</p>
+</div>
+<div id="game"></div>
+<script>
+const ANIMS = ['idle','walk','attack','fire','attack2','herida','dead'];
+const DIRS = ['left','up','right','down'];
+const ROWS = { left:0, up:2, right:4, down:6 };
+const COLS = { idle:0, walk:1, attack:2, fire:3, attack2:4, herida:5, dead:6 };
+const RATES = { idle:6, walk:10, attack:13, fire:12, attack2:13, herida:12, dead:8 };
+const ONCE = { attack:1, attack2:1, fire:1, herida:1, dead:1 };
+// wyvern: sheets 56x8 de 256px · tierra: frames sueltos dragon/{anim}/{dir}/0 (i).png
+const WYVERNS = [
+  { el: 'fuego',  tex: 'dragondefuego', path: 'dragondefuego/wyvern_fire.png' },
+  { el: 'agua',   tex: 'dragonagua',    path: 'dragondeagua/wyvern_water.png' },
+  { el: 'sombra', tex: 'dragonsombra',  path: 'dragonsombra/wyvern_shadow%20(1).png' }
+];
+
+new Phaser.Game({
+  type: Phaser.AUTO,
+  width: 1000,
+  height: 60 + 4 * (8 + 7 * 138) + 60,
+  parent: 'game',
+  backgroundColor: '#0d0d1a',
+  scene: {
+    preload() {
+      WYVERNS.forEach(w => this.load.spritesheet(w.tex, w.path, { frameWidth: 256, frameHeight: 256 }));
+      // tierra: 7 anims x 4 dirs x 8 frames individuales
+      ANIMS.forEach(anim => DIRS.forEach(dir => {
+        for (let i = 1; i <= 8; i++) this.load.image(`drt_${anim}_${dir}_${i}`, `dragon/${anim}/${dir}/0 (${i}).png`);
+      }));
+    },
+    create() {
+      const x0 = 12, cellW = 148, cellH = 138;
+      let yOffset = 40;
+
+      const big = this.add.sprite(880, yOffset + 300, 'dragondefuego').setScale(1.5).setDepth(1);
+      this.add.text(880, yOffset + 8, 'PREVIEW GRANDE', { fontSize: '13px', fill: '#ffdd88', fontFamily: 'monospace', fontStyle: 'bold' }).setDepth(2);
+      this.add.text(880, yOffset + 620, 'click = repetir', { fontSize: '10px', fill: '#888', fontFamily: 'monospace' }).setOrigin(0.5).setDepth(2);
+      big.setInteractive({ useHandCursor: true });
+      let bigKey = null;
+      big.on('pointerdown', () => { if (bigKey) big.play(bigKey, true); });
+      const selectBig = (key, tex, frame) => {
+        bigKey = key;
+        big.setTexture(tex, frame);
+        big.play(key, true);
+      };
+
+      const drawGrid = (el, makeSprite, firstTex, firstFrame) => {
+        this.add.text(x0, yOffset, `● ${el.toUpperCase()}`, { fontSize: '14px', fill: '#ffdd88', fontFamily: 'monospace', fontStyle: 'bold' }).setDepth(2);
+        yOffset += 22;
+        DIRS.forEach((dir, c) => {
+          ANIMS.forEach((anim, r) => {
+            const cx = x0 + c * cellW + cellW / 2;
+            const cy = yOffset + r * cellH + cellH / 2 + 8;
+            const key = `dragon_${el}_${anim}_${dir}`;
+            this.add.rectangle(cx, cy, cellW - 4, cellH - 4, 0x16162a).setDepth(0);
+            const sp = makeSprite(cx, cy, key);
+            sp.setInteractive({ useHandCursor: true });
+            sp.on('pointerdown', () => selectBig(key, sp.texture.key, sp.frame.name));
+            this.add.text(cx, yOffset + r * cellH + 2, `${anim} · ${dir}`, { fontSize: '10px', fill: '#ffdd88', fontFamily: 'monospace' }).setOrigin(0.5, 0).setDepth(2);
+          });
+        });
+        yOffset += 7 * cellH + 30;
+      };
+
+      // Animaciones wyvern (fuego / agua / sombra)
+      WYVERNS.forEach(w => {
+        DIRS.forEach(dir => {
+          const row = ROWS[dir];
+          ANIMS.forEach(anim => {
+            const start = row * 56 + COLS[anim] * 8;
+            const frames = this.anims.generateFrameNumbers(w.tex, { start, end: start + 7 });
+            this.anims.create({ key: `dragon_${w.el}_${anim}_${dir}`, frames, frameRate: RATES[anim], repeat: ONCE[anim] ? 0 : -1 });
+          });
+        });
+        drawGrid(w.el, (cx, cy, key) => this.add.sprite(cx, cy, w.tex, 336).setScale(0.40).setDepth(1).play(key));
+      });
+
+      // tierra: frames individuales drt_*
+      ANIMS.forEach(anim => DIRS.forEach(dir => {
+        const framesT = [];
+        for (let i = 1; i <= 8; i++) framesT.push({ key: `drt_${anim}_${dir}_${i}` });
+        this.anims.create({ key: `dragon_tierra_${anim}_${dir}`, frames: framesT, frameRate: RATES[anim], repeat: ONCE[anim] ? 0 : -1 });
+      }));
+      drawGrid('tierra', (cx, cy, key) => this.add.sprite(cx, cy, 'drt_idle_down_1').setScale(0.40).setDepth(1).play(key));
+
+      // preview grande inicial: idle/down de fuego
+      selectBig('dragon_fuego_idle_down', 'dragondefuego', 336);
+    },
+    update() {}
+  }
+});
+</script>
+</body>
+</html>

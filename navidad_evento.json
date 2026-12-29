@@ -1,13 +1,4 @@
 {
-  "Roberth": {
-    "caramelos": 17,
-    "piezas": {
-      "gorro": 32,
-      "guante": 8,
-      "calcetin": 0
-    },
-    "regalosAbiertos": 0
-  },
   "leo": {
     "caramelos": 0,
     "piezas": {
@@ -27,7 +18,7 @@
     "regalosAbiertos": 0
   },
   "Lezard": {
-    "caramelos": 319,
+    "caramelos": 543,
     "piezas": {
       "gorro": 0,
       "guante": 1,
@@ -35,8 +26,35 @@
     },
     "regalosAbiertos": 0
   },
+  "Roberth": {
+    "caramelos": 25,
+    "piezas": {
+      "gorro": 0,
+      "guante": 0,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 0
+  },
+  "Gandalf": {
+    "caramelos": 72,
+    "piezas": {
+      "gorro": 0,
+      "guante": 0,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 0
+  },
+  "hgcyrc": {
+    "caramelos": 16,
+    "piezas": {
+      "gorro": 0,
+      "guante": 0,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 0
+  },
   "Arathor": {
-    "caramelos": 0,
+    "caramelos": 625,
     "piezas": {
       "gorro": 0,
       "guante": 0,
