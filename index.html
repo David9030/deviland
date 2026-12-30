@@ -11214,6 +11214,41 @@ const CAMINOS_MAGO = {
     atqOscuridad: { color: '#b18cff', orden: ['bola_sombra', 'agujero_negro', 'grieta'] }
 };
 
+// ═══ CAMINOS POR CLASE: cada especialidad es una línea elemental desde su ✧.
+// `orden` = skills principales en línea; `variantes` = sub-líneas que se desprenden
+// de una skill madre (se dibujan en una fila inferior, mismo color atenuado).
+const CAMINOS_CLASE = {
+    BARBARO: {
+        brutalidad: { color: '#ff6a3d', orden: ['golpe_brutal'], variantes: { golpe_brutal: ['golpe_al_suelo'] } },
+        furia:      { color: '#ff3d5e', orden: ['grito_guerra'], variantes: {} }
+    },
+    CABALLERO: {
+        corte:      { color: '#9fc6ff', orden: ['filo_penetrante'], variantes: { filo_penetrante: ['ola_espadas'] } },
+        virtuoso:   { color: '#ffd96a', orden: ['espadas_giratorias'], variantes: {} },
+        sacrificio: { color: '#c9a0ff', orden: ['sacrificio'], variantes: {} }
+    },
+    WARRIOR: {
+        corte:    { color: '#9fc6ff', orden: ['filo_penetrante'], variantes: {} },
+        virtuoso: { color: '#ffd96a', orden: ['espadas_giratorias'], variantes: {} }
+    },
+    CLERIGO: {
+        fe:        { color: '#ffe9a8', orden: ['clerigo_cura', 'clerigo_purificar', 'clerigo_resurreccion'], variantes: {} },
+        templanza: { color: '#8ff0b0', orden: ['clerigo_oracion', 'clerigo_barrera'], variantes: { clerigo_oracion: ['clerigo_buff_atkfis', 'clerigo_buff_atkmag', 'clerigo_buff_deffis', 'clerigo_buff_defmag'] } },
+        atqLuz:    { color: '#fff3b0', orden: ['clerigo_photon'], variantes: {} }
+    },
+    NECROMANCER: {
+        legion:       { color: '#b18cff', orden: ['levantar_muerto', 'furia_necrotica'], variantes: { levantar_muerto: ['circulo_invocacion'] } },
+        atqOscuridad: { color: '#7a5fd6', orden: ['ataque_distancia', 'cosecha_osea'], variantes: {} }
+    },
+    CAZADOR: {
+        geminis:  { color: '#8ff0b0', orden: ['flechadoble'], variantes: {} },
+        artemisa: { color: '#a8d8a8', orden: ['lovo'], variantes: {} },
+        '1hit':   { color: '#ff5566', orden: ['tiroalacabeza'], variantes: { tiroalacabeza: ['flechapotente'] } },
+        apolo:    { color: '#7fd2ff', orden: ['debilidad'], variantes: { debilidad: ['toxico', 'sangrado'] } },
+        destreza: { color: '#b6f0c2', orden: ['sigilo', 'flechaperforante'], variantes: {} }
+    }
+};
+
 function htmlSeguroPanel(txt) {
     return String(txt == null ? '' : txt).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -11614,18 +11649,22 @@ function renderizarPanelSkillsFull() {
             });
         });
     } else {
-        especialidades.forEach((esp, i) => {
-            const nEsp = especialidades.length;
-            const x = 14;
-            const y = nEsp > 1 ? 16 + i * (68 / (nEsp - 1)) : 50;
-            const pos = [x, y];
-            if (i > 0) agregarLinea([x, nEsp > 1 ? 16 + (i - 1) * (68 / (nEsp - 1)) : 50], pos, '#9fc6ff', true);
+        // Líneas elementales por especialidad (estilo Mago): la ✧ es la raíz y las
+        // skills principales encadenan en línea. Las `variantes` se desprenden del
+        // nodo madre en una sub-línea inferior del mismo color atenuado.
+        const caminos = CAMINOS_CLASE[pClassName] || {};
+        const nEsp = especialidades.length;
+        const xRoot = 12;
+        const xSkills = [26, 40, 54, 68, 82];
+        const skillsUsadas = new Set();
+        const agregarRaizEsp = (esp, y) => {
             const nivel = nivelEspecialidadCliente(esp.stat);
+            const pos = [xRoot, y];
             const nodo = document.createElement('div');
             nodo.className = 'sf-node sf-esp-nodo';
             nodo.setAttribute('data-esp-stat', esp.stat);
-            nodo.setAttribute('data-pos', x + ',' + y);
-            nodo.style.left = x + '%';
+            nodo.setAttribute('data-pos', xRoot + ',' + y);
+            nodo.style.left = xRoot + '%';
             nodo.style.top = y + '%';
             const star = document.createElement('div');
             star.className = 'sf-star';
@@ -11650,23 +11689,60 @@ function renderizarPanelSkillsFull() {
                 mostrarTooltipEspecialidadFull(esp, pos, true);
             });
             mapa.appendChild(nodo);
+        };
+        const buscarSkill = (id) => (skillsDisponibles || []).find(s => s.id === id);
+
+        especialidades.forEach((esp, i) => {
+            const y = nEsp > 1 ? 14 + i * (72 / (nEsp - 1)) : 50;
+            agregarRaizEsp(esp, y);
+            const cfg = caminos[esp.stat];
+            if (!cfg) return;
+            const color = cfg.color;
+            const posPorSkill = {};
+            // Línea principal
+            let prev = [xRoot, y];
+            (cfg.orden || []).forEach((skillId, k) => {
+                const skill = buscarSkill(skillId);
+                if (!skill) return;
+                skillsUsadas.add(skillId);
+                const pos = [xSkills[k] || (82 + (k - 7) * 6), y];
+                posPorSkill[skillId] = pos;
+                agregarLinea(prev, pos, color, !estadoBloqueoSkill(skill).bloqueada);
+                agregarNodo(skill, pos, color);
+                prev = pos;
+            });
+            // Sub-líneas variantes: cuelgan del nodo madre hacia abajo
+            const variantes = cfg.variantes || {};
+            Object.keys(variantes).forEach(madreId => {
+                const madrePos = posPorSkill[madreId];
+                if (!madrePos) return;
+                const hijos = variantes[madreId];
+                let prevV = [madrePos[0], madrePos[1] + 2.6];
+                hijos.forEach((skillId, k) => {
+                    const skill = buscarSkill(skillId);
+                    if (!skill) return;
+                    skillsUsadas.add(skillId);
+                    const pos = [madrePos[0] + 8 + k * 12, madrePos[1] + 3.8];
+                    agregarLinea(prevV, pos, color, !estadoBloqueoSkill(skill).bloqueada);
+                    agregarNodo(skill, pos, color);
+                    prevV = pos;
+                });
+            });
         });
 
-        const lista = skillsDisponibles || [];
-        const color = '#9fc6ff';
-        const cols = Math.min(4, Math.max(1, lista.length));
-        const rows = Math.ceil(lista.length / cols);
-        const posiciones = lista.map((skill, i) => {
-            const col = i % cols, fila = Math.floor(i / cols);
-            const x = cols > 1 ? 34 + col * (56 / (cols - 1)) : 62;
-            const y = rows > 1 ? 20 + fila * (64 / (rows - 1)) : 52;
-            return [x, y];
-        });
-        lista.forEach((skill, i) => {
-            if (i > 0) agregarLinea(posiciones[i - 1], posiciones[i], color, !estadoBloqueoSkill(skill).bloqueada);
-            agregarNodo(skill, posiciones[i], color);
-        });
-        if (!lista.length) {
+        // Skills que no quedaron en ninguna línea: fila extra al pie del mapa.
+        const sueltas = (skillsDisponibles || []).filter(s => !skillsUsadas.has(s.id));
+        if (sueltas.length) {
+            const ySueltas = 94;
+            const cols = Math.min(6, sueltas.length);
+            sueltas.forEach((skill, i) => {
+                const col = i % cols, fila = Math.floor(i / cols);
+                const pos = [30 + col * (60 / Math.max(1, cols - 1)), ySueltas - fila * 7];
+                if (i > 0 && col > 0) agregarLinea([pos[0] - 60 / Math.max(1, cols - 1), pos[1]], pos, '#9fc6ff', !estadoBloqueoSkill(skill).bloqueada);
+                agregarNodo(skill, pos, '#9fc6ff');
+            });
+        }
+        if (!especialidades.length && !sueltas.length) {
             const vacio = document.createElement('div');
             vacio.textContent = 'No hay habilidades para esta clase';
             vacio.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:11px;color:#a99d80;';
