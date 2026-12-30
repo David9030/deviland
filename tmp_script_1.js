@@ -20857,8 +20857,7 @@ function lanzarAgujeroNegroEnPosicion(targetX, targetY) {
 // HECHIZOS OPENVFX — skills nuevas con VFX real y daño en área
 // ═══════════════════════════════════════════════════════════════
 const HECHIZOS_OPENVFX = {
-    cometa:         { efectos: ['cosmic.meteor'],                            colores: ['#ffb84d'], radio: 110, radioVfx: 850, elemento: 'fuego',     stat: 'atqFuego',      mana: 200, mult: 2.6, retardo: 900, colorCirculo: [0xffaa44, 0xff7722, 0xffcc66], duracion: 3200,
-        vfxParams: { size: 1.8, angle: 45, fallTime: 1.0, tailLength: 1.8, chunks: 36, shockwave: 3.4, craterHeat: 2, smoke: 38 } },
+    cometa:         { efectos: [],                                             colores: ['#ffb84d'], customVfx: 'cometa_celeste', radio: 110, elemento: 'fuego', stat: 'atqFuego',      mana: 200, mult: 2.6, retardo: 900, colorCirculo: [0xffaa44, 0xff7722, 0xffcc66], duracion: 3200 },
     rayo_orbital:   { efectos: ['beam.sky-beam'],                            colores: ['#7fd4ff'], radio: 110, elemento: 'rayo',      stat: 'atqRayo',       mana: 180, mult: 2.6, retardo: 700, colorCirculo: [0x66ccff, 0x3399ff, 0xaaddff], duracion: 2200 },
     granizada:      { efectos: ['ice.shard-volley', 'ice.frost-spread'],      colores: ['#bfe8ff'], radio: 130, elemento: 'hielo',     stat: 'atqAgua',       mana: 160, mult: 2.2, retardo: 500, colorCirculo: [0x99ddff, 0x55aaff, 0xccf0ff], duracion: 2800 },
     lluvia_rocas:   { efectos: ['earth.rockfall'],                           colores: ['#caa46a'], radio: 120, elemento: 'tierra',    stat: 'atqTierra',     mana: 160, mult: 2.4, retardo: 800, colorCirculo: [0xd8b06a, 0xa87f4a, 0xe8d0a0], duracion: 2600 },
@@ -20873,9 +20872,133 @@ const HECHIZOS_VFX_INSTANTANEOS = {
     pulso_umbrio:    { efectos: ['summon.magic-circle'], colores: ['#9800ff'], radio: 90, duracion: 2200 }
 };
 
+// ═══ COMETA CELESTE: orbe brillante que cae en diagonal desde el cielo ═══
+// Aparece GRANDE arriba (cuerpo lejano) y se achica al acercarse al suelo (profundidad).
+// Estela sutil de brasas, como lluvia de fuego. Llega justo cuando llega el daño (retardo ~900ms).
+function reproducirCometaCeleste(x, y, opts) {
+    opts = opts || {};
+    if (pestanaOculta) return;
+    const escena = opts.escena || escenaCombateActual();
+    if (!escena) return;
+
+    // Textura radial: nucleo blanco-caliente -> dorado -> naranja -> transparente
+    const TEX = 'cometa_celeste_tex';
+    if (!escena.textures.exists(TEX)) {
+        const S = 128;
+        const canvas = escena.textures.createCanvas(TEX, S, S);
+        const ctx = canvas.context || (typeof canvas.getContext === 'function' ? canvas.getContext() : null);
+        if (ctx) {
+            const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+            g.addColorStop(0.00, 'rgba(255,255,240,1)');
+            g.addColorStop(0.18, 'rgba(255,230,160,0.95)');
+            g.addColorStop(0.38, 'rgba(255,170,70,0.55)');
+            g.addColorStop(0.65, 'rgba(255,110,30,0.18)');
+            g.addColorStop(1.00, 'rgba(255,80,20,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, S, S);
+            canvas.refresh();
+        }
+    }
+
+    // Punto de entrada: arriba-izquierda, fuera de la vista de camara
+    const cam = escena.cameras.main;
+    const bordeSuperior = cam.worldView ? cam.worldView.y : cam.scrollY;
+    const duracionCaida = 900;
+    const startY = Math.min(bordeSuperior - 160, y - 560);
+    const startX = x - 300;
+
+    const cometa = escena.add.image(startX, startY, TEX);
+    cometa.setDepth(99999);
+    cometa.setBlendMode(Phaser.BlendModes.ADD);
+
+    // Halo tenue extra para que lea como cuerpo celeste brillante
+    const halo = escena.add.image(startX, startY, TEX);
+    halo.setDepth(99998);
+    halo.setBlendMode(Phaser.BlendModes.ADD);
+    halo.setAlpha(0.35);
+    halo.setTint(0xff8844);
+
+    // Estela sutil: pocas brasas, espaciadas (lluvia de fuego suave)
+    const emisorEstela = escena.add.particles(0, 0, TEX, {
+        speedX: { min: -25, max: 25 },
+        speedY: { min: -25, max: 25 },
+        scale: { start: 0.28, end: 0 },
+        alpha: { start: 0.5, end: 0 },
+        tint: [0xffcc66, 0xff9944, 0xffdd88],
+        lifespan: { min: 380, max: 620 },
+        frequency: 55,
+        quantity: 1,
+        blendMode: 'ADD'
+    });
+    emisorEstela.setDepth(99997);
+    emisorEstela.startFollow(cometa);
+
+    const escalaInicio = 3.1;   // grande en el cielo
+    const escalaFinal = 0.95;   // pequeno al tocar el suelo
+    let destello = null;
+
+    escena.tweens.add({
+        targets: cometa,
+        x: x,
+        y: y,
+        duration: duracionCaida,
+        ease: 'Quad.easeIn',
+        onUpdate: () => {
+            const progreso = Math.min(1, Math.max(0,
+                Phaser.Math.Distance.Between(startX, startY, cometa.x, cometa.y) /
+                Phaser.Math.Distance.Between(startX, startY, x, y)));
+            const esc = escalaInicio + (escalaFinal - escalaInicio) * progreso;
+            cometa.setScale(esc);
+            halo.setPosition(cometa.x, cometa.y);
+            halo.setScale(esc * 1.7);
+            halo.setAlpha(0.35 * (1 - progreso * 0.5));
+        },
+        onComplete: () => {
+            emisorEstela.stop();
+            escena.time.delayedCall(600, () => { if (emisorEstela.active) emisorEstela.destroy(); });
+            if (cometa.active) cometa.destroy();
+            if (halo.active) halo.destroy();
+
+            // Destello de impacto sutil + unas pocas brasas
+            destello = escena.add.image(x, y, TEX);
+            destello.setDepth(99999);
+            destello.setBlendMode(Phaser.BlendModes.ADD);
+            destello.setScale(1.2);
+            destello.setAlpha(0.9);
+            escena.tweens.add({
+                targets: destello,
+                scale: 3.4,
+                alpha: 0,
+                duration: 320,
+                ease: 'Cubic.easeOut',
+                onComplete: () => { if (destello.active) destello.destroy(); }
+            });
+            if (escena.textures.exists('particula_estela_meteoro')) {
+                const burst = escena.add.particles(x, y, 'particula_estela_meteoro', {
+                    speed: { min: 40, max: 160 },
+                    angle: { min: 200, max: 340 },
+                    scale: { start: 0.9, end: 0 },
+                    alpha: { start: 0.8, end: 0 },
+                    tint: [0xffcc66, 0xff8844, 0xffeeaa],
+                    lifespan: { min: 300, max: 650 },
+                    quantity: 10,
+                    frequency: -1,
+                    blendMode: 'ADD'
+                });
+                burst.setDepth(99997);
+                escena.time.delayedCall(900, () => { if (burst.active) burst.destroy(); });
+            }
+        }
+    });
+}
+
 // Reproduce uno o varios efectos OpenVFX en coordenadas de mundo.
 function reproducirHechizoOpenVfx(cfg, x, y, opts) {
     opts = opts || {};
+    if (cfg && cfg.customVfx === 'cometa_celeste') {
+        reproducirCometaCeleste(x, y, opts);
+        return;
+    }
     const host = window._openVfxHost;
     if (!host || !host.vfx || typeof host.vfx.play !== 'function') return;
     const handles = [];

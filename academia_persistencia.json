@@ -1765,7 +1765,7 @@
       "defMag": 0
     },
     "level": 36,
-    "exp": 8754,
+    "exp": 8954,
     "stats": {
       "fuerza": 10,
       "defensaFisica": 10,
@@ -1818,7 +1818,7 @@
     },
     "magiaElegida": "fuego",
     "honor": 0,
-    "esqueletosMatados": 152,
+    "esqueletosMatados": 156,
     "clase": "MAGO",
     "poder": 3178
   }
