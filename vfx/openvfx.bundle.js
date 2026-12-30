@@ -1,5 +1,6 @@
+"use strict";
 (() => {
-  // vfx/core/types.js
+  // core/types.ts
   var ROLES = ["core", "primary", "secondary", "accent", "dark", "light", "good", "bad", "gold", "ink"];
   var MARK_SHAPES = ["disc", "glow", "ring", "square", "diamond", "streak", "star", "triangle", "smoke", "petal", "drop", "cross"];
   var SOUND_NAMES = [
@@ -123,7 +124,7 @@
     "object"
   ]);
 
-  // vfx/core/field-paths.js
+  // core/field-paths.ts
   var FIELD_PATH_NAMES = ["debris", "sparks", "vortex", "fountain", "swarm", "flutter", "spiral-rise", "splash-crown", "orbit-shell", "drift"];
   function pathComponent(bytes, j, k) {
     return (bytes[j + k] + (bytes[j + 3] >> 2 * k & 3) * 256 - 512) / 192;
@@ -137,10 +138,10 @@
     return a + (b - a) * (f - col);
   }
 
-  // vfx/core/context.js
+  // core/context.ts
   var PART_ROLES = ["physical", "light", "cue", "ornament"];
 
-  // vfx/core/curve.js
+  // core/curve.ts
   var clamp01 = (x) => x > 0 ? x < 1 ? x : 1 : 0;
   var lerp = (a, b, t) => a + (b - a) * t;
   var TAU = 6.283185307179586;
@@ -159,13 +160,11 @@
     smooth: (u) => u * u * (3 - 2 * u)
   };
   function at(c, u, fallback = 1) {
-    if (c === void 0)
-      return fallback;
+    if (c === void 0) return fallback;
     return typeof c === "number" ? c : c(clamp01(u));
   }
   function pick(r, t, fallback = 0) {
-    if (r === void 0)
-      return fallback;
+    if (r === void 0) return fallback;
     return typeof r === "number" ? r : r[0] + (r[1] - r[0]) * t;
   }
   function maxOf(r) {
@@ -177,15 +176,12 @@
   function keys(...points) {
     return (u) => {
       const first = points[0];
-      if (!first)
-        return 0;
-      if (u <= first[0])
-        return first[1];
+      if (!first) return 0;
+      if (u <= first[0]) return first[1];
       for (let i = 1; i < points.length; i += 1) {
         const a = points[i - 1];
         const b = points[i];
-        if (a && b && u <= b[0])
-          return lerp(a[1], b[1], (u - a[0]) / Math.max(1e-6, b[0] - a[0]));
+        if (a && b && u <= b[0]) return lerp(a[1], b[1], (u - a[0]) / Math.max(1e-6, b[0] - a[0]));
       }
       const last = points[points.length - 1];
       return last ? last[1] : 0;
@@ -198,10 +194,8 @@
     const p = clamp01(peak);
     return (u) => {
       const x = clamp01(u);
-      if (x < p)
-        return p > 0 ? ease.out(x / p) : 0;
-      if (p >= 1 || x <= 0 && p <= 0)
-        return 0;
+      if (x < p) return p > 0 ? ease.out(x / p) : 0;
+      if (p >= 1 || x <= 0 && p <= 0) return 0;
       return ease.out((1 - x) / (1 - p));
     };
   }
@@ -223,7 +217,7 @@
     return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
   }
 
-  // vfx/core/style.js
+  // core/style.ts
   var num = (v) => typeof v === "number" && Number.isFinite(v);
   var clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   var hold = clamp;
@@ -237,8 +231,7 @@
     for (let i = list.length - 1; i >= 0; i--) {
       const r = list[i]?.repeat;
       const count2 = typeof r === "number" ? r : r?.count;
-      if (!num(count2))
-        continue;
+      if (!num(count2)) continue;
       const { offset, delay } = typeof r === "object" && r ? r : {};
       return {
         count: hold(Math.floor(count2), 1, 32),
@@ -250,14 +243,12 @@
   }
   function variantNames(s) {
     const v = s?.variant;
-    if (typeof v === "string")
-      return v === "" ? [] : [v];
+    if (typeof v === "string") return v === "" ? [] : [v];
     return Array.isArray(v) ? v.filter((name) => typeof name === "string" && name !== "") : [];
   }
   function variantAt(list) {
     for (let i = list.length - 1; i >= 0; i -= 1) {
-      if (variantNames(list[i]).length > 0)
-        return i;
+      if (variantNames(list[i]).length > 0) return i;
     }
     return -1;
   }
@@ -334,10 +325,8 @@
     let parts = null;
     let params;
     for (const s of list) {
-      if (!s)
-        continue;
-      if (s.depthLayout === false)
-        depthLayout = false;
+      if (!s) continue;
+      if (s.depthLayout === false) depthLayout = false;
       const hasRadiusPx = num(s.radiusPx) && s.radiusPx > 0;
       const hasRadius = num(s.radius) && s.radius > 0;
       if (hasRadiusPx || hasRadius) {
@@ -345,121 +334,73 @@
         radiusPx = hasRadiusPx ? s.radiusPx : null;
         radius = hasRadius ? s.radius : null;
       }
-      if (num(s.scale) && s.scale > 0)
-        scale *= s.scale;
-      if (num(s.intensity))
-        intensity *= Math.max(0, s.intensity);
-      if (num(s.level))
-        level = hold(s.level, 0, 1);
-      if (num(s.speed))
-        speed *= Math.max(0, s.speed);
-      if (num(s.opacity))
-        opacity *= Math.max(0, s.opacity);
-      if (num(s.glow))
-        glow2 *= Math.max(0, s.glow);
-      if (num(s.density))
-        density *= Math.max(0, s.density);
-      if (num(s.particleSize))
-        particleSize *= Math.max(0, s.particleSize);
-      if (num(s.gravity))
-        gravity *= s.gravity;
-      if (num(s.volume))
-        volume *= Math.max(0, s.volume);
-      if (num(s.pitch))
-        pitch *= Math.max(0, s.pitch);
-      if (num(s.shake))
-        shake *= Math.max(0, s.shake);
-      if (num(s.zoom))
-        zoom *= Math.max(0, s.zoom);
-      if (num(s.hitstop))
-        hitstop *= Math.max(0, s.hitstop);
-      if (num(s.light))
-        light *= Math.max(0, s.light);
-      if (num(s.flash))
-        flash *= Math.max(0, s.flash);
-      if (num(s.flashMax))
-        flashMax = hold(s.flashMax, 0, 1);
-      if (num(s.saturation))
-        saturation *= Math.max(0, s.saturation);
-      if (num(s.brightness))
-        brightness *= Math.max(0, s.brightness);
-      if (num(s.hue))
-        hue += s.hue;
-      if (num(s.wind))
-        wind2 = s.wind;
-      if (num(s.spin))
-        spin = s.spin;
-      if (num(s.order))
-        order = s.order;
-      if (num(s.delay))
-        delay = playDelay(s.delay);
-      if (typeof s.reverse === "boolean")
-        reverse = s.reverse;
-      if (typeof s.mirror === "boolean" || s.mirror === "x")
-        mirror = s.mirror;
-      if (typeof s.reduced === "boolean")
-        reduced = s.reduced;
-      if (num(s.lift))
-        lift = s.lift;
-      if (num(s.jitter))
-        jitter = hold(s.jitter, 0, 1);
-      if (num(s.edge))
-        edge = hold(s.edge, 0, 1);
-      if (num(s.outline))
-        outline = hold(s.outline, 0, 0.5);
-      if (num(s.pixel))
-        pixel = hold(s.pixel, 0, 16);
-      if (num(s.fps))
-        fps = hold(s.fps, 0, 120);
-      if (num(s.chunk))
-        chunk = hold(s.chunk, 0.25, 4);
-      if (num(s.solid))
-        solid = hold(s.solid, 0, 1);
-      if (s.backdrop === "dark" || s.backdrop === "light" || s.backdrop === "auto")
-        backdrop = s.backdrop;
-      if (isTheme(s.theme))
-        theme = s.theme;
-      if (isBlend(s.blend))
-        blend = s.blend;
-      if (s.floor === null)
-        floor = null;
+      if (num(s.scale) && s.scale > 0) scale *= s.scale;
+      if (num(s.intensity)) intensity *= Math.max(0, s.intensity);
+      if (num(s.level)) level = hold(s.level, 0, 1);
+      if (num(s.speed)) speed *= Math.max(0, s.speed);
+      if (num(s.opacity)) opacity *= Math.max(0, s.opacity);
+      if (num(s.glow)) glow2 *= Math.max(0, s.glow);
+      if (num(s.density)) density *= Math.max(0, s.density);
+      if (num(s.particleSize)) particleSize *= Math.max(0, s.particleSize);
+      if (num(s.gravity)) gravity *= s.gravity;
+      if (num(s.volume)) volume *= Math.max(0, s.volume);
+      if (num(s.pitch)) pitch *= Math.max(0, s.pitch);
+      if (num(s.shake)) shake *= Math.max(0, s.shake);
+      if (num(s.zoom)) zoom *= Math.max(0, s.zoom);
+      if (num(s.hitstop)) hitstop *= Math.max(0, s.hitstop);
+      if (num(s.light)) light *= Math.max(0, s.light);
+      if (num(s.flash)) flash *= Math.max(0, s.flash);
+      if (num(s.flashMax)) flashMax = hold(s.flashMax, 0, 1);
+      if (num(s.saturation)) saturation *= Math.max(0, s.saturation);
+      if (num(s.brightness)) brightness *= Math.max(0, s.brightness);
+      if (num(s.hue)) hue += s.hue;
+      if (num(s.wind)) wind2 = s.wind;
+      if (num(s.spin)) spin = s.spin;
+      if (num(s.order)) order = s.order;
+      if (num(s.delay)) delay = playDelay(s.delay);
+      if (typeof s.reverse === "boolean") reverse = s.reverse;
+      if (typeof s.mirror === "boolean" || s.mirror === "x") mirror = s.mirror;
+      if (typeof s.reduced === "boolean") reduced = s.reduced;
+      if (num(s.lift)) lift = s.lift;
+      if (num(s.jitter)) jitter = hold(s.jitter, 0, 1);
+      if (num(s.edge)) edge = hold(s.edge, 0, 1);
+      if (num(s.outline)) outline = hold(s.outline, 0, 0.5);
+      if (num(s.pixel)) pixel = hold(s.pixel, 0, 16);
+      if (num(s.fps)) fps = hold(s.fps, 0, 120);
+      if (num(s.chunk)) chunk = hold(s.chunk, 0.25, 4);
+      if (num(s.solid)) solid = hold(s.solid, 0, 1);
+      if (s.backdrop === "dark" || s.backdrop === "light" || s.backdrop === "auto") backdrop = s.backdrop;
+      if (isTheme(s.theme)) theme = s.theme;
+      if (isBlend(s.blend)) blend = s.blend;
+      if (s.floor === null) floor = null;
       else if (s.floor && typeof s.floor === "object" && num(s.floor.y)) {
         floor = { y: s.floor.y, bounce: hold(num(s.floor.bounce) ? s.floor.bounce : 0.45, 0, 1), friction: hold(num(s.floor.friction) ? s.floor.friction : 0.35, 0, 1) };
       }
-      if (s.clip === null)
-        clip = null;
-      else if (isClip(s.clip))
-        clip = s.clip;
+      if (s.clip === null) clip = null;
+      else if (isClip(s.clip)) clip = s.clip;
       if (s.font && typeof s.font === "object") {
         const f = { ...font ?? {} };
-        if (typeof s.font.family === "string" && s.font.family !== "")
-          f.family = s.font.family;
-        if (num(s.font.weight))
-          f.weight = hold(s.font.weight, 100, 900);
-        if (num(s.font.outline))
-          f.outline = hold(s.font.outline, 0, 1);
+        if (typeof s.font.family === "string" && s.font.family !== "") f.family = s.font.family;
+        if (num(s.font.weight)) f.weight = hold(s.font.weight, 100, 900);
+        if (num(s.font.outline)) f.outline = hold(s.font.outline, 0, 1);
         font = f;
       }
-      if (isColors(s.colors))
-        (colors ??= []).push(s.colors);
+      if (isColors(s.colors)) (colors ??= []).push(s.colors);
       if (s.shapes && typeof s.shapes === "object") {
         for (const kind of Object.keys(s.shapes)) {
           const to = s.shapes[kind];
           if (isPicture(to)) {
             (pictures ??= {})[kind] = to;
-            if (shapes)
-              delete shapes[kind];
+            if (shapes) delete shapes[kind];
           } else if (isMark(to)) {
             (shapes ??= {})[kind] = to;
-            if (pictures)
-              delete pictures[kind];
+            if (pictures) delete pictures[kind];
           }
         }
       }
       if (s.params && typeof s.params === "object") {
         for (const [k, v] of Object.entries(s.params)) {
-          if (num(v))
-            (params ??= {})[k] = v;
+          if (num(v)) (params ??= {})[k] = v;
         }
       }
       if (pair(s.stretch) && s.stretch[0] > 0 && s.stretch[1] > 0) {
@@ -470,71 +411,50 @@
       } else if (s.sounds && typeof s.sounds === "object") {
         for (const from of Object.keys(s.sounds)) {
           const to = s.sounds[from];
-          if (!SOUND_NAMES.includes(from))
-            continue;
+          if (!SOUND_NAMES.includes(from)) continue;
           const named = typeof to === "string" && SOUND_NAMES.includes(to);
           const asset = typeof to === "object" && to !== null && (typeof to.url === "string" || to.buffer != null);
-          if (to === false || named || asset || typeof to === "function")
-            (sounds ??= {})[from] = to;
+          if (to === false || named || asset || typeof to === "function") (sounds ??= {})[from] = to;
         }
       }
       if (s.parts && typeof s.parts === "object") {
         parts ??= {};
         for (const name of Object.keys(s.parts)) {
           const from = s.parts[name];
-          if (!from || typeof from !== "object")
-            continue;
+          if (!from || typeof from !== "object") continue;
           const to = parts[name] ??= newPart();
-          if (from.depthLayout === false)
-            to.depthLayout = false;
-          if (from.particles3d === false)
-            to.particles3d = false;
-          if (from.volumetric === false)
-            to.volumetric = false;
-          if (typeof from.off === "boolean")
-            to.off = from.off;
-          if (num(from.size))
-            to.size *= Math.max(0, from.size);
-          if (num(from.opacity))
-            to.opacity *= Math.max(0, from.opacity);
-          if (num(from.glow))
-            to.glow *= Math.max(0, from.glow);
-          if (num(from.density))
-            to.density *= Math.max(0, from.density);
-          if (num(from.hue))
-            to.hue += from.hue;
-          if (num(from.saturation))
-            to.saturation *= Math.max(0, from.saturation);
-          if (num(from.brightness))
-            to.brightness *= Math.max(0, from.brightness);
-          if (num(from.delay))
-            to.delay += from.delay;
-          if (num(from.speed))
-            to.speed *= Math.max(0, from.speed);
+          if (from.depthLayout === false) to.depthLayout = false;
+          if (from.particles3d === false) to.particles3d = false;
+          if (from.volumetric === false) to.volumetric = false;
+          if (typeof from.off === "boolean") to.off = from.off;
+          if (num(from.size)) to.size *= Math.max(0, from.size);
+          if (num(from.opacity)) to.opacity *= Math.max(0, from.opacity);
+          if (num(from.glow)) to.glow *= Math.max(0, from.glow);
+          if (num(from.density)) to.density *= Math.max(0, from.density);
+          if (num(from.hue)) to.hue += from.hue;
+          if (num(from.saturation)) to.saturation *= Math.max(0, from.saturation);
+          if (num(from.brightness)) to.brightness *= Math.max(0, from.brightness);
+          if (num(from.delay)) to.delay += from.delay;
+          if (num(from.speed)) to.speed *= Math.max(0, from.speed);
           if (pair(from.offset)) {
             to.dx += from.offset[0];
             to.dy += from.offset[1];
           }
-          if (num(from.rotation))
-            to.rot += from.rotation;
+          if (num(from.rotation)) to.rot += from.rotation;
           if (pair(from.stretch) && from.stretch[0] > 0 && from.stretch[1] > 0) {
             to.sx *= from.stretch[0];
             to.sy *= from.stretch[1];
           }
-          if (isMark(from.sprite) || isPicture(from.sprite))
-            to.sprite = from.sprite;
-          if (isBlend(from.blend))
-            to.blend = from.blend;
-          if (isColors(from.colors))
-            to.colors.push(from.colors);
+          if (isMark(from.sprite) || isPicture(from.sprite)) to.sprite = from.sprite;
+          if (isBlend(from.blend)) to.blend = from.blend;
+          if (isColors(from.colors)) to.colors.push(from.colors);
         }
       }
     }
     if (parts) {
       for (const name of Object.keys(parts)) {
         const p = parts[name];
-        if (!p)
-          continue;
+        if (!p) continue;
         p.size = hold(p.size, 0, 8);
         p.opacity = hold(p.opacity, 0, 1);
         p.glow = hold(p.glow, 0, 4);
@@ -547,8 +467,7 @@
         p.sy = hold(p.sy, 0.1, 10);
       }
     }
-    if (level !== void 0)
-      intensity *= 0.25 + 0.75 * level;
+    if (level !== void 0) intensity *= 0.25 + 0.75 * level;
     const repeat = repeatOf(list);
     return {
       ...reverse && { reverse },
@@ -609,27 +528,23 @@
     return typeof c === "string" || typeof c === "number" || Array.isArray(c) || typeof c === "object" && c !== null;
   }
   function isClip(c) {
-    if (typeof c !== "object" || c === null)
-      return false;
+    if (typeof c !== "object" || c === null) return false;
     const k = c;
     const box = Array.isArray(k.box) && k.box.length >= 4 && k.box.every(num) && (k.box[2] ?? 0) > 0 && (k.box[3] ?? 0) > 0;
     const circle = Array.isArray(k.circle) && k.circle.length >= 3 && k.circle.every(num) && (k.circle[2] ?? 0) > 0;
     return box || circle;
   }
   function isTheme(t) {
-    if (typeof t !== "object" || t === null)
-      return false;
+    if (typeof t !== "object" || t === null) return false;
     const th = t;
     return typeof th.roles === "object" && th.roles !== null && typeof th.sprites === "object" && th.sprites !== null && num(th.edge) && num(th.outline) && num(th.glow) && num(th.fps) && num(th.pixel) && num(th.chunk) && typeof th.sound === "object" && th.sound !== null && typeof th.font === "object" && th.font !== null;
   }
   function parseColor(value) {
     if (typeof value === "number") {
-      if (!Number.isInteger(value) || value < 0 || value > 16777215)
-        return null;
+      if (!Number.isInteger(value) || value < 0 || value > 16777215) return null;
       return [(value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255];
     }
-    if (typeof value !== "string")
-      return null;
+    if (typeof value !== "string") return null;
     const text = value.trim();
     const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text);
     if (m && m[1]) {
@@ -642,8 +557,7 @@
       const r = Number(f[1]);
       const g = Number(f[2]);
       const b = Number(f[3]);
-      if (r <= 255 && g <= 255 && b <= 255)
-        return [r / 255, g / 255, b / 255];
+      if (r <= 255 && g <= 255 && b <= 255) return [r / 255, g / 255, b / 255];
     }
     return null;
   }
@@ -652,8 +566,7 @@
     const min = Math.min(c[0], c[1], c[2]);
     const l = (max + min) / 2;
     const d = max - min;
-    if (d < 1e-6)
-      return [0, 0, l];
+    if (d < 1e-6) return [0, 0, l];
     const s = d / (1 - Math.abs(2 * l - 1));
     const h = max === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : max === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
     return [h / 6, Math.min(1, s), l];
@@ -672,33 +585,26 @@
   var MAIN_ROLES = ["primary", "good", "bad", "gold"];
   var LIST_SLOTS = ["primary", "secondary", "accent", "core"];
   function slotsOf(painted2) {
-    if (!painted2)
-      return void 0;
+    if (!painted2) return void 0;
     const slots = MAIN_ROLES.some((r) => painted2.has(r)) ? ["primary"] : [];
-    for (const r of ["secondary", "accent", "core"])
-      if (painted2.has(r))
-        slots.push(r);
+    for (const r of ["secondary", "accent", "core"]) if (painted2.has(r)) slots.push(r);
     return slots.length > 0 ? slots : void 0;
   }
   function rampOf(colors) {
-    if (!Array.isArray(colors) || colors.length === 0)
-      return null;
+    if (!Array.isArray(colors) || colors.length === 0) return null;
     const out = [];
     for (const stop of colors) {
-      if (typeof stop !== "object" || stop === null || !("color" in stop))
-        return null;
+      if (typeof stop !== "object" || stop === null || !("color" in stop)) return null;
       const s = stop;
       const rgb = parseColor(s.color);
-      if (rgb && num(s.at))
-        out.push({ at: hold(s.at, 0, 1), rgb });
+      if (rgb && num(s.at)) out.push({ at: hold(s.at, 0, 1), rgb });
     }
     return out.length > 0 ? out.sort((a, b) => a.at - b.at) : null;
   }
   function rampAt(ramp2, u, out) {
     const first = ramp2[0];
     const last = ramp2[ramp2.length - 1];
-    if (!first || !last)
-      return;
+    if (!first || !last) return;
     if (u <= first.at) {
       out[0] = first.rgb[0];
       out[1] = first.rgb[1];
@@ -712,8 +618,7 @@
       return;
     }
     let i = 1;
-    while (i < ramp2.length - 1 && (ramp2[i]?.at ?? 1) < u)
-      i += 1;
+    while (i < ramp2.length - 1 && (ramp2[i]?.at ?? 1) < u) i += 1;
     const a = ramp2[i - 1] ?? first;
     const b = ramp2[i] ?? last;
     const t = b.at > a.at ? (u - a.at) / (b.at - a.at) : 0;
@@ -758,18 +663,15 @@
     let hi = 0.4;
     for (let i = 0; i < 14; i += 1) {
       const mid = (lo + hi) / 2;
-      if (shown(linearOf(L, mid, h)))
-        lo = mid;
-      else
-        hi = mid;
+      if (shown(linearOf(L, mid, h))) lo = mid;
+      else hi = mid;
     }
     return lo;
   }
   function rgbOf(c) {
     const L = hold(c[0], 0, 1);
     let C = Math.max(0, c[1]);
-    if (!shown(linearOf(L, C, c[2])))
-      C = maxChroma(L, c[2]);
+    if (!shown(linearOf(L, C, c[2]))) C = maxChroma(L, c[2]);
     const lin = linearOf(L, C, c[2]);
     return [toScreen(hold(lin[0], 0, 1)), toScreen(hold(lin[1], 0, 1)), toScreen(hold(lin[2], 0, 1))];
   }
@@ -783,8 +685,7 @@
     let L = c[0];
     for (let i = 0; i < 100; i += 1) {
       const rgb = rgbOf([L, c[1], c[2]]);
-      if (contrast(rgb, bg) >= need2 && gap(rgb, bg) >= 32)
-        break;
+      if (contrast(rgb, bg) >= need2 && gap(rgb, bg) >= 32) break;
       L = hold(L + (over === "dark" ? 0.01 : -0.01), 0, 1);
     }
     return [L, c[1], c[2]];
@@ -819,8 +720,7 @@
   };
   var GREY = 0.012;
   function deepen(c, most, need2) {
-    if (c[1] < GREY)
-      return standOut([Math.min(c[0], most), c[1], c[2]], "light", need2);
+    if (c[1] < GREY) return standOut([Math.min(c[0], most), c[1], c[2]], "light", need2);
     const yellow = olive(c[2]);
     const h = !yellow ? c[2] : c[2] < 105 ? c[2] - 0.6 * (c[2] - 70) : c[2] + 0.7 * (148 - c[2]);
     const L = Math.min(c[0], yellow && h < 105 ? Math.max(most, 0.72) : most);
@@ -844,8 +744,7 @@
     const ramp2 = given && onLight ? rampOnLight(given, drawn) : given;
     if (ramp2) {
       const main = rampRgb(ramp2, 0.5);
-      for (const role of MAIN_ROLES)
-        out[role] = main;
+      for (const role of MAIN_ROLES) out[role] = main;
       out.core = rampRgb(ramp2, 0);
       out.accent = rampRgb(ramp2, 0.25);
       out.secondary = rampRgb(ramp2, 1);
@@ -854,10 +753,8 @@
     if (typeof colors === "string" || typeof colors === "number" || Array.isArray(colors)) {
       const list = Array.isArray(colors) ? colors : [colors];
       const main = parseColor(list[0]);
-      if (!main)
-        return out;
-      for (const role of MAIN_ROLES)
-        out[role] = main;
+      if (!main) return out;
+      for (const role of MAIN_ROLES) out[role] = main;
       out.secondary = companion(main, -30 / 360, -0.08);
       out.accent = companion(main, 30 / 360, 0.1);
       out.core = toward(main, 1, 0.78);
@@ -871,8 +768,7 @@
       });
       if (onLight) {
         const deep = onPaper("primary", main, main, drawn);
-        for (const role of MAIN_ROLES)
-          out[role] = deep;
+        for (const role of MAIN_ROLES) out[role] = deep;
         const grey = lchOf(main)[1] < GREY;
         for (const role of ["secondary", "accent", "core"]) {
           const c = grey && !listed.has(role) ? rgbOf([lchOf(out[role])[0], 0, 0]) : out[role];
@@ -883,11 +779,9 @@
     }
     const named = colors;
     for (const role of Object.keys(named)) {
-      if (!Object.hasOwn(rgb, role))
-        continue;
+      if (!Object.hasOwn(rgb, role)) continue;
       const c = parseColor(named[role]);
-      if (c)
-        out[role] = c;
+      if (c) out[role] = c;
     }
     return out;
   }
@@ -897,9 +791,7 @@
   }
   function toned(rgb, hue, saturation, brightness) {
     const out = { ...rgb };
-    for (const role of Object.keys(rgb))
-      if (role !== "ink")
-        out[role] = tone(rgb[role], hue, saturation, brightness);
+    for (const role of Object.keys(rgb)) if (role !== "ink") out[role] = tone(rgb[role], hue, saturation, brightness);
     return out;
   }
   var paletteStyles = /* @__PURE__ */ new WeakMap();
@@ -919,19 +811,15 @@
         exact = /* @__PURE__ */ new Set([...exact ?? [], ...keys2.filter((key) => rgb[key] !== before[key])]);
       } else if (rgb.primary !== before.primary) {
         gain = 1;
-        if (exact)
-          exact = new Set([...exact].filter((key) => rgb[key] === before[key]));
+        if (exact) exact = new Set([...exact].filter((key) => rgb[key] === before[key]));
       }
       const r = rampOf(c);
-      if (r)
-        ramp2 = paper ? rampOnLight(r, drawn) : r;
-      else if ((typeof c !== "object" || Array.isArray(c)) && rgb.primary !== before.primary)
-        ramp2 = void 0;
+      if (r) ramp2 = paper ? rampOnLight(r, drawn) : r;
+      else if ((typeof c !== "object" || Array.isArray(c)) && rgb.primary !== before.primary) ramp2 = void 0;
     }
     if (hue !== 0 || saturation !== 1 || brightness !== 1) {
       rgb = toned(rgb, hue, saturation, brightness);
-      if (ramp2)
-        ramp2 = ramp2.map((s) => ({ at: s.at, rgb: tone(s.rgb, hue, saturation, brightness) }));
+      if (ramp2) ramp2 = ramp2.map((s) => ({ at: s.at, rgb: tone(s.rgb, hue, saturation, brightness) }));
     }
     if (rgb !== base.rgb && (exact?.size || gain * brightness !== 1)) {
       paletteStyles.set(rgb, { exact: exact ?? /* @__PURE__ */ new Set(), brightness: gain * brightness });
@@ -940,8 +828,7 @@
   }
   function styledTheme(game, st) {
     const t = st.theme ?? game;
-    if (st.edge === null && st.outline === null && st.pixel === null && st.fps === null && st.chunk === null && st.solid === null && !st.font)
-      return t;
+    if (st.edge === null && st.outline === null && st.pixel === null && st.fps === null && st.chunk === null && st.solid === null && !st.font) return t;
     return {
       ...t,
       edge: st.edge ?? t.edge,
@@ -957,8 +844,7 @@
   var glowGain = (baseGlow, mul, dark) => baseGlow > 0 ? Math.min(1, baseGlow * mul) : dark && mul > 1 ? Math.min(0.45, (mul - 1) * 1.5) : 0;
   function styledLook(base, st, floor = null, slots, paper = base.backdrop === "light") {
     const tones = st.hue !== 0 || st.saturation !== 1 || st.brightness !== 1;
-    if (st.colors.length === 0 && !tones && st.glow === 1 && !st.shapes && !st.pictures && st.lift === null && st.jitter === null && st.gravity === 1 && st.wind === 0 && !st.blend && !floor)
-      return base;
+    if (st.colors.length === 0 && !tones && st.glow === 1 && !st.shapes && !st.pictures && st.lift === null && st.jitter === null && st.gravity === 1 && st.wind === 0 && !st.blend && !floor) return base;
     const { rgb, ramp: ramp2 } = painted(base, st.colors, st.hue, st.saturation, st.brightness, slots, paper);
     const look = {
       // Glow is the share of a mark drawn as added light, so it tops out at 1.
@@ -971,42 +857,29 @@
       gravity: base.gravity * st.gravity,
       wind: base.wind + st.wind
     };
-    if (ramp2)
-      look.ramp = ramp2;
-    else
-      delete look.ramp;
-    if (wholeRecolour(st.colors))
-      look.recoloured = true;
-    if (st.blend)
-      look.blend = st.blend;
-    if (st.pictures)
-      look.pictures = { ...base.pictures ?? {}, ...st.pictures };
-    if (floor)
-      look.floor = floor;
+    if (ramp2) look.ramp = ramp2;
+    else delete look.ramp;
+    if (wholeRecolour(st.colors)) look.recoloured = true;
+    if (st.blend) look.blend = st.blend;
+    if (st.pictures) look.pictures = { ...base.pictures ?? {}, ...st.pictures };
+    if (floor) look.floor = floor;
     return look;
   }
   function partLook(look, part, slots, paper = look.backdrop === "light") {
-    if (!part)
-      return look;
+    if (!part) return look;
     const tones = part.hue !== 0 || part.saturation !== 1 || part.brightness !== 1;
-    if (part.colors.length === 0 && !tones && part.glow === 1 && !part.blend && !part.sprite)
-      return look;
+    if (part.colors.length === 0 && !tones && part.glow === 1 && !part.blend && !part.sprite) return look;
     const { rgb, ramp: ramp2 } = painted(look, part.colors, part.hue, part.saturation, part.brightness, slots, paper);
     const out = { ...look, rgb, glow: glowGain(look.glow, part.glow, look.backdrop === "dark") };
-    if (ramp2)
-      out.ramp = ramp2;
-    else
-      delete out.ramp;
-    if (wholeRecolour(part.colors))
-      out.recoloured = true;
-    if (part.blend)
-      out.blend = part.blend;
-    if (part.sprite)
-      out.mark = part.sprite;
+    if (ramp2) out.ramp = ramp2;
+    else delete out.ramp;
+    if (wholeRecolour(part.colors)) out.recoloured = true;
+    if (part.blend) out.blend = part.blend;
+    if (part.sprite) out.mark = part.sprite;
     return out;
   }
 
-  // vfx/core/materials.js
+  // core/materials.ts
   var heat = ["core", "accent", "primary", "secondary", "dark"];
   var depth = ["core", "primary", "accent", "secondary", "dark"];
   var thinning = ["dark", "secondary", "primary", "accent", "core"];
@@ -1096,12 +969,17 @@
       why: "A wet glint gives way to a darkening stain."
     }
   };
+  function materialPaint(material, start = "tail") {
+    const roles = [...MATERIALS[material].order];
+    if (material === "embers") roles.splice(3, 0, "secondary");
+    if (start === "head") roles.reverse();
+    return Object.defineProperties(roles, { material: { value: material }, start: { value: start } });
+  }
   function invertMaterial(look, material) {
     return look.backdrop === "light" && MATERIALS[material].onLight === "invert" && drawnOf(look) !== "inked";
   }
   function materialLook(look, material, highlight = false) {
-    if (look.ramp)
-      return look;
+    if (look.ramp) return look;
     const law = MATERIALS[material];
     const inverse = invertMaterial(look, material);
     const rgb = { ...look.rgb };
@@ -1112,8 +990,7 @@
     const main = lchOf(rgb.primary);
     const levels = inverse ? [0.4, 0.5, 0.6, 0.7, 0.8] : [0.93, 0.82, 0.7, 0.54, 0.32];
     for (const [i, role] of law.order.entries()) {
-      if (style?.exact.has(role))
-        continue;
+      if (style?.exact.has(role)) continue;
       const rank2 = law.bright === "start" ? i : 4 - i;
       const end = role === "dark" || role === "ink" || role === "light";
       const source = look.recoloured && end ? look.rgb[role === "light" ? "core" : "secondary"] : look.rgb[role];
@@ -1123,8 +1000,7 @@
       const lightness = gain <= 1 ? base * gain : 1 - (1 - base) / gain;
       let chroma = C;
       if (!look.recoloured) {
-        if (soot)
-          chroma = Math.min(C, 0.035);
+        if (soot) chroma = Math.min(C, 0.035);
         if (thermal && (role === "core" || role === "accent") && Math.cos((h - main[2]) * Math.PI / 180) < 0) {
           chroma = Math.min(C, 0.025);
         }
@@ -1139,13 +1015,11 @@
     return { ...look, rgb };
   }
 
-  // vfx/core/rng.js
+  // core/rng.ts
   var BITS = new DataView(new ArrayBuffer(8));
   function bits32(x) {
-    if ((x | 0) === x || x >>> 0 === x)
-      return x | 0;
-    if (!Number.isFinite(x))
-      return 0;
+    if ((x | 0) === x || x >>> 0 === x) return x | 0;
+    if (!Number.isFinite(x)) return 0;
     BITS.setFloat64(0, x);
     let h = BITS.getUint32(0) ^ 1779033703;
     h = Math.imul(h ^ h >>> 16, 2246822507);
@@ -1204,12 +1078,12 @@
     return a + (b - a) * s;
   }
 
-  // vfx/core/target.js
+  // core/target.ts
   var FIXED_TARGET = null;
   var SLIM_2D = false;
   var SLIM_RUNTIME = false;
 
-  // vfx/core/flipbook-glsl.js
+  // core/flipbook-glsl.ts
   var MAX_SHEET_LIGHTS = 14;
   var SHEET_FS = `
 uniform vec4 uSheet[${5 + 2 * MAX_SHEET_LIGHTS}];
@@ -1327,7 +1201,7 @@ vec4 sheetPixel(vec2 uv, float cursor) {
   return vec4(matter * t.a, t.a);
 }`;
 
-  // vfx/core/ground.js
+  // core/ground.ts
   function elevation(n, x, y, z) {
     return n[0] * x + n[1] * y + n[2] * z;
   }
@@ -1343,19 +1217,14 @@ vec4 sheetPixel(vec2 uv, float cursor) {
   };
   function impactFor(s, field) {
     const path = field?.path ?? s.flight?.path;
-    if (path === "vortex")
-      return;
-    if (path === "fountain" || s.sprite === "drop" || s.material === "water")
-      return impacts.drops;
-    if (path === "debris" || s.sprite === "shard" || s.material === "earth" || s.name === "debris")
-      return impacts.debris;
-    if (path === "sparks" || s.sprite === "spark" || s.sprite === "streak")
-      return impacts.sparks;
-    if (s.sheet === "ember" || s.material === "embers" || s.name === "embers")
-      return impacts.embers;
+    if (path === "vortex") return;
+    if (path === "fountain" || s.sprite === "drop" || s.material === "water") return impacts.drops;
+    if (path === "debris" || s.sprite === "shard" || s.material === "earth" || s.name === "debris") return impacts.debris;
+    if (path === "sparks" || s.sprite === "spark" || s.sprite === "streak") return impacts.sparks;
+    if (s.sheet === "ember" || s.material === "embers" || s.name === "embers") return impacts.embers;
   }
 
-  // vfx/core/field.js
+  // core/field.ts
   var FIELD_FLOATS = 4 * (23 + 17 * 2);
   var FIELD_ALPHA = 12 * 4;
   var FIELD_ADD = FIELD_ALPHA + 1;
@@ -1457,15 +1326,12 @@ vec4 sheetPixel(vec2 uv, float cursor) {
     const last = Math.min(maxOf(s.life), k.period);
     return (run, p, slots, time, stop, fade2, size, opacity, upright2, picture, world = false) => {
       const count2 = Math.min(slots.limit, slots.count);
-      if (!count2 || !(size > 0 && opacity > 0 && fade2 > 0) || time >= Math.min(stop, k.period === Infinity ? k.emit : Infinity) + last)
-        return;
-      if (Number.isFinite(k.period) && k.emit + last < k.period && time % k.period > k.emit + last)
-        return;
+      if (!count2 || !(size > 0 && opacity > 0 && fade2 > 0) || time >= Math.min(stop, k.period === Infinity ? k.emit : Infinity) + last) return;
+      if (Number.isFinite(k.period) && k.emit + last < k.period && time % k.period > k.emit + last) return;
       const seed = hash(run.seed, k.index);
       if (run.seamless && Number.isFinite(k.period) && time <= stop) {
         const loop = k.period * k.turns;
-        if (time >= loop + (s.prewarm === false ? k.period : 0))
-          time = time % loop + (s.prewarm === false ? loop : 0);
+        if (time >= loop + (s.prewarm === false ? k.period : 0)) time = time % loop + (s.prewarm === false ? loop : 0);
       }
       v[0] = time;
       v[1] = Math.min(time, stop);
@@ -1532,15 +1398,13 @@ vec4 sheetPixel(vec2 uv, float cursor) {
       if (!SLIM_2D && impact && world && run.frame.contact) {
         item.contact = [localFloor(run.frame.contact, p, run.ox, run.oy, run.oz), impact.bounce, impact.friction, impact.limit];
       }
-      if (path)
-        item.path = path;
-      if (picture)
-        item.tex = picture;
+      if (path) item.path = path;
+      if (picture) item.tex = picture;
       run.frame.items.push(item);
     };
   }
 
-  // vfx/core/glsl-flight.js
+  // core/glsl-flight.ts
   var PATH_INPUT = `
 uniform highp sampler2D uPath;
 vec3 pathPoint(ivec2 ij) {
@@ -1610,7 +1474,7 @@ vec3 pathPoint(ivec2 ij) {
     axis = vec2(dot(motion,uField[18].xyz), dot(motion,uField[19].xyz));
   }`;
 
-  // vfx/core/glsl-contact.js
+  // core/glsl-contact.ts
   var CONTACT_INPUT = `
 uniform vec4 uImpact; // floor, restitution, friction (zero disables), signed hop limit
 float impactTime(float h, float v, float a, float drag, float span) {
@@ -1682,7 +1546,7 @@ float impactTime(float h, float v, float a, float drag, float span) {
     posF.y = max(posF.y,floorY);
   }`;
 
-  // vfx/core/glsl-field.js
+  // core/glsl-field.ts
   function fieldInput(spatial, contact2 = false) {
     return `
 uniform highp vec4 uField[${FIELD_FLOATS / 4}];
@@ -1799,7 +1663,7 @@ void fieldMark(int id, out vec4 a0, out vec4 a1, out vec4 a2, out vec4 a3, out v
   var SPATIAL_INPUT = FIXED_TARGET === "three" ? "" : /* @__PURE__ */ fieldInput(true);
   var CONTACT_FIELD = FIXED_TARGET === "gl2" ? "" : /* @__PURE__ */ fieldInput(true, true);
 
-  // vfx/core/warp-sampling.js
+  // core/warp-sampling.ts
   function warpSampling(def) {
     const { taps = 1, channels, symmetric } = def;
     if (!Number.isInteger(taps) || taps < 1 || taps > 16 || symmetric && taps === 1) {
@@ -1808,13 +1672,11 @@ void fieldMark(int id, out vec4 a0, out vec4 a1, out vec4 a2, out vec4 a3, out v
     if (channels && (channels.length !== 3 || !channels.every((x) => Number.isFinite(x) && Math.abs(x) <= 16))) {
       throw new Error(`Shape "${def.name}": use three warp channel scales in -16..16`);
     }
-    if (taps === 1 && !channels)
-      return "";
+    if (taps === 1 && !channels) return "";
     return `:${taps}${symmetric ? "s" : ""}:${channels?.join(",") ?? ""}`;
   }
   function warpRead(def) {
-    if (!warpSampling(def))
-      return ["", "texture(uScene, clamp(st + off * vec2(uViewport.y / uViewport.x, 1.0), 0.0, 1.0))"];
+    if (!warpSampling(def)) return ["", "texture(uScene, clamp(st + off * vec2(uViewport.y / uViewport.x, 1.0), 0.0, 1.0))"];
     const { taps = 1, channels, symmetric } = def;
     const scale = channels ? Math.max(...channels.map(Math.abs)) : 1;
     const fraction = taps === 1 ? "1.0" : symmetric ? `2.0 * float(i) / ${taps - 1}.0 - 1.0` : `float(i) / ${taps - 1}.0`;
@@ -1829,7 +1691,7 @@ void fieldMark(int id, out vec4 a0, out vec4 a1, out vec4 a2, out vec4 a3, out v
   `, `vec4(summed / ${taps}.0, 1.0)`];
   }
 
-  // vfx/core/glsl-light.js
+  // core/glsl-light.ts
   var LIGHT_VERTEX = `#version 300 es
 precision highp float;
 out vec2 vSt;
@@ -1889,7 +1751,7 @@ void main() {
 }`
   }))();
 
-  // vfx/core/glsl.js
+  // core/glsl.ts
   var MARK_FLOATS = 20;
   var RIBBON_FLOATS = 12;
   var PULL_VS = `uniform vec2 uPull; // x: own-size pull (0 for layers lying on the ground), y: 1 when the effect stands on a floor
@@ -2337,8 +2199,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var shapeHashes = /* @__PURE__ */ new WeakMap();
   function shapeHash(def) {
     let cached = shapeHashes.get(def);
-    if (cached !== void 0)
-      return cached;
+    if (cached !== void 0) return cached;
     const src = `${Object.keys(def.params ?? {}).join(",")}\0${def.glsl}`;
     let h1 = 2166136261;
     let h2 = 2654435769;
@@ -2367,20 +2228,17 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return define === null ? base : `${base}|${define}`;
   }
   function pictureSize(image) {
-    if (typeof image !== "object" || image === null)
-      return null;
+    if (typeof image !== "object" || image === null) return null;
     const o = image;
     const num2 = (v) => typeof v === "number" && Number.isFinite(v) ? v : 0;
     let w = 0;
     let h = 0;
     if ("naturalWidth" in o) {
-      if (o.complete !== true)
-        return null;
+      if (o.complete !== true) return null;
       w = num2(o.naturalWidth) || num2(o.width);
       h = num2(o.naturalHeight) || num2(o.height);
     } else if ("videoWidth" in o) {
-      if (num2(o.readyState) < 2)
-        return null;
+      if (num2(o.readyState) < 2) return null;
       w = num2(o.videoWidth);
       h = num2(o.videoHeight);
     } else if ("displayWidth" in o) {
@@ -2402,8 +2260,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   }
   function clipUniforms(clip, mask, viewProj, out) {
     out.fill(0);
-    if (!clip)
-      return;
+    if (!clip) return;
     out[0] = clip.cx;
     out[1] = clip.cy;
     out[2] = clip.hx;
@@ -2411,8 +2268,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     out[4] = Math.max(0, clip.soft);
     out[5] = clip.invert ? 1 : 0;
     out[6] = clip.circle ? 2 : 1;
-    if (!clip.mask || !mask)
-      return;
+    if (!clip.mask || !mask) return;
     out[7] = 1;
     pictureUv(clip.mask, mask, out, 8);
     const right = (viewProj[0] ?? 1) >= 0;
@@ -2440,12 +2296,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     out[6] = b * f - c * e;
     out[7] = c * d - a * f;
     out[8] = a * e - b * d;
-    if (a * (out[0] ?? 0) + b * (out[1] ?? 0) + c * (out[2] ?? 0) < 0)
-      for (let k = 0; k < 9; k += 1)
-        out[k] = -(out[k] ?? 0);
+    if (a * (out[0] ?? 0) + b * (out[1] ?? 0) + c * (out[2] ?? 0) < 0) for (let k = 0; k < 9; k += 1) out[k] = -(out[k] ?? 0);
   }
 
-  // vfx/core/frame.js
+  // core/frame.ts
   var PICTURE_MARK = 12;
   var reducedLights = /* @__PURE__ */ new WeakSet();
   var Place = class {
@@ -2470,6 +2324,8 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     fyz = 0;
     /** Marks and shapes placed here lie flat on the ground. */
     lying = false;
+    /** True when this Place was oriented along a 3D world aim vector (`direction` or `target`). */
+    aimed = false;
     /** Height of the floor the effect stands on, along the ground normal; null when it has no ground layers. */
     floor = null;
     /** Positions on `view`, ground, or upright world plane, turned by `rot`; marks face the camera unless `flat`. */
@@ -2494,6 +2350,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       this.bny = an[1];
       this.bnz = an[2];
       this.lying = ground && flat && !up2;
+      this.aimed = false;
       if (flat || !ground && !up2) {
         this.fxx = this.bxx;
         this.fxy = this.bxy;
@@ -2508,6 +2365,110 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         this.fyx = view.up[0];
         this.fyy = view.up[1];
         this.fyz = view.up[2];
+      }
+      return this;
+    }
+    /**
+     * 3D world-space aimed frame along unit forward vector `dir`: local +x points along `dir`, +y stays upright toward
+     * `view.groundN`, and +z (`bn`) completes a right-handed orthonormal basis. For `flat && !upright` shapes (muzzle
+     * flashes, flames, slashes), `fx` follows `dir` and `fy` billboards axially toward the camera so the card is never
+     * seen edge-on when firing toward or away from the viewer.
+     */
+    setAimed(view, dir, flat, spinRot, ox, oy, oz, s, upright2 = false) {
+      const fx = dir[0], fy = dir[1], fz = dir[2];
+      const wx = view.groundN[0], wy = view.groundN[1], wz = view.groundN[2];
+      let nx = fy * wz - fz * wy;
+      let ny = fz * wx - fx * wz;
+      let nz = fx * wy - fy * wx;
+      let nLen = Math.hypot(nx, ny, nz);
+      if (nLen < 1e-4) {
+        const gx = -view.groundX[0], gy = -view.groundX[1], gz = -view.groundX[2];
+        nx = fy * gz - fz * gy;
+        ny = fz * gx - fx * gz;
+        nz = fx * gy - fy * gx;
+        nLen = Math.hypot(nx, ny, nz);
+        if (nLen < 1e-4) {
+          nx = 0;
+          ny = 0;
+          nz = 1;
+          nLen = 1;
+        }
+      }
+      nx /= nLen;
+      ny /= nLen;
+      nz /= nLen;
+      let ux = ny * fz - nz * fy;
+      let uy = nz * fx - nx * fz;
+      let uz = nx * fy - ny * fx;
+      if (spinRot !== 0) {
+        const c = Math.cos(spinRot), sn = Math.sin(spinRot);
+        const rux = ux * c + nx * sn, ruy = uy * c + ny * sn, ruz = uz * c + nz * sn;
+        const rnx = nx * c - ux * sn, rny = ny * c - uy * sn, rnz = nz * c - uz * sn;
+        ux = rux;
+        uy = ruy;
+        uz = ruz;
+        nx = rnx;
+        ny = rny;
+        nz = rnz;
+      }
+      this.ox = ox;
+      this.oy = oy;
+      this.oz = oz;
+      this.s = s;
+      this.bxx = fx;
+      this.bxy = fy;
+      this.bxz = fz;
+      this.byx = ux;
+      this.byy = uy;
+      this.byz = uz;
+      this.bnx = nx;
+      this.bny = ny;
+      this.bnz = nz;
+      this.lying = false;
+      this.aimed = true;
+      if (!flat) {
+        this.fxx = view.right[0];
+        this.fxy = view.right[1];
+        this.fxz = view.right[2];
+        this.fyx = view.up[0];
+        this.fyy = view.up[1];
+        this.fyz = view.up[2];
+      } else if (upright2) {
+        this.fxx = fx;
+        this.fxy = fy;
+        this.fxz = fz;
+        this.fyx = ux;
+        this.fyy = uy;
+        this.fyz = uz;
+      } else {
+        const vx = view.normal[0], vy = view.normal[1], vz = view.normal[2];
+        let ax = vy * fz - vz * fy;
+        let ay = vz * fx - vx * fz;
+        let az = vx * fy - vy * fx;
+        const aLen = Math.hypot(ax, ay, az);
+        if (aLen >= 0.08) {
+          ax /= aLen;
+          ay /= aLen;
+          az /= aLen;
+          if (ax * ux + ay * uy + az * uz < 0) {
+            ax = -ax;
+            ay = -ay;
+            az = -az;
+          }
+          this.fxx = fx;
+          this.fxy = fy;
+          this.fxz = fz;
+          this.fyx = ax;
+          this.fyy = ay;
+          this.fyz = az;
+        } else {
+          this.fxx = fx;
+          this.fxy = fy;
+          this.fxz = fz;
+          this.fyx = ux;
+          this.fyy = uy;
+          this.fyz = uz;
+        }
       }
       return this;
     }
@@ -2571,29 +2532,18 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     ground = [0, 0, 1];
     begin() {
       if (!SLIM_2D) {
-        if (this.reach)
-          delete this.reach;
-        if (this.volumeSlots !== void 0)
-          delete this.volumeSlots;
-        if (this.volumeQuality)
-          delete this.volumeQuality;
-        if (this.contact)
-          delete this.contact;
-        if (this.flatSolids)
-          delete this.flatSolids;
-        if (this.spatialRibbons !== void 0)
-          delete this.spatialRibbons;
+        if (this.reach) delete this.reach;
+        if (this.volumeSlots !== void 0) delete this.volumeSlots;
+        if (this.volumeQuality) delete this.volumeQuality;
+        if (this.contact) delete this.contact;
+        if (this.flatSolids) delete this.flatSolids;
+        if (this.spatialRibbons !== void 0) delete this.spatialRibbons;
       }
-      if (this.deferSpatial)
-        delete this.deferSpatial;
-      if (this.needsSpatial)
-        delete this.needsSpatial;
-      if (this.lazyPaths)
-        delete this.lazyPaths;
-      if (this.skipPaths)
-        delete this.skipPaths;
-      if (this.flatParticles)
-        delete this.flatParticles;
+      if (this.deferSpatial) delete this.deferSpatial;
+      if (this.needsSpatial) delete this.needsSpatial;
+      if (this.lazyPaths) delete this.lazyPaths;
+      if (this.skipPaths) delete this.skipPaths;
+      if (this.flatParticles) delete this.flatParticles;
       this.markCount = 0;
       this.vertCount = 0;
       this.items.length = 0;
@@ -2609,20 +2559,15 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     /** Give a new item the state set now. Ordinary items get no extra fields at all. */
     stamp(item) {
-      if (this.art)
-        item.art = this.art;
-      if (this.blend)
-        item.blend = this.blend;
-      if (this.tex)
-        item.tex = this.tex;
-      if (this.clip)
-        item.clip = this.clip;
+      if (this.art) item.art = this.art;
+      if (this.blend) item.blend = this.blend;
+      if (this.tex) item.tex = this.tex;
+      if (this.clip) item.clip = this.clip;
       return item;
     }
     /** Add one mark. Positions and size are in effect units; (wx, wy, wz) is an extra shift in host units. */
     mark(pl, x, y, z, size, aspect, rot, shape, r, g, b, a, soft, param, add, outline, rand, u, wx = 0, wy = 0, wz = 0) {
-      if (!(a > 3e-3) || !(size > 0) || this.markCount >= this.markLimit)
-        return;
+      if (!(a > 3e-3) || !(size > 0) || this.markCount >= this.markLimit) return;
       if ((this.markCount + 1) * MARK_FLOATS > this.marks.length) {
         const next = new Float32Array(this.marks.length * 2);
         next.set(this.marks);
@@ -2656,10 +2601,8 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       m[o + 18] = rand;
       m[o + 19] = u;
       const last = this.items[this.items.length - 1];
-      if (last && last.kind === "marks" && last.first + last.count === this.markCount && last.lying === pl.lying && last.floor === pl.floor && this.same(last))
-        last.count += 1;
-      else
-        this.items.push(this.stamp({ kind: "marks", first: this.markCount, count: 1, lying: pl.lying, floor: pl.floor }));
+      if (last && last.kind === "marks" && last.first + last.count === this.markCount && last.lying === pl.lying && last.floor === pl.floor && this.same(last)) last.count += 1;
+      else this.items.push(this.stamp({ kind: "marks", first: this.markCount, count: 1, lying: pl.lying, floor: pl.floor }));
       this.markCount += 1;
     }
     /** Add one ribbon vertex in host space. `side` is -1 or 1 across the width. */
@@ -2684,25 +2627,20 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       m[o + 10] = b;
       m[o + 11] = a;
       const last = this.items[this.items.length - 1];
-      if (last && last.kind === "ribbon" && last.first + last.count === this.vertCount && this.same(last))
-        last.count += 1;
-      else
-        this.items.push(this.stamp({ kind: "ribbon", first: this.vertCount, count: 1 }));
+      if (last && last.kind === "ribbon" && last.first + last.count === this.vertCount && this.same(last)) last.count += 1;
+      else this.items.push(this.stamp({ kind: "ribbon", first: this.vertCount, count: 1 }));
       this.vertCount += 1;
     }
   };
 
-  // vfx/core/backdrop.js
+  // core/backdrop.ts
   function automatic(game, style) {
     return (style ?? game.backdrop ?? game.profile?.backdrop) === "auto";
   }
   function backdropOf(game, style, measured) {
-    if (style === "dark" || style === "light")
-      return style;
-    if (measured && automatic(game, style))
-      return measured;
-    if (game.backdrop === "dark" || game.backdrop === "light")
-      return game.backdrop;
+    if (style === "dark" || style === "light") return style;
+    if (measured && automatic(game, style)) return measured;
+    if (game.backdrop === "dark" || game.backdrop === "light") return game.backdrop;
     return game.profile?.backdrop === "light" ? "light" : "dark";
   }
   function quarter(time) {
@@ -2716,18 +2654,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     sample(now2, brightness) {
       this.last = now2;
-      if (brightness === null || !Number.isFinite(brightness))
-        this.choice = void 0;
-      else if (this.choice === void 0)
-        this.choice = brightness >= 0.55 ? "light" : "dark";
-      else if (brightness >= 0.62)
-        this.choice = "light";
-      else if (brightness <= 0.48)
-        this.choice = "dark";
+      if (brightness === null || !Number.isFinite(brightness)) this.choice = void 0;
+      else if (this.choice === void 0) this.choice = brightness >= 0.55 ? "light" : "dark";
+      else if (brightness >= 0.62) this.choice = "light";
+      else if (brightness <= 0.48) this.choice = "dark";
     }
   };
 
-  // vfx/core/budget.js
+  // core/budget.ts
   var ParticleSlots = class {
     count;
     limit;
@@ -2752,25 +2686,20 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     /** Estimate active birth cells, not the whole burst. Life is bounded by one period, so at most two
      * emission windows overlap. Do not evaluate user curves or callbacks a second time to predict clipping. */
     demand(play) {
-      if (!this.schedule)
-        return this.candidates;
+      if (!this.schedule) return this.candidates;
       const { period, emit: emit2, window: window2, life, rate } = this.schedule;
       const start = this.at + (this.onStop ? play.stopAge : 0);
       const time = (play.age - start) * rate;
       const end = Math.min(time, window2, this.onStop || play.reversed ? Infinity : (play.stopAge - start) * rate);
       const begin = time - life;
-      if (end <= begin)
-        return 0;
+      if (end <= begin) return 0;
       const last = period === Infinity ? 0 : Math.floor(time / period) * period;
       let cells = 0;
       for (let cycle = 0; cycle < 2; cycle++) {
         const at2 = cycle === 0 ? last : last - period;
-        if (at2 < 0 && !play.seamless || at2 + emit2 <= begin || at2 === -Infinity)
-          break;
-        if (at2 > end)
-          continue;
-        if (emit2 <= 0)
-          return this.candidates;
+        if (at2 < 0 && !play.seamless || at2 + emit2 <= begin || at2 === -Infinity) break;
+        if (at2 > end) continue;
+        if (emit2 <= 0) return this.candidates;
         const lo = Math.max(0, Math.floor((begin - at2) * this.count / emit2));
         const hi = Math.min(this.count, 1 + Math.floor((end - at2) * this.count / emit2));
         cells += Math.max(0, hi - lo);
@@ -2782,11 +2711,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     /** A lazy seeded shuffle. Take the same prefix at every age and limit, with no collisions or count-sized
      * allocation for a large burst. At full density keep the original draw order, including for alpha blending. */
     index(rank2, seed, layer) {
-      if (this.limit >= this.count)
-        return rank2;
+      if (this.limit >= this.count) return rank2;
       const order = this.order ??= [];
-      if (rank2 < order.length)
-        return order[rank2];
+      if (rank2 < order.length) return order[rank2];
       const swaps = this.swaps ??= /* @__PURE__ */ new Map();
       const pick2 = rank2 + hash(seed, layer, rank2, 20973) % (this.count - rank2);
       const i = swaps.get(pick2) ?? pick2;
@@ -2820,20 +2747,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     /** update() receives seconds. Bound the effect of long pauses and never use wall time in a replay. */
     step(dt, canDrop, canRaise) {
-      if (this.target === Infinity || !(dt > 0) || !Number.isFinite(dt))
-        return 0;
+      if (this.target === Infinity || !(dt > 0) || !Number.isFinite(dt)) return 0;
       const ratio = Math.min(2, dt * 1e3 / this.target);
       this.average += (ratio - this.average) * (this.average === 0 ? 1 : 0.125);
-      if (this.average > 1.05)
-        this.streak = Math.max(0, this.streak) + 1;
-      else if (this.average < 0.9)
-        this.streak = Math.min(0, this.streak) - 1;
-      else
-        this.streak = 0;
-      if (this.trial > 0 && --this.trial === 0)
-        this.recovery = 45;
-      if (this.average < this.trialCost * 0.85)
-        this.recovery = 45;
+      if (this.average > 1.05) this.streak = Math.max(0, this.streak) + 1;
+      else if (this.average < 0.9) this.streak = Math.min(0, this.streak) - 1;
+      else this.streak = 0;
+      if (this.trial > 0 && --this.trial === 0) this.recovery = 45;
+      if (this.average < this.trialCost * 0.85) this.recovery = 45;
       if (canDrop && this.streak >= 6) {
         this.recovery = this.trial > 0 ? Math.min(2880, this.recovery * 4) : 45;
         this.trial = 0;
@@ -2863,8 +2784,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     constructor(options) {
       this.effects = Math.floor(limit(options.effects));
       const volumes = limit(options.volumes);
-      if (volumes !== Infinity)
-        this.volumes = Math.floor(volumes);
+      if (volumes !== Infinity) this.volumes = Math.floor(volumes);
       this.particles = Math.floor(limit(options.particles));
       this.brightness = limit(options.brightness);
       this.sheetLights = Math.min(MAX_SHEET_LIGHTS, Math.floor(limit(options.sheetLights)));
@@ -2877,29 +2797,23 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const free = this.effects - this.building;
       let victim;
       if (plays.length >= free && this.active(plays) >= free) {
-        if (this.building || !def || def.timing !== "once" || def.category === "ambient" || def.duration > 1)
-          return;
+        if (this.building || !def || def.timing !== "once" || def.category === "ambient" || def.duration > 1) return;
         for (const play of plays) {
-          if (!play.alive)
-            continue;
+          if (!play.alive) continue;
           if (play.cyclic || play.def.category === "ambient") {
             victim = play;
             break;
           }
-          if (play.def.timing === "once" && play.def.duration > 1)
-            victim ??= play;
+          if (play.def.timing === "once" && play.def.duration > 1) victim ??= play;
         }
-        if (!victim)
-          return;
+        if (!victim) return;
       }
       this.building++;
       try {
         const handle = build();
         if (handle.alive && victim && this.active(plays) > this.effects) {
-          if (victim.evict)
-            victim.evict();
-          else
-            victim.kill();
+          if (victim.evict) victim.evict();
+          else victim.kill();
         }
         return handle;
       } finally {
@@ -2907,12 +2821,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
     }
     active(plays) {
-      if (this.effects === Infinity)
-        return plays.length;
+      if (this.effects === Infinity) return plays.length;
       let live = 0;
-      for (const play of plays)
-        if (play.alive)
-          live++;
+      for (const play of plays) if (play.alive) live++;
       return live;
     }
     step(dt) {
@@ -2920,21 +2831,17 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     /** A draw callback may restyle a later play after prepare. Keep its reservations until the next split. */
     replace(previous, layers) {
-      if (this.particles === Infinity && this.target === Infinity && this.fieldScale === 1)
-        return;
+      if (this.particles === Infinity && this.target === Infinity && this.fieldScale === 1) return;
       for (let i = 0; i < layers.length; i++) {
         const p = layers[i]?.particles;
-        if (!p)
-          continue;
+        if (!p) continue;
         p.reset(p.instanced ? this.level * this.fieldScale : this.level);
-        if (this.particles !== Infinity)
-          p.limit = Math.min(p.limit, previous[i]?.particles?.limit ?? 0);
+        if (this.particles !== Infinity) p.limit = Math.min(p.limit, previous[i]?.particles?.limit ?? 0);
       }
     }
     /** Split the available slots before drawing, independently of camera depth, art style and layer batching. */
     prepare(plays, fields = 1) {
-      if (this.particles === Infinity && this.target === Infinity && fields === 1 && this.fieldScale === 1)
-        return;
+      if (this.particles === Infinity && this.target === Infinity && fields === 1 && this.fieldScale === 1) return;
       this.fieldScale = fields;
       const { hits, background, level } = this;
       const capacity = this.particles === 0 ? 0 : Math.max(1, Math.floor(this.particles * level));
@@ -2942,37 +2849,29 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       for (const play of plays) {
         for (const layer of play.layers) {
           const p = layer.particles;
-          if (!p || !p.count)
-            continue;
+          if (!p || !p.count) continue;
           p.reset(p.instanced ? level * fields : level);
           const age = play.age - (p.onStop ? play.stopAge : 0);
           if (age + 1e-9 < p.at || age > p.until) {
             p.limit = 0;
             continue;
           }
-          if (p.count === Infinity)
-            sims++;
-          else
-            known += p.limit;
+          if (p.count === Infinity) sims++;
+          else known += p.limit;
           active++;
         }
       }
-      if (capacity === Infinity || !sims && known <= capacity)
-        return;
+      if (capacity === Infinity || !sims && known <= capacity) return;
       const contested = known + sims * Math.max(1, Math.floor(capacity / active)) > capacity;
       known = 0;
       for (const play of plays) {
         const group = play.cyclic || play.def.category === "ambient" ? background : hits;
         for (const layer of play.layers) {
           const p = layer.particles;
-          if (!p?.limit)
-            continue;
-          if (contested)
-            p.limit = p.demand(play);
-          if (!p.limit)
-            continue;
-          if (p.count !== Infinity)
-            known += p.limit;
+          if (!p?.limit) continue;
+          if (contested) p.limit = p.demand(play);
+          if (!p.limit) continue;
+          if (p.count !== Infinity) known += p.limit;
           group.push(p);
         }
       }
@@ -2980,9 +2879,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       if (sims) {
         const share = Math.max(1, Math.floor(capacity / emitters), Math.floor((capacity - known) / sims));
         for (const group of [hits, background]) {
-          for (const p of group)
-            if (p.count === Infinity)
-              p.limit = share;
+          for (const p of group) if (p.count === Infinity) p.limit = share;
         }
         known += share * sims;
       }
@@ -2996,10 +2893,8 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     divide(group, left, floor) {
       let demand = 0;
-      for (const p of group)
-        demand += p.limit - floor;
-      if (left >= demand)
-        return left - demand;
+      for (const p of group) demand += p.limit - floor;
+      if (left >= demand) return left - demand;
       let sum = 0;
       let spent = 0;
       for (const p of group) {
@@ -3012,125 +2907,91 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     /** Measure only submitted light, before projection. All renderers consume the same attenuated frame. */
     finish(frame) {
-      if (this.brightness === Infinity)
-        return frame;
+      if (this.brightness === Infinity) return frame;
       const { marks, verts, lights, items } = frame;
       let total = 0;
-      for (const light of lights)
-        total += light.intensity;
+      for (const light of lights) total += light.intensity;
       for (const item of items) {
-        if (item.kind === "field")
-          total += item.count * item.data[FIELD_PEAK] * item.data[FIELD_ALPHA] * item.data[FIELD_ADD];
+        if (item.kind === "field") total += item.count * item.data[FIELD_PEAK] * item.data[FIELD_ALPHA] * item.data[FIELD_ADD];
         else if (item.kind === "mesh") {
           const solid = item.add > 0 ? item.count * item.alpha * item.add : 0;
           const flat = item.fallback && item.fallback.add > 0 ? item.fallback.t[3] * item.fallback.add : 0;
           total += Math.max(solid, flat);
-        } else if (item.kind === "volume" && !item.sheet && item.fallback.add > 0)
-          total += item.fallback.t[3] * item.fallback.add;
-        else if (item.kind === "shape" && item.add > 0)
-          total += item.t[3] * item.add;
+        } else if (item.kind === "volume" && !item.sheet && item.fallback.add > 0) total += item.fallback.t[3] * item.fallback.add;
+        else if (item.kind === "shape" && item.add > 0) total += item.t[3] * item.add;
       }
       for (let i = 0; i < frame.markCount * MARK_FLOATS; i += MARK_FLOATS) {
-        if (marks[i + 16] > 0)
-          total += marks[i + 15] * marks[i + 16];
+        if (marks[i + 16] > 0) total += marks[i + 15] * marks[i + 16];
       }
       for (let i = 0; i < frame.vertCount * RIBBON_FLOATS; i += 12 * RIBBON_FLOATS) {
-        if (verts[i + 3] > 0)
-          total += verts[i + 11] * verts[i + 3];
+        if (verts[i + 3] > 0) total += verts[i + 11] * verts[i + 3];
       }
-      if (!(total > this.brightness))
-        return frame;
+      if (!(total > this.brightness)) return frame;
       const gain = this.brightness / total;
       const coverage = Math.sqrt(gain);
       const scale = (add) => add >= 1 ? gain : add * gain + (1 - add) * coverage;
       const fade2 = (data, alpha, share) => {
         const add = data[share];
-        if (!(add > 0))
-          return;
+        if (!(add > 0)) return;
         const factor = scale(add);
         data[alpha] = data[alpha] * factor;
         data[share] = factor > 0 ? add * gain / factor : 0;
       };
-      for (const light of lights)
-        light.intensity *= gain;
+      for (const light of lights) light.intensity *= gain;
       const dim = (item) => {
-        if (!(item.add > 0))
-          return;
+        if (!(item.add > 0)) return;
         const factor = scale(item.add);
-        if (item.kind === "mesh")
-          item.alpha *= factor;
-        else
-          item.t[3] *= factor;
+        if (item.kind === "mesh") item.alpha *= factor;
+        else item.t[3] *= factor;
         item.add = factor > 0 ? item.add * gain / factor : 0;
       };
       for (const item of items) {
-        if (item.kind === "field")
-          fade2(item.data, FIELD_ALPHA, FIELD_ADD);
-        else if (item.kind === "volume" && !item.sheet)
-          dim(item.fallback);
-        else if (item.kind === "shape")
-          dim(item);
+        if (item.kind === "field") fade2(item.data, FIELD_ALPHA, FIELD_ADD);
+        else if (item.kind === "volume" && !item.sheet) dim(item.fallback);
+        else if (item.kind === "shape") dim(item);
         else if (item.kind === "mesh") {
           dim(item);
-          if (item.fallback)
-            dim(item.fallback);
+          if (item.fallback) dim(item.fallback);
         }
       }
-      for (let i = 0; i < frame.markCount * MARK_FLOATS; i += MARK_FLOATS)
-        fade2(marks, i + 15, i + 16);
-      for (let i = 0; i < frame.vertCount * RIBBON_FLOATS; i += RIBBON_FLOATS)
-        fade2(verts, i + 11, i + 3);
+      for (let i = 0; i < frame.markCount * MARK_FLOATS; i += MARK_FLOATS) fade2(marks, i + 15, i + 16);
+      for (let i = 0; i < frame.vertCount * RIBBON_FLOATS; i += RIBBON_FLOATS) fade2(verts, i + 11, i + 3);
       return frame;
     }
   };
 
-  // vfx/core/profile.js
+  // core/profile.ts
   var sizes = ["tiny", "small", "normal", "large", "huge"];
   function validSize(size) {
     return typeof size === "number" ? Number.isFinite(size) && size > 0 : size !== void 0 && sizes.includes(size);
   }
   function sizeClass(size) {
-    if (!validSize(size))
-      return "normal";
-    if (typeof size !== "number")
-      return size;
+    if (!validSize(size)) return "normal";
+    if (typeof size !== "number") return size;
     return size < 12 ? "tiny" : size < 32 ? "small" : size < 80 ? "normal" : size < 160 ? "large" : "huge";
   }
   function volumeLimit(profile, requested) {
     return requested ?? (profile?.quality === "low" ? 0 : profile?.quality === "mid" ? 2 : 3);
   }
   function profileOptions(options) {
-    if (options.profile === void 0)
-      return options;
-    if (!options.profile || typeof options.profile !== "object" || Array.isArray(options.profile))
-      return { ...options, profile: void 0 };
+    if (options.profile === void 0) return options;
+    if (!options.profile || typeof options.profile !== "object" || Array.isArray(options.profile)) return { ...options, profile: void 0 };
     const profile = { ...options.profile };
-    if (profile.view !== void 0 && !["side", "top", "iso", "3d"].includes(profile.view))
-      delete profile.view;
-    if (profile.look !== void 0 && !["game", "real"].includes(profile.look))
-      delete profile.look;
-    if (profile.size !== void 0 && !validSize(profile.size))
-      delete profile.size;
-    if (profile.maxCover !== void 0 && !(typeof profile.maxCover === "number" && profile.maxCover > 0 && profile.maxCover <= 1))
-      delete profile.maxCover;
-    if (profile.quality !== void 0 && !["low", "mid", "high"].includes(profile.quality))
-      delete profile.quality;
-    if (profile.backdrop !== void 0 && !["auto", "dark", "light"].includes(profile.backdrop))
-      delete profile.backdrop;
-    if (profile.hideCues !== void 0 && typeof profile.hideCues !== "boolean")
-      delete profile.hideCues;
-    if (profile.ambient !== void 0 && (typeof profile.ambient !== "string" || !/^#[0-9a-f]{6}$/i.test(profile.ambient)))
-      delete profile.ambient;
+    if (profile.view !== void 0 && !["side", "top", "iso", "3d"].includes(profile.view)) delete profile.view;
+    if (profile.look !== void 0 && !["game", "real"].includes(profile.look)) delete profile.look;
+    if (profile.size !== void 0 && !validSize(profile.size)) delete profile.size;
+    if (profile.maxCover !== void 0 && !(typeof profile.maxCover === "number" && profile.maxCover > 0 && profile.maxCover <= 1)) delete profile.maxCover;
+    if (profile.quality !== void 0 && !["low", "mid", "high"].includes(profile.quality)) delete profile.quality;
+    if (profile.backdrop !== void 0 && !["auto", "dark", "light"].includes(profile.backdrop)) delete profile.backdrop;
+    if (profile.hideCues !== void 0 && typeof profile.hideCues !== "boolean") delete profile.hideCues;
+    if (profile.ambient !== void 0 && (typeof profile.ambient !== "string" || !/^#[0-9a-f]{6}$/i.test(profile.ambient))) delete profile.ambient;
     const game = { ...options, profile };
-    if (profile.view === "iso")
-      game.groundSquash ??= 0.5;
+    if (profile.view === "iso") game.groundSquash ??= 0.5;
     if (profile.view === "top") {
       game.groundSquash ??= 1;
-      if (!Number.isFinite(game.gravity))
-        game.gravity = 0;
+      if (!Number.isFinite(game.gravity)) game.gravity = 0;
     }
-    if (profile.backdrop === "dark" || profile.backdrop === "light")
-      game.backdrop ??= profile.backdrop;
+    if (profile.backdrop === "dark" || profile.backdrop === "light") game.backdrop ??= profile.backdrop;
     if (!Number.isFinite(game.density) && (profile.size !== void 0 || profile.quality !== void 0)) {
       const size = sizeClass(profile.size);
       const detail = size === "tiny" ? 0.5 : size === "small" ? 0.75 : 1;
@@ -3140,8 +3001,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return game;
   }
   function screenWide(def, uses) {
-    if (["screen", "transition", "weather"].includes(def.category) || ["transition", "wash", "sky"].includes(def.kind ?? ""))
-      return true;
+    if (["screen", "transition", "weather"].includes(def.category) || ["transition", "wash", "sky"].includes(def.kind ?? "")) return true;
     const drawn = uses.filter((use) => use.kind !== "light" && !use.empty);
     const posts = drawn.filter((use) => use.kind === "post").length;
     return posts > 0 && (posts === drawn.length || def.kind === "jolt" || def.kind === "hud");
@@ -3152,8 +3012,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       return;
     }
     for (const [field, value] of Object.entries(given)) {
-      if (value === void 0 || Object.hasOwn(resolved, field))
-        continue;
+      if (value === void 0 || Object.hasOwn(resolved, field)) continue;
       const shown2 = value !== null && typeof value === "object" ? "an object" : String(value);
       warn(`OpenVFX: invalid profile.${field} value "${shown2}". Using the default.`);
     }
@@ -3162,64 +3021,47 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const profile = game.profile;
     const gravity = game.gravity;
     let defaults;
-    if (Number.isFinite(gravity) && !styles.some((s) => Number.isFinite(s?.gravity)))
-      defaults = { gravity };
-    if (!profile || !def.roles)
-      return defaults;
+    if (Number.isFinite(gravity) && !styles.some((s) => Number.isFinite(s?.gravity))) defaults = { gravity };
+    if (!profile || !def.roles) return defaults;
     const hideOrnaments = profile.look === "real" || sizeClass(profile.size) === "tiny";
-    if (!hideOrnaments && !profile.hideCues)
-      return defaults;
+    if (!hideOrnaments && !profile.hideCues) return defaults;
     const roles = Object.entries(def.roles);
-    if (!roles.length)
-      return defaults;
-    if (profile.look === "real" && !styles.some((s) => Number.isFinite(s?.saturation)))
-      (defaults ??= {}).saturation = 0.85;
+    if (!roles.length) return defaults;
+    if (profile.look === "real" && !styles.some((s) => Number.isFinite(s?.saturation))) (defaults ??= {}).saturation = 0.85;
     const parts = /* @__PURE__ */ Object.create(null);
     for (const [name, role] of roles) {
-      if (!(role === "ornament" && hideOrnaments || role === "cue" && profile.hideCues))
-        continue;
-      if (styles.some((s) => typeof s?.parts?.[name]?.off === "boolean"))
-        continue;
+      if (!(role === "ornament" && hideOrnaments || role === "cue" && profile.hideCues)) continue;
+      if (styles.some((s) => typeof s?.parts?.[name]?.off === "boolean")) continue;
       parts[name] = { off: true };
       (defaults ??= {}).parts = parts;
     }
     return defaults;
   }
   function profileFallback(def, st, uses, density, reduced, sceneImage) {
-    if (!st.profileHidden || !st.parts)
-      return;
+    if (!st.profileHidden || !st.parts) return;
     const restore = [];
     let cue = false;
     for (const use of uses) {
-      if (use.kind === "light" || use.empty || use.flash && !st.flash || reduced && (use.flash || use.warp))
-        continue;
-      if (use.warp && !sceneImage && !use.fallbackShape)
-        continue;
+      if (use.kind === "light" || use.empty || use.flash && !st.flash || reduced && (use.flash || use.warp)) continue;
+      if (use.warp && !sceneImage && !use.fallbackShape) continue;
       const name = use.name;
       const part = name === void 0 ? void 0 : st.parts[name];
-      if (part?.opacity === 0 || part?.size === 0)
-        continue;
-      if ((use.kind === "sprites" || use.kind === "field" || use.kind === "sim" || use.kind === "mesh") && (!density || part?.density === 0))
-        continue;
-      if (!part?.off || name === void 0)
-        return;
-      if (!Object.hasOwn(st.profileHidden, name))
-        continue;
-      if (def.roles?.[name] === "cue")
-        cue = true;
+      if (part?.opacity === 0 || part?.size === 0) continue;
+      if ((use.kind === "sprites" || use.kind === "field" || use.kind === "sim" || use.kind === "mesh") && (!density || part?.density === 0)) continue;
+      if (!part?.off || name === void 0) return;
+      if (!Object.hasOwn(st.profileHidden, name)) continue;
+      if (def.roles?.[name] === "cue") cue = true;
       restore.push(name);
     }
-    if (!restore.length)
-      return;
+    if (!restore.length) return;
     const parts = { ...st.parts };
     for (const name of restore) {
-      if (!cue || def.roles?.[name] === "cue")
-        parts[name] = { ...parts[name], off: false };
+      if (!cue || def.roles?.[name] === "cue") parts[name] = { ...parts[name], off: false };
     }
     return { ...st, parts, profileHidden: void 0 };
   }
 
-  // vfx/core/resolve.js
+  // core/resolve.ts
   function resolveLook(theme, element, backdrop = "dark") {
     const rgb = {};
     const light = backdrop === "light";
@@ -3286,6 +3128,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     roles: { core: "#fff0a6", primary: "#ff6a14", secondary: "#b81d0a", accent: "#ffb326" },
     onLight: { core: "#7a1600", primary: "#d94800", secondary: "#9c1406", accent: "#cc7a00" }
   };
+  var FIRE_PALETTE = {
+    roles: { core: "#fff3b0", primary: "#ff9a1f", secondary: "#ff4b14", accent: "#ffd23f", dark: "#4a1c12" },
+    onLight: { core: "#c2330a", primary: "#d95b00", secondary: "#b82208", accent: "#c48400", dark: "#4a1c12" }
+  };
   var SMOKE_PALETTE = {
     roles: { core: "#eae7e2", primary: "#b5b0aa", secondary: "#6d6965", accent: "#d1ccc5" },
     onLight: { core: "#3d3a37", primary: "#787470", secondary: "#524e4b", accent: "#918d88" }
@@ -3315,48 +3161,59 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     "vehicle",
     "ambient"
   ]);
+  var BUILTIN_THEMES = /* @__PURE__ */ new Set(["neon", "toon", "pixel", "cinematic", "ink", "storybook", "anime", "grim"]);
+  var FIRE_EXPLOSION_CATEGORIES = /* @__PURE__ */ new Set([
+    "ambient",
+    "death",
+    "destruction",
+    "impact",
+    "projectile",
+    "vehicle"
+  ]);
+  var NON_FIRE_EXPLOSION_WORDS = new Set("energy plasma shockwave shockwaves underwater water ice frost snow blizzard poison toxic acid venom arcane void shadow dark holy divine radiant electric lightning sonic emp pulse kinetic magnetic gravity grav confetti heart hearts gold coin coins gravel dust smoke sand mud implosion nova paused seed petal petals flower crystal glass slime blood fireless".split(" "));
+  var FIRE_EXPLOSION_WORDS = new Set("explosion explosions fireball grenade landmine napalm detonation nuke nuclear bomb molotov dynamite tnt warhead".split(" "));
+  var FIRELESS_USE_RE = /\b(?:fireless|no\s+fire|without\s+fire)\b/i;
   var EXPLICIT_HUE_WORDS = new Set("red orange yellow green cyan blue violet purple pink magenta teal rainbow prismatic neon cyber hologram plasma arcane spectral ghost ghostly toxic acid poison cursed electric laser crystal emerald crimson amber ruby sapphire indigo jade cobalt turquoise".split(" "));
   var NATURAL_BONE_PART = /^(?:skull|skulls|bone|bones|backbones|loosebones|skeleton|cranium|ribcage)$/;
-  function naturalPaletteFor(def, theme) {
-    if (!NATURAL_CATEGORIES.has(def.category))
-      return null;
+  function isFireExplosion(def) {
+    const cat = def.category;
+    if (cat !== "explosion" && !FIRE_EXPLOSION_CATEGORIES.has(cat)) return false;
     const dot2 = def.id.indexOf(".");
     const slug = dot2 >= 0 ? def.id.slice(dot2 + 1) : def.id;
     const words2 = `${slug} ${def.title ?? ""}`.toLowerCase().match(/[a-z]+/g) ?? [];
-    if (words2.length === 0)
-      return null;
+    if (words2.length === 0) return false;
+    for (const w of words2) {
+      if (EXPLICIT_HUE_WORDS.has(w) || NON_FIRE_EXPLOSION_WORDS.has(w)) return false;
+    }
+    if (typeof def.use === "string" && FIRELESS_USE_RE.test(def.use)) return false;
+    if (cat === "explosion") return true;
+    return words2.some((w) => FIRE_EXPLOSION_WORDS.has(w));
+  }
+  function naturalPaletteFor(def, theme) {
+    if (BUILTIN_THEMES.has(theme.id) && isFireExplosion(def)) return FIRE_PALETTE;
+    if (!NATURAL_CATEGORIES.has(def.category)) return null;
+    const dot2 = def.id.indexOf(".");
+    const slug = dot2 >= 0 ? def.id.slice(dot2 + 1) : def.id;
+    const words2 = `${slug} ${def.title ?? ""}`.toLowerCase().match(/[a-z]+/g) ?? [];
+    if (words2.length === 0) return null;
     const set2 = new Set(words2);
-    for (const w of set2)
-      if (EXPLICIT_HUE_WORDS.has(w))
-        return null;
+    for (const w of set2) if (EXPLICIT_HUE_WORDS.has(w)) return null;
     const has = (...keys2) => keys2.some((k) => set2.has(k));
-    if (has("skull", "skulls", "bone", "bones", "skeleton", "skeletal", "ossuary", "cranium", "ribcage"))
-      return bonePalette(theme);
-    if (has("lava", "magma", "molten"))
-      return LAVA_PALETTE;
-    if (has("blood", "bloody", "bleed", "bleeding"))
-      return BLOOD_PALETTE;
-    if (has("snow", "snowfall", "snowflake", "snowflakes", "blizzard"))
-      return snowPalette(theme);
-    if (has("mud", "muddy"))
-      return MUD_PALETTE;
-    if (has("wood", "wooden", "timber", "plank", "planks", "bark", "splinter", "splinters", "sawdust"))
-      return WOOD_PALETTE;
-    if (has("dust", "dusty", "dirt", "sand", "sandy", "clay", "gravel", "grit"))
-      return dustPalette(theme);
-    if (has("stone", "stones", "rock", "rocks", "boulder", "boulders", "rubble", "pebble", "pebbles", "brick", "bricks", "concrete", "masonry"))
-      return STONE_PALETTE;
-    if (has("smoke", "smoky", "soot", "ash", "ashes", "steam", "steamy", "fog", "foggy", "mist", "misty", "poof"))
-      return SMOKE_PALETTE;
-    if (has("coin", "coins"))
-      return goldPalette(theme);
+    if (has("skull", "skulls", "bone", "bones", "skeleton", "skeletal", "ossuary", "cranium", "ribcage")) return bonePalette(theme);
+    if (has("lava", "magma", "molten")) return LAVA_PALETTE;
+    if (has("blood", "bloody", "bleed", "bleeding")) return BLOOD_PALETTE;
+    if (has("snow", "snowfall", "snowflake", "snowflakes", "blizzard")) return snowPalette(theme);
+    if (has("mud", "muddy")) return MUD_PALETTE;
+    if (has("wood", "wooden", "timber", "plank", "planks", "bark", "splinter", "splinters", "sawdust")) return WOOD_PALETTE;
+    if (has("dust", "dusty", "dirt", "sand", "sandy", "clay", "gravel", "grit")) return dustPalette(theme);
+    if (has("stone", "stones", "rock", "rocks", "boulder", "boulders", "rubble", "pebble", "pebbles", "brick", "bricks", "concrete", "masonry")) return STONE_PALETTE;
+    if (has("smoke", "smoky", "soot", "ash", "ashes", "steam", "steamy", "fog", "foggy", "mist", "misty", "poof")) return SMOKE_PALETTE;
+    if (has("coin", "coins")) return goldPalette(theme);
     return null;
   }
   function naturalPartPalette(partName, theme) {
-    if (!partName)
-      return null;
-    if (NATURAL_BONE_PART.test(partName.toLowerCase()))
-      return bonePalette(theme);
+    if (!partName) return null;
+    if (NATURAL_BONE_PART.test(partName.toLowerCase())) return bonePalette(theme);
     return null;
   }
   function applyPalette(look, palette) {
@@ -3364,14 +3221,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const light = look.backdrop === "light";
     for (const role of ROLES) {
       const value = (light ? palette.onLight?.[role] : void 0) ?? palette.roles[role];
-      if (value !== void 0)
-        rgb[role] = hex(value);
+      if (value !== void 0) rgb[role] = hex(value);
     }
     return { ...look, rgb };
   }
   function isElement(e) {
-    if (typeof e !== "object" || e === null)
-      return false;
+    if (typeof e !== "object" || e === null) return false;
     const el = e;
     const number = (v) => v === void 0 || typeof v === "number" && Number.isFinite(v);
     const sound = el.sound;
@@ -3391,8 +3246,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const params = {};
     for (const name in def.params) {
       const spec = def.params[name];
-      if (!spec)
-        continue;
+      if (!spec) continue;
       const raw = own?.[name] ?? bound?.[name] ?? spec.default;
       params[name] = Math.min(spec.max, Math.max(spec.min, Number.isFinite(raw) ? raw : spec.default));
     }
@@ -3408,8 +3262,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const presets = [];
       for (const named of variantNames(list[from])) {
         const preset2 = def.variants && Object.hasOwn(def.variants, named) ? def.variants[named] : void 0;
-        if (preset2)
-          presets.push(preset2);
+        if (preset2) presets.push(preset2);
         else if (warn) {
           const have = Object.keys(def.variants ?? {});
           warn(`OpenVFX: effect "${def.id}" has no variant "${named}"${have.length > 0 ? ` (it has: ${have.join(", ")})` : ""}. Played without it.`);
@@ -3425,18 +3278,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     let take = null;
     for (; at2 >= 0; at2 -= 1) {
       take = varyOf(list[at2]?.vary);
-      if (take)
-        break;
+      if (take) break;
     }
-    if (take)
-      list.splice(at2, 0, { params: varied(def, take.seed, take.amount, mergeStyles(list.slice(0, at2)).params) });
+    if (take) list.splice(at2, 0, { params: varied(def, take.seed, take.amount, mergeStyles(list.slice(0, at2)).params) });
     for (const [i, style] of list.entries()) {
       const parts = style?.parts;
-      if (!parts || typeof parts !== "object")
-        continue;
+      if (!parts || typeof parts !== "object") continue;
       const selectors = Object.keys(parts).filter((key) => key.startsWith("@"));
-      if (!selectors.length)
-        continue;
+      if (!selectors.length) continue;
       const expanded = { ...parts };
       for (const key of selectors) {
         delete expanded[key];
@@ -3448,21 +3297,18 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const key = `@${role}`;
         if (Object.hasOwn(parts, key) && !Object.hasOwn(parts, name)) {
           const part = parts[key];
-          if (part)
-            expanded[name] = part;
+          if (part) expanded[name] = part;
         }
       }
       list[i] = { ...style, parts: Object.keys(expanded).length ? expanded : void 0 };
     }
     const off2 = objectsOff(def, list);
-    if (off2)
-      list.push(off2);
+    if (off2) list.push(off2);
     if (game && (game.profile || game.gravity !== void 0)) {
       const defaults = profileStyle(game, def, list);
       if (defaults) {
         const style = mergeStyles([defaults, ...list]);
-        if (defaults.parts)
-          style.profileHidden = defaults.parts;
+        if (defaults.parts) style.profileHidden = defaults.parts;
         return style;
       }
     }
@@ -3471,28 +3317,23 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   function objectsWanted(styles) {
     for (let i = styles.length - 1; i >= 0; i -= 1) {
       const v = styles[i]?.objects;
-      if (typeof v === "boolean")
-        return v;
+      if (typeof v === "boolean") return v;
     }
     return true;
   }
   function objectsOff(def, styles) {
     const names2 = Array.isArray(def.objects) ? def.objects.filter((n) => typeof n === "string" && n !== "") : [];
-    if (names2.length === 0 || objectsWanted(styles))
-      return null;
+    if (names2.length === 0 || objectsWanted(styles)) return null;
     return { parts: Object.fromEntries(names2.map((n) => [n, { off: true }])) };
   }
   function sharedChain(shared) {
     const chain = [];
-    for (let s = shared; typeof s === "object" && s !== null && chain.length < 16; s = s.shared)
-      chain.unshift(s);
+    for (let s = shared; typeof s === "object" && s !== null && chain.length < 16; s = s.shared) chain.unshift(s);
     return chain;
   }
   function varyOf(v) {
-    if (typeof v === "number")
-      return Number.isFinite(v) ? { seed: v, amount: 0.5 } : null;
-    if (typeof v !== "object" || v === null)
-      return null;
+    if (typeof v === "number") return Number.isFinite(v) ? { seed: v, amount: 0.5 } : null;
+    if (typeof v !== "object" || v === null) return null;
     const { seed, amount } = v;
     return typeof seed === "number" && Number.isFinite(seed) ? { seed, amount: clamp01(finite(amount, 0.5)) } : null;
   }
@@ -3500,11 +3341,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const out = {};
     for (const name of Object.keys(def.params)) {
       const spec = def.params[name];
-      if (!spec)
-        continue;
+      if (!spec) continue;
       let named = 2166136261;
-      for (let i = 0; i < name.length; i += 1)
-        named = Math.imul(named ^ name.charCodeAt(i), 16777619);
+      for (let i = 0; i < name.length; i += 1) named = Math.imul(named ^ name.charCodeAt(i), 16777619);
       const given = base?.[name];
       const from = typeof given === "number" && Number.isFinite(given) ? Math.min(spec.max, Math.max(spec.min, given)) : spec.default;
       out[name] = from + (spec.min + (spec.max - spec.min) * hash01(seed, named, 31339) - from) * amount;
@@ -3550,52 +3389,54 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     amount: "density"
   };
   function recoverMisplacedParams(def, style, warnOnce, isBinding = false) {
-    if (!style || typeof style !== "object" || !def.params || typeof def.params !== "object")
-      return style;
+    if (!style || typeof style !== "object" || !def.params || typeof def.params !== "object") return style;
     const known = isBinding ? BINDING_KEYS : PLAY_KEYS;
     let copy = null;
     let nextParams = null;
     const explicitParams = style.params && typeof style.params === "object" ? style.params : void 0;
     for (const key of Object.keys(style)) {
-      if (Object.hasOwn(known, key) || !Object.hasOwn(def.params, key))
-        continue;
-      if (copy === null)
-        copy = { ...style };
+      if (Object.hasOwn(known, key) || !Object.hasOwn(def.params, key)) continue;
+      if (copy === null) copy = { ...style };
       delete copy[key];
       const val = style[key];
       const hasExplicit = explicitParams !== void 0 && Object.hasOwn(explicitParams, key);
       if (typeof val === "number" && Number.isFinite(val)) {
         if (hasExplicit) {
-          warnOnce(`misplaced:${def.id}:${key}`, `[OpenVFX] "${def.id}": "${key}" is an effect param, not a top-level play option; ignored because params.${key} was also passed. Pass { params: { ${key}: ${explicitParams[key]} } }.`);
+          warnOnce(
+            `misplaced:${def.id}:${key}`,
+            `[OpenVFX] "${def.id}": "${key}" is an effect param, not a top-level play option; ignored because params.${key} was also passed. Pass { params: { ${key}: ${explicitParams[key]} } }.`
+          );
         } else {
           nextParams ??= { ...explicitParams ?? {} };
           nextParams[key] = val;
-          warnOnce(`misplaced:${def.id}:${key}`, `[OpenVFX] "${def.id}": "${key}" is an effect param, not a top-level play option; applied as params.${key}. Pass { params: { ${key}: ${val} } }.`);
+          warnOnce(
+            `misplaced:${def.id}:${key}`,
+            `[OpenVFX] "${def.id}": "${key}" is an effect param, not a top-level play option; applied as params.${key}. Pass { params: { ${key}: ${val} } }.`
+          );
         }
       } else {
-        warnOnce(`misplaced:${def.id}:${key}`, `[OpenVFX] "${def.id}": "${key}" is an effect param, not a top-level play option (expected a finite number). Pass { params: { ${key}: <number> } }.`);
+        warnOnce(
+          `misplaced:${def.id}:${key}`,
+          `[OpenVFX] "${def.id}": "${key}" is an effect param, not a top-level play option (expected a finite number). Pass { params: { ${key}: <number> } }.`
+        );
       }
     }
-    if (!copy)
-      return style;
-    if (nextParams)
-      copy.params = nextParams;
+    if (!copy) return style;
+    if (nextParams) copy.params = nextParams;
     return copy;
   }
   function edits(a, b) {
     let row = Array.from({ length: b.length + 1 }, (_, j) => j);
     for (let i = 1; i <= a.length; i += 1) {
       const next = [i];
-      for (let j = 1; j <= b.length; j += 1)
-        next[j] = Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1));
+      for (let j = 1; j <= b.length; j += 1) next[j] = Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1));
       row = next;
     }
     return row[b.length] ?? 0;
   }
   function checkKeys(given, known, where, warn) {
     for (const key of Object.keys(given)) {
-      if (Object.hasOwn(known, key))
-        continue;
+      if (Object.hasOwn(known, key)) continue;
       const low = key.toLowerCase();
       const other = OTHER_NAMES[low];
       const names2 = Object.keys(known);
@@ -3605,20 +3446,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   }
   function checkParams(def, styles, warn, bound) {
     for (const s of styles) {
-      if (!s || typeof s !== "object")
-        continue;
+      if (!s || typeof s !== "object") continue;
       checkKeys(s, s === bound ? BINDING_KEYS : PLAY_KEYS, `a play of "${def.id}"`, warn);
       if (s.parts && typeof s.parts === "object") {
         for (const [name, part] of Object.entries(s.parts)) {
-          if (part && typeof part === "object")
-            checkKeys(part, PART_KEYS, `part "${name}" of "${def.id}"`, warn);
+          if (part && typeof part === "object") checkKeys(part, PART_KEYS, `part "${name}" of "${def.id}"`, warn);
         }
       }
-      if (!s.params || typeof s.params !== "object")
-        continue;
+      if (!s.params || typeof s.params !== "object") continue;
       for (const name of Object.keys(s.params)) {
-        if (!Object.hasOwn(def.params, name))
-          warn(`OpenVFX: effect "${def.id}" has no parameter "${name}" (it has: ${Object.keys(def.params).join(", ") || "none"}). Ignored.`);
+        if (!Object.hasOwn(def.params, name)) warn(`OpenVFX: effect "${def.id}" has no parameter "${name}" (it has: ${Object.keys(def.params).join(", ") || "none"}). Ignored.`);
       }
     }
   }
@@ -3627,21 +3464,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const hasRadiusPx = typeof changes.radiusPx === "number" && Number.isFinite(changes.radiusPx) && changes.radiusPx > 0;
     const hasRadius = typeof changes.radius === "number" && Number.isFinite(changes.radius) && changes.radius > 0;
     if (hasRadiusPx || hasRadius) {
-      if (!Object.hasOwn(changes, "scale"))
-        delete next.scale;
-      if (hasRadiusPx && !hasRadius)
-        delete next.radius;
-      if (hasRadius && !hasRadiusPx)
-        delete next.radiusPx;
+      if (!Object.hasOwn(changes, "scale")) delete next.scale;
+      if (hasRadiusPx && !hasRadius) delete next.radius;
+      if (hasRadius && !hasRadiusPx) delete next.radiusPx;
     }
-    if (changes.params && typeof changes.params === "object")
-      next.params = { ...own.params ?? {}, ...changes.params };
+    if (changes.params && typeof changes.params === "object") next.params = { ...own.params ?? {}, ...changes.params };
     if (changes.parts && typeof changes.parts === "object") {
       const parts = { ...own.parts ?? {} };
       for (const name of Object.keys(changes.parts)) {
         const part = changes.parts[name];
-        if (part && typeof part === "object")
-          parts[name] = { ...parts[name] ?? {}, ...part };
+        if (part && typeof part === "object") parts[name] = { ...parts[name] ?? {}, ...part };
       }
       next.parts = parts;
     }
@@ -3672,46 +3504,39 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   ]);
   function needsBuild(changes, floor) {
     for (const key of Object.keys(changes)) {
-      if (!LIVE.has(key) || floor && (key === "scale" || key === "radiusPx" || key === "radius" || key === "stretch"))
-        return true;
+      if (!LIVE.has(key) || floor && (key === "scale" || key === "radiusPx" || key === "radius" || key === "stretch")) return true;
     }
     return false;
   }
   function keepsSims(changes) {
-    if ("density" in changes || "intensity" in changes || "params" in changes || "variant" in changes || "vary" in changes || "reduced" in changes)
-      return false;
-    if ("objects" in changes)
-      return false;
+    if ("density" in changes || "intensity" in changes || "params" in changes || "variant" in changes || "vary" in changes || "reduced" in changes) return false;
+    if ("objects" in changes) return false;
     for (const part of Object.values(changes.parts ?? {})) {
-      if (part && ("density" in part || "off" in part || "speed" in part || "delay" in part))
-        return false;
+      if (part && ("density" in part || "off" in part || "speed" in part || "delay" in part)) return false;
     }
     return true;
   }
   function floorIn(st, unit2) {
     const f = st.floor;
-    if (!f)
-      return null;
+    if (!f) return null;
     return { y: f.y / (unit2 * (st.stretch?.[1] ?? 1)), bounce: f.bounce, friction: f.friction };
   }
   function clipArea(st) {
     const clip = st.clip;
-    if (!clip)
-      return null;
+    if (!clip) return null;
     const soft = Math.max(0, finite(clip.soft, 0));
     const invert = clip.invert === true;
     const b = clip.box;
     if (b && b[2] > 0 && b[3] > 0) {
       const area = { circle: false, cx: b[0] + b[2] / 2, cy: b[1] + b[3] / 2, hx: b[2] / 2, hy: b[3] / 2, soft, invert };
-      if (isPicture(clip.mask))
-        area.mask = clip.mask;
+      if (isPicture(clip.mask)) area.mask = clip.mask;
       return area;
     }
     const c = clip.circle;
     return c && c[2] > 0 ? { circle: true, cx: c[0], cy: c[1], hx: c[2], hy: c[2], soft, invert } : null;
   }
 
-  // vfx/core/compose.js
+  // core/compose.ts
   var PLACING = ["x", "y", "z", "rotation", "direction", "target", "element", "seed", "text", "follow", "surfaceNormal", "offset"];
   var DEAD = { id: 0, alive: false, stop() {
   }, kill() {
@@ -3723,10 +3548,8 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var CONTACT2 = /* @__PURE__ */ Symbol("shared surface");
   function claimSurface(o) {
     const contact2 = o[CONTACT2];
-    if (!contact2)
-      return true;
-    if (contact2.used)
-      return false;
+    if (!contact2) return true;
+    if (contact2.used) return false;
     contact2.used = true;
     return true;
   }
@@ -3755,17 +3578,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     stop() {
       this.off = true;
-      for (const m of this.members)
-        m.stop();
+      for (const m of this.members) m.stop();
     }
     kill() {
       this.off = true;
-      for (const m of this.members)
-        m.kill();
+      for (const m of this.members) m.kill();
     }
     moveTo(x, y, z = 0) {
-      if (!num(x) || !num(y))
-        return;
+      if (!num(x) || !num(y)) return;
       this.place = [x, y, num(z) ? z : 0];
       for (let i = 0; i < this.members.length; i++) {
         const d = this.offsets?.[i];
@@ -3773,25 +3593,19 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
     }
     aim(x, y, z = 0) {
-      if (!num(x) || !num(y))
-        return;
+      if (!num(x) || !num(y)) return;
       this.aimed = [x, y, num(z) ? z : 0];
-      for (const m of this.members)
-        m.aim(x, y, z);
+      for (const m of this.members) m.aim(x, y, z);
     }
     set(name, value) {
-      if (!num(value))
-        return;
+      if (!num(value)) return;
       this.inputs.set(name, value);
-      for (const m of this.members)
-        m.set(name, value);
+      for (const m of this.members) m.set(name, value);
     }
     style(changes) {
-      if (typeof changes !== "object" || changes === null)
-        return;
+      if (typeof changes !== "object" || changes === null) return;
       this.changes = restyled(this.changes ?? {}, changes);
-      for (const m of this.members)
-        m.style(changes);
+      for (const m of this.members) m.style(changes);
     }
     /**
      * Play one step: the shared options under its own, with whatever the group was told since it began. `lead`: seconds
@@ -3805,20 +3619,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         o[CONTACT2] = shared[CONTACT2] ?? (this.contact ??= { used: false });
       }
       for (const key of PLACING) {
-        if (o[key] === void 0 && shared[key] !== void 0)
-          o[key] = shared[key];
+        if (o[key] === void 0 && shared[key] !== void 0) o[key] = shared[key];
       }
-      if (lead !== null)
-        o.delay = lead + playDelay(own.delay);
-      if (this.changes)
-        o = restyled(o, this.changes);
+      if (lead !== null) o.delay = lead + playDelay(own.delay);
+      if (this.changes) o = restyled(o, this.changes);
       if (this.place) {
         o.x = this.place[0];
         o.y = this.place[1];
         o.z = this.place[2];
       }
-      if (this.aimed)
-        o.target = this.aimed;
+      if (this.aimed) o.target = this.aimed;
       o.onEnd = () => {
         try {
           own.onEnd?.();
@@ -3837,8 +3647,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const h = effect !== void 0 ? vfx.play(effect, o) : typeof event === "string" ? vfx.cue(event, o) : DEAD;
       if (h.alive) {
         this.members.push(h);
-        for (const [name, value] of this.inputs)
-          h.set(name, value);
+        for (const [name, value] of this.inputs) h.set(name, value);
       }
       return h;
     }
@@ -3849,12 +3658,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     for (const step of steps) {
       let done = false;
       const end = () => {
-        if (done)
-          return;
+        if (done) return;
         done = true;
         left -= 1;
-        if (left === 0)
-          shared.onEnd?.();
+        if (left === 0) shared.onEnd?.();
       };
       const h = group.start(vfx, step, shared, null, { end });
       if (!h.alive && !done) {
@@ -3878,27 +3685,22 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const wait = next ? next.after ?? "end" : "end";
       let gone = false;
       const go = () => {
-        if (gone)
-          return;
+        if (gone) return;
         gone = true;
-        if (next)
-          run(i + 1, 0);
-        else
-          shared.onEnd?.();
+        if (next) run(i + 1, 0);
+        else shared.onEnd?.();
       };
       const h = group.start(vfx, step, shared, lead, {
         // A step that ends before the signal the next one waits for still hands on, so a chain is never left hanging.
         end: go,
         signal: typeof wait === "string" && wait !== "end" ? (name) => {
-          if (name === wait)
-            go();
+          if (name === wait) go();
         } : void 0
       });
       if (next !== void 0 && num(wait)) {
         gone = true;
         run(i + 1, lead + playDelay(step.delay) + Math.max(0, wait));
-      } else if (!h.alive && next)
-        go();
+      } else if (!h.alive && next) go();
     };
     run(0, playDelay(shared.delay));
     return group;
@@ -3907,14 +3709,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var Groups = class {
     live = [];
     keep(h) {
-      if (this.live.length >= 64)
-        this.live = this.live.filter((g) => g.alive);
+      if (this.live.length >= 64) this.live = this.live.filter((g) => g.alive);
       this.live.push(h);
       return h;
     }
     end() {
-      for (const g of this.live.splice(0))
-        g.kill();
+      for (const g of this.live.splice(0)) g.kill();
     }
     /** One row of ordinary plays. Only the admitted copies count towards the group's single completion. */
     repeat(o, spec, seed, start) {
@@ -3923,8 +3723,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const row = new Group(members, offsets);
       let left = spec.count;
       const end = () => {
-        if (--left === 0 && typeof o.onEnd === "function")
-          o.onEnd();
+        if (--left === 0 && typeof o.onEnd === "function") o.onEnd();
       };
       let follow = typeof o.follow === "function" ? o.follow : void 0;
       let at2;
@@ -3939,20 +3738,18 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           seed: i === 0 ? seed : hash(seed, i),
           onEnd: end
         };
-        if (follow)
-          copy.follow = () => {
-            if (!follow)
-              return null;
-            if (members.findIndex((m) => m.alive) === index) {
-              try {
-                at2 = follow.call(o);
-              } catch (error) {
-                follow = void 0;
-                throw error;
-              }
+        if (follow) copy.follow = () => {
+          if (!follow) return null;
+          if (members.findIndex((m) => m.alive) === index) {
+            try {
+              at2 = follow.call(o);
+            } catch (error) {
+              follow = void 0;
+              throw error;
             }
-            return at2 && [at2[0] + dx, at2[1] + dy, at2[2]];
-          };
+          }
+          return at2 && [at2[0] + dx, at2[1] + dy, at2[2]];
+        };
         const h = start(copy, { row, lag: i * spec.delay });
         if (!h.alive) {
           left--;
@@ -3978,20 +3775,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
       let shared = {};
       for (const s of [combo.style, game, binding, ...over, own]) {
-        if (typeof s === "object" && s !== null)
-          shared = { ...s, shared };
+        if (typeof s === "object" && s !== null) shared = { ...s, shared };
       }
       for (const s of sharedChain(shared)) {
-        if (num(s.delay))
-          shared.delay = playDelay(s.delay);
+        if (num(s.delay)) shared.delay = playDelay(s.delay);
         for (const key of PLACING) {
-          if (s[key] !== void 0)
-            shared[key] = s[key];
+          if (s[key] !== void 0) shared[key] = s[key];
         }
         if (s.surface !== void 0) {
           shared.surface = s.surface;
-          if (s[CONTACT2] !== void 0)
-            shared[CONTACT2] = s[CONTACT2];
+          if (s[CONTACT2] !== void 0) shared[CONTACT2] = s[CONTACT2];
         }
       }
       shared[COMBO] = name;
@@ -3999,13 +3792,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   };
 
-  // vfx/core/role-data.js
-  var roleData = { "cosmic.meteor": { "warning": "cue", "crater": "physical", "shockwave": "cue", "smoke": "physical", "tail": "physical", "meteor": "light", "blast": "light", "chunks": "physical" }, "fire.burning-ground": { "ground": "physical", "flames": "physical", "embers": "physical", "smoke": "physical", "light": "light" }, "ice.frost-spread": { "sheen": "light", "veins": "physical", "crystals": "physical", "mist": "physical", "glints": "light", "light": "light" }, "ice.shard-volley": { "glint": "ornament", "shards": "physical", "frost": "physical", "splinters": "physical", "mist": "physical", "light": "light" }, "shadow.void-orb": { "streaks": "physical", "motes": "physical", "orb": "physical", "flash": "light", "burstRing": "light", "shards": "physical" } };
+  // core/role-data.ts
+  var roleData = {};
 
-  // vfx/core/kind-data.js
-  var kindData = { "cosmic.meteor": "spray", "ice.frost-spread": "creep", "ice.shard-volley": "spray", "shadow.void-orb": "glow" };
+  // core/kind-data.ts
+  var kindData = {};
 
-  // vfx/core/define.js
+  // core/define.ts
   var CATEGORIES = [
     "impact",
     "explosion",
@@ -4065,8 +3858,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   function effectProblems(def) {
     const problems = [];
     const need2 = (ok, message) => {
-      if (!ok)
-        problems.push(message);
+      if (!ok) problems.push(message);
     };
     need2(ID.test(def.id), 'id must look like "category.kebab-name"');
     need2(def.id.split(".")[0] === def.category, "id must start with its category");
@@ -4094,17 +3886,24 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     need2(def.kind === void 0 || typeof def.kind === "string" && /^[a-z][a-z0-9]*$/.test(def.kind), 'kind must be a kind id such as "glow" (kinds/<kind>.json)');
     const objects = def.objects;
-    need2(objects === void 0 || Array.isArray(objects) && objects.every((n) => typeof n === "string" && /^[a-z][a-zA-Z0-9]*$/.test(n)) && new Set(objects).size === objects.length, "objects must be a list of distinct part names");
+    need2(
+      objects === void 0 || Array.isArray(objects) && objects.every((n) => typeof n === "string" && /^[a-z][a-zA-Z0-9]*$/.test(n)) && new Set(objects).size === objects.length,
+      "objects must be a list of distinct part names"
+    );
     const aliases = def.aliases;
-    need2(aliases === void 0 || Array.isArray(aliases) && aliases.every((a) => typeof a === "string" && ID.test(a) && a !== def.id) && new Set(aliases).size === aliases.length, 'aliases must be distinct former ids like "category.kebab-name", other than the id');
-    if (def.aliasVariants !== void 0)
-      need2(!!def.aliasVariants && typeof def.aliasVariants === "object" && !Array.isArray(def.aliasVariants) && Object.entries(def.aliasVariants).every(([id, name]) => Array.isArray(aliases) && aliases.includes(id) && variants.includes(name)), "aliasVariants must map former ids to declared variants");
+    need2(
+      aliases === void 0 || Array.isArray(aliases) && aliases.every((a) => typeof a === "string" && ID.test(a) && a !== def.id) && new Set(aliases).size === aliases.length,
+      'aliases must be distinct former ids like "category.kebab-name", other than the id'
+    );
+    if (def.aliasVariants !== void 0) need2(
+      !!def.aliasVariants && typeof def.aliasVariants === "object" && !Array.isArray(def.aliasVariants) && Object.entries(def.aliasVariants).every(([id, name]) => Array.isArray(aliases) && aliases.includes(id) && variants.includes(name)),
+      "aliasVariants must map former ids to declared variants"
+    );
     const names2 = Object.keys(def.params);
     need2(names2.length <= 24, "at most 24 parameters");
     for (const name of names2) {
       const p = def.params[name];
-      if (!p)
-        continue;
+      if (!p) continue;
       need2(/^[a-z][a-zA-Z0-9]*$/.test(name), `parameter "${name}" must be camelCase`);
       need2(p.min < p.max && p.default >= p.min && p.default <= p.max, `parameter "${name}" needs min < max and a default in range`);
       need2(p.about.length >= 8, `parameter "${name}" needs a description`);
@@ -4120,8 +3919,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const plain = def;
     if (!SLIM_RUNTIME) {
       const problems = effectProblems(plain);
-      if (problems.length > 0)
-        throw new Error(`Effect "${def.id}": ${problems.join("; ")}`);
+      if (problems.length > 0) throw new Error(`Effect "${def.id}": ${problems.join("; ")}`);
     }
     if (Object.isExtensible(plain) && !Object.hasOwn(plain, "roles")) {
       Object.defineProperty(plain, "roles", { get: () => registered.get(plain) ?? roleData[plain.id] });
@@ -4130,23 +3928,19 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   }
   function effectsById(defs) {
     const byId = /* @__PURE__ */ new Map();
-    for (const def of defs)
-      byId.set(def.id, def);
+    for (const def of defs) byId.set(def.id, def);
     const live = new Set(byId.keys());
     for (const def of defs) {
       for (const alias of Array.isArray(def.aliases) ? def.aliases : []) {
-        if (typeof alias === "string" && !live.has(alias) && !byId.has(alias))
-          byId.set(alias, def);
+        if (typeof alias === "string" && !live.has(alias) && !byId.has(alias)) byId.set(alias, def);
       }
     }
     return byId;
   }
   function defineShape(def) {
     if (!SLIM_RUNTIME) {
-      if (!/^[a-z][a-z0-9-]*$/.test(def.name))
-        throw new Error(`Shape "${def.name}": name must be kebab case`);
-      if (Object.keys(def.params).length > 16)
-        throw new Error(`Shape "${def.name}": at most 16 parameters`);
+      if (!/^[a-z][a-z0-9-]*$/.test(def.name)) throw new Error(`Shape "${def.name}": name must be kebab case`);
+      if (Object.keys(def.params).length > 16) throw new Error(`Shape "${def.name}": at most 16 parameters`);
       if (!def.glsl.includes(def.warp ? "vec2 warp(" : "vec4 shape(")) {
         throw new Error(`Shape "${def.name}": glsl must define ${def.warp ? "vec2 warp(vec2 uv)" : "vec4 shape(vec2 uv)"}`);
       }
@@ -4154,7 +3948,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return Object.freeze(def);
   }
 
-  // vfx/core/part.js
+  // core/part.ts
   function floorView(view) {
     return SLIM_2D ? false : view.groundN[0] !== view.normal[0] || view.groundN[1] !== view.normal[1] || view.groundN[2] !== view.normal[2] || view.groundY[2] === -1;
   }
@@ -4180,26 +3974,22 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   }
   var SPRITE_SHAPES = new Map(MARK_SHAPES.map((name, i) => [name, i]));
   function markShape(sprite, look) {
-    if (typeof look.mark === "string")
-      return look.mark;
+    if (typeof look.mark === "string") return look.mark;
     return sprite === "spark" || sprite === "mote" || sprite === "puff" || sprite === "shard" || sprite === "flare" ? look.sprites[sprite] : sprite;
   }
   function pictureOf(sprite, look) {
-    if (look.mark !== void 0)
-      return typeof look.mark === "string" ? null : look.mark;
+    if (look.mark !== void 0) return typeof look.mark === "string" ? null : look.mark;
     const pics = look.pictures;
     return pics && Object.hasOwn(pics, sprite) ? pics[sprite] ?? null : null;
   }
   var positive = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
   function pictureAspect(p) {
     const r = p.region;
-    if (r && positive(r[2]) && positive(r[3]))
-      return r[2] / r[3];
+    if (r && positive(r[2]) && positive(r[3])) return r[2] / r[3];
     const im = typeof p.image === "object" && p.image !== null ? p.image : {};
     const w = positive(im.naturalWidth) ? im.naturalWidth : im.width;
     const h = positive(im.naturalHeight) ? im.naturalHeight : im.height;
-    if (positive(w) && positive(h))
-      return w / h;
+    if (positive(w) && positive(h)) return w / h;
     return positive(p.aspect) ? p.aspect : 1;
   }
   function pictureMark(pic, sheet) {
@@ -4218,8 +4008,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var addOf = (look, own) => look.blend === void 0 ? own : look.blend === "add" ? 1 : 0;
   function dressed(layer, look) {
     const blend = look.blend === "multiply" || look.blend === "screen" ? look.blend : null;
-    if (!blend)
-      return layer;
+    if (!blend) return layer;
     const out = {
       draw(run) {
         const f = run.frame;
@@ -4233,32 +4022,26 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         }
         for (let i = from; i < f.items.length; i += 1) {
           const item = f.items[i];
-          if (item && (item.kind === "shape" || item.kind === "text"))
-            item.blend = blend;
+          if (item && (item.kind === "shape" || item.kind === "text")) item.blend = blend;
         }
       }
     };
-    if (layer.mem)
-      out.mem = layer.mem;
-    if (layer.particles)
-      out.particles = layer.particles;
+    if (layer.mem) out.mem = layer.mem;
+    if (layer.particles) out.particles = layer.particles;
     return out;
   }
   var PEAK_STEPS = 128;
   var LINE_SOLID = 0.5;
   function flatLevel(level, line) {
     const l = Math.min(1, level);
-    if (!(l > 3e-3 && l < 1))
-      return { a: 1, size: 1, thin: 1 };
+    if (!(l > 3e-3 && l < 1)) return { a: 1, size: 1, thin: 1 };
     return line ? { a: 1 / l, size: 1, thin: Math.min(1, l / LINE_SOLID) } : { a: 1 / l, size: Math.sqrt(l), thin: 1 };
   }
   function flatShape(shape, alpha) {
     const name = shape.thin ?? "width";
     const slot = name === "" ? -1 : Object.keys(shape.params).indexOf(name);
     let peak = at(alpha, 0, 1);
-    if (typeof alpha === "function")
-      for (let i = 1; i <= PEAK_STEPS; i += 1)
-        peak = Math.max(peak, alpha(i / PEAK_STEPS));
+    if (typeof alpha === "function") for (let i = 1; i <= PEAK_STEPS; i += 1) peak = Math.max(peak, alpha(i / PEAK_STEPS));
     peak = peak > 0 ? Math.min(1, peak) : 1;
     const thick = slot >= 0 && slot < 16 ? slot : -1;
     return { slot: thick, peak, ...flatLevel(peak, thick >= 0) };
@@ -4269,15 +4052,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     FLAT.a = f.a;
     FLAT.thin = f.thin;
     FLAT.size = f.size;
-    if (!(fade2 > 3e-3 && fade2 < 1))
-      return;
+    if (!(fade2 > 3e-3 && fade2 < 1)) return;
     FLAT.a *= fade2 ** -solid;
-    if (f.slot < 0)
-      FLAT.size *= fade2 ** (solid * 0.5);
-    else if (fade2 ** solid < THIN_GONE)
-      FLAT.a = 0;
-    else
-      FLAT.thin = Math.max(1e-4, FLAT.thin * fade2 ** solid);
+    if (f.slot < 0) FLAT.size *= fade2 ** (solid * 0.5);
+    else if (fade2 ** solid < THIN_GONE) FLAT.a = 0;
+    else FLAT.thin = Math.max(1e-4, FLAT.thin * fade2 ** solid);
   }
   var FLIGHT2 = { x: 0, y: 0, vx: 0, vy: 0, z: 0, vz: 0, landed: false, since: 0 };
   function dragTerms(drag, t, out = { d: 0, g: 0, decay: 1 }) {
@@ -4312,35 +4091,28 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     let hi = span;
     if (!SLIM_2D && spatial && drag <= 1e-4) {
       const h = y0 - floor, det = vy * vy - 2 * gy * h;
-      if (det < 0 || vy >= 0 && gy >= 0)
-        return -1;
+      if (det < 0 || vy >= 0 && gy >= 0) return -1;
       const speed = Math.sqrt(det);
       const hit = vy < 0 ? 2 * h / (speed - vy) : (vy + speed) / -gy;
       return hit <= span ? hit : -1;
     }
     if (height(y0, vy, gy, drag, span) >= floor) {
-      if (!(gy > 0 && vy < 0))
-        return -1;
+      if (!(gy > 0 && vy < 0)) return -1;
       const low = drag > 1e-4 ? Math.log(1 - vy * drag / gy) / drag : -vy / gy;
-      if (!(low > 0 && low < span) || height(y0, vy, gy, drag, low) >= floor)
-        return -1;
+      if (!(low > 0 && low < span) || height(y0, vy, gy, drag, low) >= floor) return -1;
       hi = low;
     } else if (!SLIM_2D && spatial) {
-      if (gy > 0 && vy < 0)
-        hi = Math.log(1 - vy * drag / gy) / drag;
+      if (gy > 0 && vy < 0) hi = Math.log(1 - vy * drag / gy) / drag;
       else {
         hi = 0.125;
-        while (hi < span && height(y0, vy, gy, drag, hi) >= floor)
-          hi *= 2;
+        while (hi < span && height(y0, vy, gy, drag, hi) >= floor) hi *= 2;
       }
     }
     let lo = 0;
     for (let i = 0; i < 32; i += 1) {
       const mid = (lo + hi) / 2;
-      if (height(y0, vy, gy, drag, mid) >= floor)
-        lo = mid;
-      else
-        hi = mid;
+      if (height(y0, vy, gy, drag, mid) >= floor) lo = mid;
+      else hi = mid;
     }
     return hi;
   }
@@ -4381,7 +4153,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   }
 
-  // vfx/core/volume.js
+  // core/volume.ts
   var VOLUME_SHEETS = ["rolling-smoke", "plume", "fireball", "flame", "puff", "steam", "wisp", "dust", "dust-ring", "ember"];
   function upright(run, v, offset) {
     const { right, up: up2, groundX, groundN } = run.view;
@@ -4394,11 +4166,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     if (SLIM_2D) {
       return void 0;
     } else {
-      if (spec.volumetric === false || spec.space === "ground" || spec.facing && spec.facing !== "camera" || !picture?.matter)
-        return;
+      if (spec.volumetric === false || spec.space === "ground" || spec.facing && spec.facing !== "camera" || !picture?.matter) return;
       const sequence2 = VOLUME_SHEETS.find((name) => name === picture.volumeSequence);
-      if (!sequence2 || ["core", "glow", "burst", "disc", "ring", "shockfront"].includes(fallback.name))
-        return;
+      if (!sequence2 || ["core", "glow", "burst", "disc", "ring", "shockfront"].includes(fallback.name)) return;
       const material = spec.material ?? (sequence2 === "fireball" || sequence2 === "flame" || sequence2 === "ember" ? "fire" : sequence2 === "steam" || sequence2 === "wisp" ? "steam" : sequence2.startsWith("dust") ? "earth" : "smoke");
       return {
         name: spec.name ?? fallback.name,
@@ -4414,30 +4184,26 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   function smokePalette(spec, run, shape) {
     const parts = run.st?.parts;
     const part = parts && Object.hasOwn(parts, spec.name) ? parts[spec.name] : void 0;
-    if (run.look.recoloured || run.look.ramp || wholeRecolour(part?.colors))
-      return null;
+    if (run.look.recoloured || run.look.ramp || wholeRecolour(part?.colors)) return null;
     const look = partLook(run.look, part);
     const rgb = materialLook({ ...look, recoloured: true }, "smoke").rgb;
     const paint2 = shape.c.slice();
     const roles = [spec.color ?? "core", spec.color2 ?? "primary", spec.color3 ?? "secondary"];
     roles.forEach((role, i) => {
-      if (role !== "dark")
-        paint2.set(rgb[role], 4 * i);
+      if (role !== "dark") paint2.set(rgb[role], 4 * i);
     });
     return paint2.some((v, i) => v !== shape.c[i]) ? paint2 : null;
   }
   function volumeLayer(spec, flat, generic) {
     if (SLIM_2D) {
-      if (generic)
-        return flat;
+      if (generic) return flat;
       return {
         particles: flat.particles,
         draw(run, sampled) {
           const f = run.frame, index = f.items.length;
           flat.draw(run, sampled);
           const shape = f.items[index];
-          if (shape?.kind !== "shape")
-            return;
+          if (shape?.kind !== "shape") return;
           const density = Math.max(0, at(spec.density, shape.t[1], 1));
           if (!density) {
             f.items.pop();
@@ -4454,11 +4220,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         flat.draw(run, sampled);
         const drawn = f.items[index];
         const sheet = generic && drawn?.kind === "marks" && drawn.tex?.matter ? drawn : void 0;
-        if (generic && (!sheet || f.volumeSlots === void 0))
-          return;
+        if (generic && (!sheet || f.volumeSlots === void 0)) return;
         const shape = sheet ? generic : drawn;
-        if (shape?.kind !== "shape")
-          return;
+        if (shape?.kind !== "shape") return;
         if (sheet) {
           const offset = sheet.first * MARK_FLOATS;
           for (let i = 0; i < 3; i++) {
@@ -4472,8 +4236,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           let area = Math.hypot(...shape.u) * Math.hypot(...shape.v);
           for (let i = index - 1; i >= f.volumeStart; i--) {
             const other = f.items[i];
-            if (other?.kind !== "volume" || !other.promoted)
-              continue;
+            if (other?.kind !== "volume" || !other.promoted) continue;
             const size = Math.hypot(...other.fallback.u) * Math.hypot(...other.fallback.v);
             if (size < area) {
               area = size;
@@ -4482,16 +4245,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           }
         }
         const eligible = (f.volumeSlots || replace >= 0) && !f.clip && !f.blend && !run.look.theme.pixel && !run.look.solid;
-        if (generic && !eligible)
-          return;
+        if (generic && !eligible) return;
         const u = shape.t[1];
         const density = Math.max(0, at(spec.density, u, 1));
         if (!density) {
           f.items.pop();
           return;
         }
-        if (!generic)
-          shape.t[3] *= Math.min(1, density);
+        if (!generic) shape.t[3] *= Math.min(1, density);
         const { groundN, groundY, normal } = run.view;
         const floor = groundN[0] !== normal[0] || groundN[1] !== normal[1] || groundN[2] !== normal[2];
         const projectCentre = floor && !flat.spatialPos;
@@ -4501,22 +4262,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           shape.pos[1] = run.oy + p[1];
           shape.pos[2] = run.oz + p[2];
         }
-        if (!eligible || f.volumeSlots === void 0)
-          return;
+        if (!eligible || f.volumeSlots === void 0) return;
         box ??= new Float32Array(16);
-        if (shape.clip)
-          delete shape.clip;
-        if (f.art)
-          shape.art = f.art;
-        else
-          delete shape.art;
+        if (shape.clip) delete shape.clip;
+        if (f.art) shape.art = f.art;
+        else delete shape.art;
         const depth2 = Math.hypot(...shape.u) * at(spec.thickness, u, 1);
-        if (!(depth2 > 0))
-          return;
+        if (!(depth2 > 0)) return;
         box.set(floor ? upright(run, shape.u, false) : shape.u);
         box.set(floor ? upright(run, shape.v, false) : shape.v, 4);
-        for (let i = 0; i < 3; i++)
-          box[8 + i] = depth2 * (floor ? -groundY[i] : normal[i]);
+        for (let i = 0; i < 3; i++) box[8 + i] = depth2 * (floor ? -groundY[i] : normal[i]);
         if (projectCentre && generic) {
           const p = upright(run, shape.pos, true);
           shape.pos[0] = run.ox + p[0];
@@ -4528,8 +4283,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         if (replace >= 0) {
           const other = f.items[replace];
           f.items[replace] = other.sheet ?? other.fallback;
-        } else
-          f.volumeSlots--;
+        } else f.volumeSlots--;
         const item = f.stamp({
           kind: "volume",
           fallback: shape,
@@ -4542,11 +4296,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           sequence: spec.sequence
         });
         if (!generic && spec.material === "smoke" && f.volumeQuality) {
-          if (smokePaint === void 0)
-            smokePaint = smokePalette(spec, run, shape);
+          if (smokePaint === void 0) smokePaint = smokePalette(spec, run, shape);
           if (smokePaint) {
-            for (let i = 3; i < 12; i += 4)
-              smokePaint[i] = shape.c[i];
+            for (let i = 3; i < 12; i += 4) smokePaint[i] = shape.c[i];
             item.smokePaint = smokePaint;
           }
         }
@@ -4555,7 +4307,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   }
 
-  // vfx/core/reach.js
+  // core/reach.ts
   var matter = [
     [/^(flame|vapour|spray|glow)$/, /\bfire ?balls?\b/, "fireball"],
     [/^(flame|vapour|glow)$/, /\b(embers?|cinders?)\b/, "ember"],
@@ -4582,56 +4334,37 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var flocks = /\b(birds|bats|gnats|flies|midges|bugs|moths|fish|crows|bees|doves|scouts|leaders|followers|outriders|stragglers|swarm|flock|shoal)$/;
   var clouds = /^(motes|glints|flock|orbit|bubbles|drops|vapour|fog|grains|debris|spray|flame|vortex)$/;
   function scatter(kind, name, s) {
-    if (s.pull || s.each || s.velocityStretch || s.from?.shape === "arc" || s.from?.shape === "line" || (s.count ?? Infinity) <= 1 || /\b(frame|rim|edge|tip|outline|border|seam|ring|contact|surface)\b/.test(name))
-      return false;
-    if (!loose.test(name) && !(kind === "flock" && flocks.test(name)) && !(clouds.test(kind) && /\b(stars|pearls|beads|crystals|leaves|puffs|wisps|tufts|fluff|kernels|sand|chaff|mist|haze|billows|plumes|clouds)$/.test(name)))
-      return false;
+    if (s.pull || s.each || s.velocityStretch || s.from?.shape === "arc" || s.from?.shape === "line" || (s.count ?? Infinity) <= 1 || /\b(frame|rim|edge|tip|outline|border|seam|ring|contact|surface)\b/.test(name)) return false;
+    if (!loose.test(name) && !(kind === "flock" && flocks.test(name)) && !(clouds.test(kind) && /\b(stars|pearls|beads|crystals|leaves|puffs|wisps|tufts|fluff|kernels|sand|chaff|mist|haze|billows|plumes|clouds)$/.test(name))) return false;
     const from = s.from;
     return maxOf(s.speed ?? 0) > 0 || !!(from && (from.shape === "box" ? from.w > 0 : "r" in from && from.r > 0));
   }
   function spreadFor(def, kind, name, s) {
     const from = s.from;
-    if (s.pull || s.velocityStretch)
-      return;
+    if (s.pull || s.velocityStretch) return;
     if (from?.shape === "line" || from?.shape === "arc") {
-      if (kind === "rings" && def.category === "impact" && def.timing === "once" && !s.loop && s.rate === void 0 && (s.count ?? 0) > 1 && Number.isFinite(s.count) && Number.isFinite(s.emit ?? 0) && Number.isFinite(s.dir) && !s.each && s.orbit === void 0 && maxOf(s.speed ?? 0) > 0 && (typeof s.gravity === "number" ? s.gravity > 0 : (s.gravity?.[1] ?? 0) < 0) && (from.shape === "arc" && name === "droplets" && s.sprite === "drop" || from.shape === "line" && name === "sparks" && s.sprite === "spark"))
-        return "cloud";
+      if (kind === "rings" && def.category === "impact" && def.timing === "once" && !s.loop && s.rate === void 0 && (s.count ?? 0) > 1 && Number.isFinite(s.count) && Number.isFinite(s.emit ?? 0) && Number.isFinite(s.dir) && !s.each && s.orbit === void 0 && maxOf(s.speed ?? 0) > 0 && (typeof s.gravity === "number" ? s.gravity > 0 : (s.gravity?.[1] ?? 0) < 0) && (from.shape === "arc" && name === "droplets" && s.sprite === "drop" || from.shape === "line" && name === "sparks" && s.sprite === "spark")) return "cloud";
       return;
     }
-    if (def.category === "weather" && from?.shape === "box" && from.w > 0 && !s.orbit && /\b(rain|drops|snow|streaks|splashes)$/.test(name) && (s.sprite === "streak" || s.sprite === "drop" || name === "splashes"))
-      return "weather";
-    if (from?.shape === "box" && from.w > 0 && !s.each && !s.orbit && /^(glow|rim|vortex|motes)$/.test(kind) && /^(heal|buff|status|holy|portal|summon|aura)$/.test(def.category) && /^(motes?|crosses|sparks?|embers?|particles?|glints?)$/.test(name))
-      return "column";
-    if (from?.shape === "ring" && !from.at && !s.each && def.category === "shield" && /^(twinkles|sparks|shards|glints|motes)$/.test(name))
-      return "shell";
-    if (def.category === "explosion" && /^(fire ?balls?|debris|smoke|embers?|sparks?|shards?)$/.test(name) && maxOf(s.speed ?? 0) > 0 && !from?.at && from?.shape !== "box")
-      return "burst";
+    if (def.category === "weather" && from?.shape === "box" && from.w > 0 && !s.orbit && /\b(rain|drops|snow|streaks|splashes)$/.test(name) && (s.sprite === "streak" || s.sprite === "drop" || name === "splashes")) return "weather";
+    if (from?.shape === "box" && from.w > 0 && !s.each && !s.orbit && /^(glow|rim|vortex|motes)$/.test(kind) && /^(heal|buff|status|holy|portal|summon|aura)$/.test(def.category) && /^(motes?|crosses|sparks?|embers?|particles?|glints?)$/.test(name)) return "column";
+    if (from?.shape === "ring" && !from.at && !s.each && def.category === "shield" && /^(twinkles|sparks|shards|glints|motes)$/.test(name)) return "shell";
+    if (def.category === "explosion" && /^(fire ?balls?|debris|smoke|embers?|sparks?|shards?)$/.test(name) && maxOf(s.speed ?? 0) > 0 && !from?.at && from?.shape !== "box") return "burst";
   }
   function surfaceRole(def, kind, name, shape, spec) {
-    if (kind === "sky")
-      return;
+    if (kind === "sky") return;
     const primitive = /^(disc|ring|solid-ring|shockfront|glow)$/.test(shape.name);
-    if (primitive && /^(ground (ring|disc|shadow)|shock ?wave( disc)?|scorch( mark)?|shadow|contact shadow|cast shadow)$/.test(name))
-      return "ground";
-    if (primitive && /^(creep|growth|peel|liquid|shadow|rings|debris|vapour|spray|flame)$/.test(kind) && /^(puddle|ground (glow|pool|pulse)|floor (glow|ring|shadow)|foot shadow|scorch (ring|disc)|burn mark|crater|ground contact)$/.test(name))
-      return "ground";
-    if (kind === "creep" && (name === "pits" && shape.name === "pitting" || name === "splash" && shape.name === "ring"))
-      return "ground";
-    if (kind === "growth" && primitive && name === "roots" && def.category === "nature")
-      return "ground";
-    if (kind === "rings" && def.category === "jump" && name === "ring" && (primitive || /^(stomp|air)-ring$/.test(shape.name)))
-      return "ground";
-    if (spec.p?.pass !== void 0 || spec.p?.layer !== void 0 || spec.p?.part !== void 0 || spec.p?.mode !== void 0)
-      return;
-    if (/^(shadow|sweep|deform|peel|figure|debris|growth|liquid|glow|lightcast)$/.test(kind) && /^(shadow|shadows|penumbra|cast shadow|foot shadows|main shadow|second shadow)$/.test(name))
-      return "back";
-    if (/^(glow|rim|lightcast|lamprow|glints|rings|sweep|orbit|bubbles|flock|figure|shadow|echo)$/.test(kind) && /^(halo|halos|aura|backlight|backdrop|afterglow|bloom|radiance|spill|back glow|haze|glare|lamplight|backwash)$/.test(name))
-      return "back";
+    if (primitive && /^(ground (ring|disc|shadow)|shock ?wave( disc)?|scorch( mark)?|shadow|contact shadow|cast shadow)$/.test(name)) return "ground";
+    if (primitive && /^(creep|growth|peel|liquid|shadow|rings|debris|vapour|spray|flame)$/.test(kind) && /^(puddle|ground (glow|pool|pulse)|floor (glow|ring|shadow)|foot shadow|scorch (ring|disc)|burn mark|crater|ground contact)$/.test(name)) return "ground";
+    if (kind === "creep" && (name === "pits" && shape.name === "pitting" || name === "splash" && shape.name === "ring")) return "ground";
+    if (kind === "growth" && primitive && name === "roots" && def.category === "nature") return "ground";
+    if (kind === "rings" && def.category === "jump" && name === "ring" && (primitive || /^(stomp|air)-ring$/.test(shape.name))) return "ground";
+    if (spec.p?.pass !== void 0 || spec.p?.layer !== void 0 || spec.p?.part !== void 0 || spec.p?.mode !== void 0) return;
+    if (/^(shadow|sweep|deform|peel|figure|debris|growth|liquid|glow|lightcast)$/.test(kind) && /^(shadow|shadows|penumbra|cast shadow|foot shadows|main shadow|second shadow)$/.test(name)) return "back";
+    if (/^(glow|rim|lightcast|lamprow|glints|rings|sweep|orbit|bubbles|flock|figure|shadow|echo)$/.test(kind) && /^(halo|halos|aura|backlight|backdrop|afterglow|bloom|radiance|spill|back glow|haze|glare|lamplight|backwash)$/.test(name)) return "back";
     if (/^(fog|vapour)$/.test(kind) && !/^(billow|smoke-bank|fireball|flame|licking-fire)$/.test(shape.name)) {
-      if (/^(near|front|crossing|low) (mist|fog|bank|veil)$/.test(name))
-        return "front";
-      if (/^((far|back|high|sea|valley) )?(mist|fog|haze|veil|bank|fog bank|fog veil)$/.test(name))
-        return "back";
+      if (/^(near|front|crossing|low) (mist|fog|bank|veil)$/.test(name)) return "front";
+      if (/^((far|back|high|sea|valley) )?(mist|fog|haze|veil|bank|fog bank|fog veil)$/.test(name)) return "back";
     }
   }
   var overlayCategory = /^(ui|text|screen|transition)$/;
@@ -4641,56 +4374,41 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   }
   function infer(def, spec, look, part, shape, field = false) {
     const kind = reachKind(def) ?? "";
-    if (!kind && def.category !== "shield" && def.category !== "explosion" && def.category !== "weather" || !spec.name || spec.depthLayout === false || part?.depthLayout === false || spec.space === "ground" || spec.sheet || skipStyle(look) || /^(hud|glyph|transition|wash|jolt|trace|pathpulse|shimmer)$/.test(kind) || overlayCategory.test(def.category))
-      return;
-    if (shape && "facing" in spec && spec.facing !== void 0)
-      return;
+    if (!kind && def.category !== "shield" && def.category !== "explosion" && def.category !== "weather" || !spec.name || spec.depthLayout === false || part?.depthLayout === false || spec.space === "ground" || spec.sheet || skipStyle(look) || /^(hud|glyph|transition|wash|jolt|trace|pathpulse|shimmer)$/.test(kind) || overlayCategory.test(def.category)) return;
+    if (shape && "facing" in spec && spec.facing !== void 0) return;
     const name = nameWords(spec.name);
     const s = "sprite" in spec ? spec : void 0;
-    if (s && (s.flight || s.flat || s.world || s.depth || s.depthOffset !== void 0 || pictureOf(s.sprite, look)))
-      return;
+    if (s && (s.flight || s.flat || s.world || s.depth || s.depthOffset !== void 0 || pictureOf(s.sprite, look))) return;
     if (kind !== "sky" && s && !field && s.particles3d !== false && part?.particles3d !== false) {
       const spread = spreadFor(def, kind, name, s);
-      if (spread)
-        return { role: "centre", spread };
+      if (spread) return { role: "centre", spread };
     }
-    if (!kind)
-      return;
+    if (!kind) return;
     if (shape && !("sprite" in spec)) {
       const role = surfaceRole(def, kind, name, shape, spec);
-      if (role === "ground" && (name === "roots" || name === "ring" && def.category === "jump"))
-        return { role, foreshortened: true };
-      if (role)
-        return { role };
+      if (role === "ground" && (name === "roots" || name === "ring" && def.category === "jump")) return { role, foreshortened: true };
+      if (role) return { role };
     }
     const canScatter = kind !== "sky" && s && !field && s.particles3d !== false && part?.particles3d !== false && !graphic.test(name) && scatter(kind, name, s);
     if (kind === "rings") {
-      if (!canScatter || !s || s.orbit || s.from?.shape === "ring")
-        return;
+      if (!canScatter || !s || s.orbit || s.from?.shape === "ring") return;
       if (maxOf(s.speed ?? 0) > 0) {
-        if (/\b(dust|sparks|chips|crumbs|confetti|debris|splinters|shards|grit|spray|droplets|bubbles|motes)$/.test(name))
-          return { role: "centre", spread: "cloud" };
-        if (/\b(embers|cinders)$/.test(name) && (!s.from || s.from.shape === "disc" || s.from.shape === "point") && (typeof s.gravity === "number" ? s.gravity < 0 : (s.gravity?.[1] ?? 0) > 0))
-          return { role: "centre", spread: "cloud" };
+        if (/\b(dust|sparks|chips|crumbs|confetti|debris|splinters|shards|grit|spray|droplets|bubbles|motes)$/.test(name)) return { role: "centre", spread: "cloud" };
+        if (/\b(embers|cinders)$/.test(name) && (!s.from || s.from.shape === "disc" || s.from.shape === "point") && (typeof s.gravity === "number" ? s.gravity < 0 : (s.gravity?.[1] ?? 0) > 0)) return { role: "centre", spread: "cloud" };
       } else if (def.timing === "sustained" && s.loop !== false && s.when !== "stop" && (s.rate ?? 0) > 0 && name === "motes" && s.sprite === "mote" && s.from?.shape === "disc" && s.from.r > 0 && (typeof s.speed === "number" ? s.speed === 0 : !s.speed || s.speed[0] === 0 && s.speed[1] === 0)) {
         return { role: "centre", spread: "cloud" };
       }
       return;
     }
-    if (graphic.test(name))
-      return;
+    if (graphic.test(name)) return;
     const mark = s && markShape(s.sprite, look);
     const soft = shape ? /^(billow|smoke-bank|fireball|flame|licking-fire)$/.test(shape.name) : mark === "smoke" || mark === "glow" && /\bember glow\b/.test(name);
-    if (soft && s && (typeof s.gravity === "number" ? s.gravity > 0 : (s.gravity?.[1] ?? 0) < 0))
-      return;
-    if (kind === "vapour" && shape?.name === "billow" && "pos" in spec && typeof spec.pos === "function")
-      return;
-    if (!def.kind && kind === "spray" && soft && /\bdust\b/.test(name))
-      return;
+    if (soft && s && (typeof s.gravity === "number" ? s.gravity > 0 : (s.gravity?.[1] ?? 0) < 0)) return;
+    if (kind === "vapour" && shape?.name === "billow" && "pos" in spec && typeof spec.pos === "function") return;
+    if (!def.kind && kind === "spray" && soft && /\bdust\b/.test(name)) return;
     if (soft && spec.volumetric !== false && part?.volumetric !== false && !s?.each && !s?.velocityStretch) {
       const sheet = matter.find(([k, words2]) => k.test(kind) && words2.test(name))?.[2];
-      if (sheet)
-        return { sheet, role: /^(fireball|flame|ember)$/.test(sheet) ? "centre" : "rise" };
+      if (sheet) return { sheet, role: /^(fireball|flame|ember)$/.test(sheet) ? "centre" : "rise" };
     }
     if (s && !s.each && !s.pull && s.particles3d !== false && part?.particles3d !== false && (!s.from || s.from.shape === "point" || s.from.shape === "disc") && !/^(ring|square|cross|star|smoke)$/.test(mark)) {
       const row = sprays.find(([k, words2]) => k.test(kind) && words2.test(name));
@@ -4704,24 +4422,17 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         } };
       }
     }
-    if (canScatter)
-      return { role: "centre", spread: "cloud" };
-    if (shape && "pos" in spec && spec.pos && spec.p?.pass === void 0 && spec.p?.layer === void 0 && (kind === "flock" && flocks.test(name) || /^(glow|glints|motes|orbit|bubbles|drops|vapour|fog|grains|debris|spray)$/.test(kind) && /\b(bubbles|pearls|wisps|clouds|glints|sparkles|fireflies|flakes|spores|petals|drops|droplets|specks|moths|stars|lights|embers|motes|grains|chips|shards)$/.test(name)))
-      return { role: "cluster" };
-    if (soft && smoke.test(name))
-      return { role: "rise" };
-    if (back.test(name) && (shape?.name === "glow" || mark === "glow" || mark === "smoke"))
-      return { role: "back" };
-    if (s && front.test(name) && mark !== "smoke" && mark !== "ring" && !s.pull)
-      return { role: "front" };
+    if (canScatter) return { role: "centre", spread: "cloud" };
+    if (shape && "pos" in spec && spec.pos && spec.p?.pass === void 0 && spec.p?.layer === void 0 && (kind === "flock" && flocks.test(name) || /^(glow|glints|motes|orbit|bubbles|drops|vapour|fog|grains|debris|spray)$/.test(kind) && /\b(bubbles|pearls|wisps|clouds|glints|sparkles|fireflies|flakes|spores|petals|drops|droplets|specks|moths|stars|lights|embers|motes|grains|chips|shards)$/.test(name))) return { role: "cluster" };
+    if (soft && smoke.test(name)) return { role: "rise" };
+    if (back.test(name) && (shape?.name === "glow" || mark === "glow" || mark === "smoke")) return { role: "back" };
+    if (s && front.test(name) && mark !== "smoke" && mark !== "ring" && !s.pull) return { role: "front" };
   }
-  function weatherSpots(spec, make11, width, look, part) {
-    if (!(width > 0) || part?.depthLayout === false || part?.particles3d === false || skipStyle(look, false))
-      return make11(spec);
+  function weatherSpots(spec, make13, width, look, part) {
+    if (!(width > 0) || part?.depthLayout === false || part?.particles3d === false || skipStyle(look, false)) return make13(spec);
     let active, floor;
-    const layer = make11({ ...spec, draw(state, pen, t, io) {
-      if (!active)
-        return spec.draw(state, pen, t, io);
+    const layer = make13({ ...spec, draw(state, pen, t, io) {
+      if (!active) return spec.draw(state, pen, t, io);
       const seed = active.seed;
       spec.draw(state, { mark(m) {
         pen.mark({ ...m, y: (hash01(seed, m.x) - 0.5) * width, z: floor ?? m.y });
@@ -4729,8 +4440,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     } });
     return { ...layer, draw(run) {
       const f = run.frame;
-      if (!f.reach || f.flatParticles || run.depthLayout === false || run.reduced || f.clip || f.blend)
-        return layer.draw(run);
+      if (!f.reach || f.flatParticles || run.depthLayout === false || run.reduced || f.clip || f.blend) return layer.draw(run);
       const p = run.place(true, true), first = f.markCount;
       floor = !look.floor && f.contact ? localFloor(f.contact, p, run.ox, run.oy, run.oz) : void 0;
       active = run;
@@ -4739,20 +4449,15 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       } finally {
         active = void 0;
       }
-      if (f.markCount > first)
-        f.reach.used?.("layout");
+      if (f.markCount > first) f.reach.used?.("layout");
     } };
   }
   function ribbonDepth(def, spec, look, part) {
-    if (!spec.name || spec.space === "ground" || spec.world || spec.depthLayout === false || part?.depthLayout === false || skipStyle(look) || overlayCategory.test(def.category))
-      return false;
+    if (!spec.name || spec.space === "ground" || spec.world || spec.depthLayout === false || part?.depthLayout === false || skipStyle(look) || overlayCategory.test(def.category)) return false;
     const kind = reachKind(def), name = nameWords(spec.name);
-    if (kind === "cord")
-      return /\b(cords?|leads?|threads?|strings?|cables?|ropes?|tethers?|straps?|loops?|twine|braids?|strands?|fibres?|fibers?|yarn|filaments?|leash|bindings?|whipping)$/.test(name);
-    if (kind === "strips")
-      return /\b(strips?|ribbons?|streamers?|tails?|threads?|tendrils?|cloth|hems?|scarves|flags?|pennants?|gusts?|wisps?|airflow|wind|breeze|trails?|silk|lining|folds|pleats)$/.test(name);
-    if (kind === "trail")
-      return /\b(trails?|ribbons?|wakes?|streaks?|slipstream|filaments?|threads?|strands?|corona|vortex|tails?)$/.test(name);
+    if (kind === "cord") return /\b(cords?|leads?|threads?|strings?|cables?|ropes?|tethers?|straps?|loops?|twine|braids?|strands?|fibres?|fibers?|yarn|filaments?|leash|bindings?|whipping)$/.test(name);
+    if (kind === "strips") return /\b(strips?|ribbons?|streamers?|tails?|threads?|tendrils?|cloth|hems?|scarves|flags?|pennants?|gusts?|wisps?|airflow|wind|breeze|trails?|silk|lining|folds|pleats)$/.test(name);
+    if (kind === "trail") return /\b(trails?|ribbons?|wakes?|streaks?|slipstream|filaments?|threads?|strands?|corona|vortex|tails?)$/.test(name);
     return /^(sweep|vortex|orbit|wave|peel|flame|vapour|fog|flock)$/.test(kind ?? "") && /\b(trails?|ribbons?|streamers?|wisps?|swoosh|slipstream|tendrils?|gusts?|whirls?|spirals?|vortex|plumes?)$/.test(name);
   }
   function layout(run, plan, extent, order, draw) {
@@ -4772,24 +4477,20 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       run.oz = oz;
     }
     if (frame.items.length > before || frame.markCount > marks) {
-      if (plan.role !== "centre")
-        frame.reach?.used?.("layout");
-      if ((plan.launch || plan.spread) && !frame.flatParticles)
-        frame.reach?.used?.("flight");
+      if (plan.role !== "centre") frame.reach?.used?.("layout");
+      if ((plan.launch || plan.spread) && !frame.flatParticles) frame.reach?.used?.("flight");
     }
   }
   function puffVolume(spec, picture, fallback) {
     const matter2 = matterVolume({ name: spec.name, color: "primary", size: 1, material: spec.material }, fallback.def, picture);
-    if (!matter2)
-      return;
+    if (!matter2) return;
     let selected;
     const promote = volumeLayer(matter2, { spatialPos: true, draw(run) {
       run.frame.items.push(selected);
     } }, fallback);
     return (run, first) => {
       const f = run.frame, batch = f.items[first];
-      if (batch?.kind !== "marks" || !batch.tex?.matter || f.volumeStart === void 0 || f.volumeSlots === void 0)
-        return;
+      if (batch?.kind !== "marks" || !batch.tex?.matter || f.volumeStart === void 0 || f.volumeSlots === void 0) return;
       let pick2 = batch.first, area = 0;
       for (let j = batch.first; j < batch.first + batch.count; j++) {
         const o2 = j * MARK_FLOATS;
@@ -4800,8 +4501,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         }
       }
       f.items.pop();
-      if (pick2 > batch.first)
-        f.items.push({ ...batch, count: pick2 - batch.first });
+      if (pick2 > batch.first) f.items.push({ ...batch, count: pick2 - batch.first });
       selected = { ...batch, first: pick2, count: 1 };
       const o = pick2 * MARK_FLOATS;
       fallback.t[1] = f.marks[o + 19];
@@ -4814,34 +4514,28 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         return;
       }
       const rest = batch.first + batch.count - pick2 - 1;
-      if (rest)
-        f.items.push({ ...batch, first: pick2 + 1, count: rest });
+      if (rest) f.items.push({ ...batch, first: pick2 + 1, count: rest });
     };
   }
-  function automaticLayer(flat, def, spec, look, part, order, make11, shape, fallback) {
+  function automaticLayer(flat, def, spec, look, part, order, make13, shape, fallback) {
     let plan, alt, source;
     let promote;
     return { particles: flat.particles, draw(run) {
       const f = run.frame, reach = f.reach;
-      if (!reach || run.depthLayout === false || run.reduced || f.clip || f.blend)
-        return flat.draw(run);
-      if (plan === void 0)
-        plan = infer(def, spec, look, part, shape, !shape && !fallback) ?? null;
-      if (!plan)
-        return flat.draw(run);
+      if (!reach || run.depthLayout === false || run.reduced || f.clip || f.blend) return flat.draw(run);
+      if (plan === void 0) plan = infer(def, spec, look, part, shape, !shape && !fallback) ?? null;
+      if (!plan) return flat.draw(run);
       const pos = flat.shapePos?.(run);
-      if (pos?.length === 3)
-        return flat.draw(run, pos);
+      if (pos?.length === 3) return flat.draw(run, pos);
       const rule = plan;
       layout(run, rule, def.extent, order, () => {
         const pic = (shape || fallback) && rule.sheet ? look.pictures?.[rule.sheet] ?? reach.picture(rule.sheet) : void 0;
         const picture = pic?.matter && pic.volumeSequence === rule.sheet ? pic : void 0;
         const flight = (rule.launch || rule.spread) && !f.flatParticles;
-        if (!picture && !flight && rule.role !== "ground")
-          return flat.draw(run, pos);
+        if (!picture && !flight && rule.role !== "ground") return flat.draw(run, pos);
         if (!alt || source !== picture) {
           source = picture;
-          alt = make11(rule, picture);
+          alt = make13(rule, picture);
           promote = picture && fallback && "sprite" in spec ? puffVolume(spec, picture, fallback(reach.fallback)) : void 0;
         }
         if (alt.particles && flat.particles) {
@@ -4859,11 +4553,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     } };
   }
 
-  // vfx/core/flipbook.js
+  // core/flipbook.ts
   var count = (n, fallback) => n !== void 0 && Number.isSafeInteger(n) && n > 0 ? n : fallback;
   function sheetOf(pic, look) {
-    if (!pic || !pic.grid && !pic.matter)
-      return null;
+    if (!pic || !pic.grid && !pic.matter) return null;
     const columns = count(pic.grid?.columns, 1), rows = count(pic.grid?.rows, 1);
     const frames = Math.min(columns * rows, count(pic.frames, columns * rows));
     return { ...pic, image: pic.image, columns, rows, frames, palette: look.rgb };
@@ -4875,13 +4568,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return loop ? t % frames : Math.min(t, frames - 1);
   }
 
-  // vfx/core/mesh-solids.js
+  // core/mesh-solids.ts
   var cache = /* @__PURE__ */ new WeakMap();
   var limit2 = 6e3;
   var finite2 = (n) => Number.isFinite(Math.fround(n));
   function need(ok, reason) {
-    if (!ok)
-      throw new RangeError(`Mesh: ${reason}`);
+    if (!ok) throw new RangeError(`Mesh: ${reason}`);
   }
   function unit(x, y, z) {
     const d = Math.hypot(x, y, z);
@@ -4912,16 +4604,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     for (const [j, p] of profile.entries()) {
       const [r, z] = p;
       need(finite2(r) && finite2(z) && r >= 0 && (r > 0 || !j || j === last), "invalid lathe radius or height");
-      if (!j)
-        continue;
+      if (!j) continue;
       const [prev, h] = profile[j - 1];
       need(z >= h && (r || prev) > 0, "lathe heights must run bottom to top");
       tangents.push(unit(z - h, 0, prev - r));
       if (z > h) {
-        if (prev)
-          triangle(flat, [-prev, 0, h], [prev, 0, h], [r, 0, z]);
-        if (r)
-          triangle(flat, [-prev, 0, h], [r, 0, z], [-r, 0, z]);
+        if (prev) triangle(flat, [-prev, 0, h], [prev, 0, h], [r, 0, z]);
+        if (r) triangle(flat, [-prev, 0, h], [r, 0, z], [-r, 0, z]);
       }
     }
     const solidTris = 2 * n * (last + 1 - Number(!profile[0][0]) - Number(!profile[last][0]));
@@ -4941,15 +4630,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const k = (i + 1) % n;
         for (let j = 0; j < last; j++) {
           const a = rings[j], b = rings[j + 1];
-          if (profile[j][0])
-            solid.push(...a[i], ...a[k], ...b[k]);
-          if (profile[j + 1][0])
-            solid.push(...a[i], ...b[k], ...b[i]);
+          if (profile[j][0]) solid.push(...a[i], ...a[k], ...b[k]);
+          if (profile[j + 1][0]) solid.push(...a[i], ...b[k], ...b[i]);
         }
         for (const j of [0, last]) {
           const [r, z] = profile[j];
-          if (!r)
-            continue;
+          if (!r) continue;
           const a = rings[j][j ? i : k], b = rings[j][j ? k : i];
           triangle(solid, [0, 0, z], [a[0], a[1], z], [b[0], b[1], z], [0, 0, j ? 1 : -1]);
         }
@@ -4962,11 +4648,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const a = p[i], b = p[(i + 1) % p.length];
       need(!same(a, b), "repeated outline vertex");
       for (let j = i + 2; j < p.length; j++) {
-        if (!i && j === p.length - 1)
-          continue;
+        if (!i && j === p.length - 1) continue;
         const c = p[j], d = p[(j + 1) % p.length];
-        if (cross(a, b, c) * cross(a, b, d) > 0 || cross(c, d, a) * cross(c, d, b) > 0)
-          continue;
+        if (cross(a, b, c) * cross(a, b, d) > 0 || cross(c, d, a) * cross(c, d, b) > 0) continue;
         need([0, 1].some((k) => Math.max(a[k], b[k]) < Math.min(c[k], d[k]) || Math.max(c[k], d[k]) < Math.min(a[k], b[k])), "outline or bevel intersects itself");
       }
     }
@@ -4977,8 +4661,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const n = ring2.length;
       const ear = ring2.findIndex((b, i) => {
         const a = ring2[(i + n - 1) % n], c = ring2[(i + 1) % n];
-        if (cross(a, b, c) <= 0 || ring2.some((q) => q !== a && q !== b && q !== c && cross(a, b, q) >= 0 && cross(b, c, q) >= 0 && cross(c, a, q) >= 0))
-          return false;
+        if (cross(a, b, c) <= 0 || ring2.some((q) => q !== a && q !== b && q !== c && cross(a, b, q) >= 0 && cross(b, c, q) >= 0 && cross(c, a, q) >= 0)) return false;
         emit2(a, b, c);
         return true;
       });
@@ -4990,13 +4673,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     need(outline.length >= 3 && outline.length <= 257 && outline.every(([x, y]) => finite2(x) && finite2(y)), "invalid outline (3 to 256 points)");
     need(finite2(depth2) && depth2 > 0 && finite2(bevel) && bevel >= 0 && bevel < depth2 / 2, "bevel must be nonnegative and less than half the positive depth");
     const p = outline.slice();
-    if (same(p[0], p[p.length - 1]))
-      p.pop();
+    if (same(p[0], p[p.length - 1])) p.pop();
     const n = p.length;
     need(n >= 3 && n <= 256, "outline needs 3 to 256 points");
     simple(p);
-    if (p.reduce((sum, a, i) => sum + cross(p[0], a, p[(i + 1) % n]), 0) < 0)
-      p.reverse();
+    if (p.reduce((sum, a, i) => sum + cross(p[0], a, p[(i + 1) % n]), 0) < 0) p.reverse();
     cap(p, (a, b, c) => triangle(flat, front2(a), front2(b), front2(c)));
     if (SLIM_2D) {
       return 3 * (n * (bevel ? 6 : 2) + 2 * (n - 2));
@@ -5011,8 +4692,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const d = bevel / (1 + a[0] * b[0] + a[1] * b[1]);
         return [x + d * (a[0] + b[0]), z + d * (a[1] + b[1])];
       });
-      if (bevel)
-        simple(inset);
+      if (bevel) simple(inset);
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n, a = p[i], b = p[j], c = inset[i], d = inset[j];
         quad(solid, front2(a, edge), front2(b, edge), front2(b, -edge), front2(a, -edge));
@@ -5032,13 +4712,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   function hull(points) {
     points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const unique = points.filter((p, i) => !i || !same(p, points[i - 1]));
-    if (unique.length < 3)
-      return [];
+    if (unique.length < 3) return [];
     function half(list) {
       const stack = [];
       for (const p of list) {
-        while (stack.length >= 2 && cross(stack[stack.length - 2], stack[stack.length - 1], p) <= 0)
-          stack.pop();
+        while (stack.length >= 2 && cross(stack[stack.length - 2], stack[stack.length - 1], p) <= 0) stack.pop();
         stack.push(p);
       }
       stack.pop();
@@ -5061,30 +4739,25 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const a = point(indices[i]), b = point(indices[i + 1]), c = point(indices[i + 2]);
       if (!SLIM_2D) {
         const f = face(a, b, c);
-        if (!normals)
-          triangle(solid, a, b, c, f);
-        else
-          for (let j = i; j < i + 3; j++) {
-            const k = indices[j], t = 3 * k;
-            solid.push(...points.get(k), ...unit(normals[t], normals[t + 1], normals[t + 2]));
-          }
+        if (!normals) triangle(solid, a, b, c, f);
+        else for (let j = i; j < i + 3; j++) {
+          const k = indices[j], t = 3 * k;
+          solid.push(...points.get(k), ...unit(normals[t], normals[t + 1], normals[t + 2]));
+        }
       }
     }
     for (const [x, y] of [[0, 2], [0, 1], [1, 2]]) {
       const p = hull(Array.from(points.values(), (v) => [v[x], v[y]]));
       for (let i = 2; i < p.length; i++) {
-        if (cross(p[0], p[i - 1], p[i]) > 0)
-          triangle(flat, front2(p[0]), front2(p[i - 1]), front2(p[i]), [0, -1, 0]);
+        if (cross(p[0], p[i - 1], p[i]) > 0) triangle(flat, front2(p[0]), front2(p[i - 1]), front2(p[i]), [0, -1, 0]);
       }
-      if (flat.length)
-        break;
+      if (flat.length) break;
     }
     return SLIM_2D ? indices.length : solid.length / 6;
   }
   function solidBuffers(spec) {
     const found = cache.get(spec);
-    if (found)
-      return found;
+    if (found) return found;
     const solid = [], flat = [];
     const solidVertices = spec.kind === "lathe" ? lathe(spec, solid, flat) : spec.kind === "extrude" ? extrude(spec, solid, flat) : custom(spec, solid, flat);
     const data = { solid: new Float32Array(solid), flat: new Float32Array(flat), solidVertices };
@@ -5096,7 +4769,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return solidBuffers(spec).solidVertices;
   }
 
-  // vfx/core/mesh-geometry.js
+  // core/mesh-geometry.ts
   var MESH_VERTICES = {
     shards: 24,
     chunks: 72,
@@ -5109,11 +4782,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var polar = (i, n, r, z) => [Math.cos(i * 2 * Math.PI / n) * r, Math.sin(i * 2 * Math.PI / n) * r, z];
   var cache2 = /* @__PURE__ */ new Map();
   function meshGeometry(kind, flat = false) {
-    if (typeof kind !== "string")
-      return solidBuffers(kind)[flat ? "flat" : "solid"];
+    if (typeof kind !== "string") return solidBuffers(kind)[flat ? "flat" : "solid"];
     const old = cache2.get(kind);
-    if (old)
-      return old;
+    if (old) return old;
     const out = [];
     const vertex = (p, normal = p) => {
       const d = Math.hypot(...normal) || 1;
@@ -5132,22 +4803,19 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const thin = kind === "shards";
       const n = thin ? 4 : 6;
       const waist = (i, top) => {
-        if (thin)
-          return polar(i, n, (i % 2 ? 0.26 : 0.63) * (i % n === 2 ? 0.68 : 1), -0.22);
+        if (thin) return polar(i, n, (i % 2 ? 0.26 : 0.63) * (i % n === 2 ? 0.68 : 1), -0.22);
         return polar(i + (top ? 0.44 : 0), n, 0.82 + 0.12 * Math.sin(i % n * 8), top ? 0.39 : -0.44);
       };
       for (let i = 0; i < n; i++) {
         const a = waist(i, false), b = waist(i + 1, false), c = waist(i + 1, true), d = waist(i, true);
         tri([0.19, 0.08, 1], d, c);
         tri([-0.13, 0, thin ? -0.65 : -0.9], b, a);
-        if (!thin)
-          quad2(a, b, c, d);
+        if (!thin) quad2(a, b, c, d);
       }
     } else if (kind === "dome") {
       const point = (i, j) => polar(i, 32, Math.cos(j * Math.PI / 12), Math.sin(j * Math.PI / 12));
       for (let i = 0; i < 32; i++) {
-        for (let j = 0; j < 5; j++)
-          quad2(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1));
+        for (let j = 0; j < 5; j++) quad2(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1));
         tri(point(i, 5), point(i + 1, 5), [0, 0, 1]);
       }
     } else if (kind === "ring3") {
@@ -5155,25 +4823,23 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const a = j * Math.PI / 3;
         vertex(polar(i, 32, 0.92 + 0.08 * Math.cos(a), 0.08 * Math.sin(a)), polar(i, 32, Math.cos(a), Math.sin(a)));
       };
-      for (let i = 0; i < 32; i++)
-        for (let j = 0; j < 6; j++) {
-          tube(i, j);
-          tube(i + 1, j);
-          tube(i + 1, j + 1);
-          tube(i, j);
-          tube(i + 1, j + 1);
-          tube(i, j + 1);
-        }
+      for (let i = 0; i < 32; i++) for (let j = 0; j < 6; j++) {
+        tube(i, j);
+        tube(i + 1, j);
+        tube(i + 1, j + 1);
+        tube(i, j);
+        tube(i + 1, j + 1);
+        tube(i, j + 1);
+      }
     } else if (kind === "cracks") {
       const ridge = (points) => {
         let last;
         for (const [x, y, w] of points) {
           const row = [[x, y - w, 2e-3], [x, y, w + 2e-3], [x, y + w, 2e-3]];
-          if (last)
-            for (const k of [0, 1]) {
-              const l = k === 0 ? 1 : 2;
-              quad2(last[k], row[k], row[l], last[l], [0, k ? 1 : -1, 1]);
-            }
+          if (last) for (const k of [0, 1]) {
+            const l = k === 0 ? 1 : 2;
+            quad2(last[k], row[k], row[l], last[l], [0, k ? 1 : -1, 1]);
+          }
           last = row;
         }
       };
@@ -5186,8 +4852,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       for (let i = 0; i < n; i++) {
         const a = polar(i, n, 0.22, 0), b = polar(i + 1, n, 0.22, 0);
         tri([0, 0, 0], b, a, [0, 0, -1]);
-        if (cone)
-          tri(a, b, [0, 0, 1]);
+        if (cone) tri(a, b, [0, 0, 1]);
         else {
           const c = polar(i + 1, n, 0.22, 1), d = polar(i, n, 0.22, 1);
           vertex(a);
@@ -5205,7 +4870,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return data;
   }
 
-  // vfx/core/mesh.js
+  // core/mesh.ts
   var SIN60 = Math.sqrt(0.75);
   function meshBatch(spec, look, m, density) {
     const kind = spec.geometry;
@@ -5220,8 +4885,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const ground = spec.space !== "view";
     return (run, u, age, seed, size, alpha) => {
       const erode = clamp01(at(spec.erode, u, 0));
-      if (!count2 || !(size > 0) || !(alpha > 3e-3) || erode >= 1)
-        return;
+      if (!count2 || !(size > 0) || !(alpha > 3e-3) || erode >= 1) return;
       const [ox, oy, oz] = typeof spec.pos === "function" ? spec.pos(u) : spec.pos ?? [0, 0, 0];
       const flat = SLIM_2D || run.view.groundN[2] === 1 && run.view.normal[2] === 1;
       const pl = placed(run, ground, true, m, !ground && !flat);
@@ -5297,13 +4961,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         age,
         seed: hash01(seed, 13)
       });
-      if (silhouette)
-        item.silhouette = true;
+      if (silhouette) item.silhouette = true;
       return item;
     };
   }
 
-  // vfx/core/sim.js
+  // core/sim.ts
   var SIM_STEP = 1 / 60;
   var SIM_MAX_STEPS = 36e3;
   var DEFAULT_CONTROLS = { from: 0, target: [0, 0], inputs: /* @__PURE__ */ new Map() };
@@ -5320,11 +4983,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         }
       }
     }
-    if (sameAim && sameInputs)
-      return;
+    if (sameAim && sameInputs) return;
     const controls = mem.controls ??= [];
-    if (controls.length >= SIM_MAX_STEPS + 512)
-      controls.splice(0, 512);
+    if (controls.length >= SIM_MAX_STEPS + 512) controls.splice(0, 512);
     controls.push({ from, target: sameAim ? last.target : [x, y], inputs: sameInputs ? last.inputs : new Map(run.inputs) });
   }
   var REL = { a: 1, s: 1 };
@@ -5365,24 +5026,20 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     let elapsed = 0;
     const pen = {
       mark(m) {
-        if (!current || !place)
-          return;
+        if (!current || !place) return;
         const frame = current.frame;
         const rank2 = ordinal++;
-        if (frame.markCount - first >= particles.limit)
-          return;
+        if (frame.markCount - first >= particles.limit) return;
         if (particles.level < 1) {
           fraction += particles.level;
-          if (fraction < 1)
-            return;
+          if (fraction < 1) return;
           fraction -= 1;
         }
         const z = depth2 ? m.z ?? 0 : 0;
         const pic = pictureOf(m.sprite, look);
         if (pic) {
           const sheet = sheets.get(pic) ?? sheetOf(pic, look);
-          if (sheet && !sheets.has(pic))
-            sheets.set(pic, sheet);
+          if (sheet && !sheets.has(pic)) sheets.set(pic, sheet);
           const as = pictureMark(pic, sheet);
           const age = m.age ?? elapsed;
           const random = m.rand ?? (sheet?.randomStart ? hash01(current.seed, index, rank2) : 0);
@@ -5391,7 +5048,26 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           const before = frame.tex;
           frame.tex = sheet ?? pic;
           release(current.env, look.solid);
-          frame.mark(place, m.x, m.y, z, m.size * look.chunk * mods.size * REL.s, as.aspect, pic.upright === true ? uprightRot(place, current.view) : m.rot ?? 0, as.shape, tint[0], tint[1], tint[2], (m.alpha ?? 1) * REL.a * current.opacity * mods.opacity, edge, as.param, addOf(look, 0), 0, m.rand ?? 0, 0);
+          frame.mark(
+            place,
+            m.x,
+            m.y,
+            z,
+            m.size * look.chunk * mods.size * REL.s,
+            as.aspect,
+            pic.upright === true ? uprightRot(place, current.view) : m.rot ?? 0,
+            as.shape,
+            tint[0],
+            tint[1],
+            tint[2],
+            (m.alpha ?? 1) * REL.a * current.opacity * mods.opacity,
+            edge,
+            as.param,
+            addOf(look, 0),
+            0,
+            m.rand ?? 0,
+            0
+          );
           frame.tex = before;
           return;
         }
@@ -5400,7 +5076,26 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const rgb = typeof m.color === "string" ? look.rgb[m.color] : m.color;
         const add = addOf(look, clamp01(m.glow ?? (glow2 ? 1 : 0.5)) * look.glow);
         release(current.env, glow2 ? 0 : look.solid);
-        frame.mark(place, m.x, m.y, z, m.size * look.chunk * mods.size * REL.s, m.aspect ?? 1, m.rot ?? 0, SPRITE_SHAPES.get(name) ?? 0, rgb[0], rgb[1], rgb[2], (m.alpha ?? 1) * REL.a * current.opacity * mods.opacity, glow2 ? 1 : look.edge, 0.35, add, look.outline > 0 && add < 0.5 && !glow2 ? look.outline : 0, m.rand ?? 0, 0);
+        frame.mark(
+          place,
+          m.x,
+          m.y,
+          z,
+          m.size * look.chunk * mods.size * REL.s,
+          m.aspect ?? 1,
+          m.rot ?? 0,
+          SPRITE_SHAPES.get(name) ?? 0,
+          rgb[0],
+          rgb[1],
+          rgb[2],
+          (m.alpha ?? 1) * REL.a * current.opacity * mods.opacity,
+          glow2 ? 1 : look.edge,
+          0.35,
+          add,
+          look.outline > 0 && add < 0.5 && !glow2 ? look.outline : 0,
+          m.rand ?? 0,
+          0
+        );
       }
     };
     return {
@@ -5408,13 +5103,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       particles,
       draw(run) {
         let lt = (run.age - start - mods.delay) * mods.rate;
-        if (lt < 0 && lt > -1e-9)
-          lt = 0;
-        if (!(lt >= 0))
-          return;
+        if (lt < 0 && lt > -1e-9) lt = 0;
+        if (!(lt >= 0)) return;
         const want = Math.floor(lt / SIM_STEP + 1e-6);
-        if (!Number.isSafeInteger(want))
-          return;
+        if (!Number.isSafeInteger(want)) return;
         const rng = mem.rng;
         current = run;
         try {
@@ -5422,11 +5114,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           const restop = run.stopAge !== mem.stopSeen && (mem.steps - 1) * SIM_STEP >= (Math.min(run.stopAge, mem.stopSeen) - start - mods.delay) * mods.rate;
           mem.stopSeen = run.stopAge;
           const previous = mem.seed === run.seed ? mem.steps : 0;
-          if (mem.seed !== run.seed)
-            delete mem.controls;
+          if (mem.seed !== run.seed) delete mem.controls;
           if (mem.controls && want < previous) {
-            while ((mem.controls.at(-1)?.from ?? -1) >= want)
-              mem.controls.pop();
+            while ((mem.controls.at(-1)?.from ?? -1) >= want) mem.controls.pop();
           }
           if (mem.state === null || want < mem.steps || mem.seed !== run.seed || restop) {
             rng.reset(hash(run.seed, index, 81));
@@ -5440,21 +5130,18 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             mem.steps = want - SIM_MAX_STEPS;
           }
           const firstNew = Math.max(previous, mem.steps);
-          if (want > firstNew && (mem.controls || run.target || run.inputs.size))
-            remember(mem, firstNew, run);
+          if (want > firstNew && (mem.controls || run.target || run.inputs.size)) remember(mem, firstNew, run);
           const state = mem.state;
           let change = 0;
           replay = mem.steps < previous ? DEFAULT_CONTROLS : null;
           let next = replay ? mem.controls?.[0] : void 0;
           while (mem.steps < want) {
             if (replay) {
-              if (mem.steps >= previous)
-                replay = null;
-              else
-                while (next && next.from <= mem.steps) {
-                  replay = next;
-                  next = mem.controls?.[++change];
-                }
+              if (mem.steps >= previous) replay = null;
+              else while (next && next.from <= mem.steps) {
+                replay = next;
+                next = mem.controls?.[++change];
+              }
             }
             const t = mem.steps * SIM_STEP;
             io.stopped = t >= stopAt;
@@ -5482,15 +5169,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     };
   }
 
-  // vfx/core/velocity-stretch.js
+  // core/velocity-stretch.ts
   function noiseSlope(x, seed) {
     const i = Math.floor(x);
     const f = x - i;
     return 12 * f * (1 - f) * (hash01(i + 1, seed) - hash01(i, seed));
   }
   function pullSlope(curve, u, life) {
-    if (typeof curve === "number")
-      return 0;
+    if (typeof curve === "number") return 0;
     const lo = Math.max(0, u - 1e-4);
     const hi = Math.min(1, u + 1e-4);
     return (curve(hi) - curve(lo)) / ((hi - lo) * life);
@@ -5502,14 +5188,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const dx = x * view.right[0] + y * view.right[1] + z * view.right[2];
     const dy = x * view.up[0] + y * view.up[1] + z * view.up[2];
     const speed = Math.hypot(dx, dy) * rate;
-    if (!(speed > 1e-8))
-      return;
+    if (!(speed > 1e-8)) return;
     const inPlane = pl.fxx === pl.bxx && pl.fxy === pl.bxy && pl.fxz === pl.bxz && pl.fyx === pl.byx && pl.fyy === pl.byy && pl.fyz === pl.byz;
     p.rot = inPlane ? Math.atan2(p.vy, p.vx) : Math.atan2(dy, dx);
     p.aspect *= Math.min(cap2, 1 + amount * speed);
   }
 
-  // vfx/core/layers.js
+  // core/layers.ts
   var ARROW_SHAPES = /* @__PURE__ */ new Set(["streak", "drop", "triangle", "petal"]);
   var PAINTED = /* @__PURE__ */ new Set(["core", "primary", "secondary", "accent", "good", "bad", "gold"]);
   function compilePaint(paint2, look) {
@@ -5557,18 +5242,15 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var TICK = 1e-9;
   function phase(c, run, m) {
     let lt = (run.age - (c.stop ? run.stopAge : 0) - c.at - m.delay) * m.rate;
-    if (lt < 0 && lt > -TICK)
-      lt = 0;
-    if (!(lt >= 0))
-      return -1;
+    if (lt < 0 && lt > -TICK) lt = 0;
+    if (!(lt >= 0)) return -1;
     if (c.loop) {
       PHASE.k = Math.floor(lt / c.dur);
       PHASE.u = lt / c.dur - PHASE.k;
       return lt;
     }
     if (lt > c.dur) {
-      if (lt - c.dur > TICK)
-        return -1;
+      if (lt - c.dur > TICK) return -1;
       lt = c.dur;
     }
     PHASE.k = 0;
@@ -5577,8 +5259,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   }
   var END = { a: 1, s: 1, o: 1 };
   function turnsOf(def, period, rate) {
-    if (!(period > 0) || period === Infinity)
-      return 1;
+    if (!(period > 0) || period === Infinity) return 1;
     const raw = def.duration * rate / period;
     const whole = Math.round(raw);
     return whole >= 1 && Math.abs(raw - whole) <= 1e-6 ? whole : 1;
@@ -5659,8 +5340,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const baseAlpha = spec.alpha ?? 1;
     const solid = isGlow ? 0 : look.solid;
     const level = flatLevel(solid > 0 ? baseAlpha : 1, false);
-    if (field)
-      particles.instanced = true;
+    if (field) particles.instanced = true;
     const flight = spec.flight;
     const offset = spec.depthOffset;
     const weather = !SLIM_2D && spread === "weather";
@@ -5701,18 +5381,15 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const n = particles.count;
         const base = (clock.stop ? run.stopAge : 0) + clock.at;
         let lt = (run.age - base - m.delay) * m.rate;
-        if (lt < 0 && lt > -TICK)
-          lt = 0;
-        if (!(lt >= 0))
-          return;
+        if (lt < 0 && lt > -TICK) lt = 0;
+        if (!(lt >= 0)) return;
         const stopLt = Math.min(window2, clock.stop || run.reversed ? Infinity : (run.stopAge - base - m.delay) * m.rate);
         ending(spec, clock, run, m);
         const endA = END.a;
         const endS = END.s;
         const endO = END.o;
         const pending2 = run.frame.deferSpatial && spatial && (field || track) && particles.limit > 0 && lt < Math.min(stopLt, period === Infinity ? emit2 : Infinity) + maxOf(spec.life);
-        if (pending2)
-          run.frame.needsSpatial = true;
+        if (pending2) run.frame.needsSpatial = true;
         const contact2 = !SLIM_2D && response && run.frame.contact;
         const floored = !SLIM_2D && !clock.ground && floorView(run.view);
         const world = floored && (spatial || !!contact2) && !pending2 && !run.frame.flatParticles;
@@ -5736,8 +5413,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const path = !SLIM_2D && inferred && world && flight?.path && !frame.skipPaths ? run.fieldPaths?.[flight.path] ?? frame.reach?.path(flight.path) : void 0;
         const stretching = amount > 0 && cap2 > 1 && Number.isFinite(cap2) && !run.reduced && !pic;
         const texBefore = frame.tex;
-        if (pic)
-          frame.tex = sheet ?? pic;
+        if (pic) frame.tex = sheet ?? pic;
         const finite3 = period !== Infinity;
         const until = frame.markCount + particles.limit;
         for (let rank2 = 0; rank2 < particles.candidates && frame.markCount < until; rank2++) {
@@ -5752,20 +5428,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
               k -= 1;
               age += period;
             }
-            if (k * period + bi > stopLt)
-              continue;
-            if (k < 0 && !run.seamless)
-              continue;
-          } else if (age < 0 || bi > stopLt)
-            continue;
+            if (k * period + bi > stopLt) continue;
+            if (k < 0 && !run.seamless) continue;
+          } else if (age < 0 || bi > stopLt) continue;
           RNG.reset(hash(run.seed, index, i, !finite3 ? 0 : run.seamless ? turnOf(k, turns) : k));
           pr[0] = RNG.next();
           pr[1] = RNG.next();
           pr[2] = RNG.next();
           pr[3] = RNG.next();
           const life = Math.min(pick(spec.life, RNG.next(), 1), period);
-          if (age >= life)
-            continue;
+          if (age >= life) continue;
           const u = age / life;
           let x0 = 0;
           let y0 = 0;
@@ -5818,13 +5490,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             launchZ = launch;
             z = startZ + launch * (dragZ > 1e-4 ? (1 - decayZ) / dragZ : age);
             vz = launch * decayZ;
-            if (flight.flowZ)
-              z += flight.flowZ * age * Math.sin(6 * pr[1] + age);
+            if (flight.flowZ) z += flight.flowZ * age * Math.sin(6 * pr[1] + age);
             if (inferred) {
               z = height2 * rad * 0.4 + (path ? pathDepth(path, hash(run.seed, index), i, u) * (flight.pathScale ?? 1) : z * 0.3);
               vz *= 0.3;
-            } else
-              plane *= Math.cos(tilt);
+            } else plane *= Math.cos(tilt);
           }
           const vx = Math.cos(theta) * plane;
           const vy = Math.sin(theta) * plane;
@@ -5850,12 +5520,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           let splat = 0;
           if (!SLIM_2D && surface && !floor) {
             bounced(x0, Math.max(surface.y, y0), vx, vy, gx, gy, drag, age, surface, startZ, launchZ, flight?.dragZ);
-            if (FLIGHT2.landed && surface.limit < 0)
-              continue;
+            if (FLIGHT2.landed && surface.limit < 0) continue;
             if (FLIGHT2.landed && surface.limit === 0) {
               splat = Math.min(1, FLIGHT2.since / 0.09);
-              if (splat === 1)
-                continue;
+              if (splat === 1) continue;
             }
             x = FLIGHT2.x;
             y = FLIGHT2.y;
@@ -5863,8 +5531,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             vyNow = FLIGHT2.vy;
             z = FLIGHT2.z;
             vz = FLIGHT2.vz;
-            if (flight?.flowZ && !FLIGHT2.landed)
-              z += flight.flowZ * age * Math.sin(6 * pr[1] + age);
+            if (flight?.flowZ && !FLIGHT2.landed) z += flight.flowZ * age * Math.sin(6 * pr[1] + age);
           } else if (floor) {
             bounced(x0, y0, vx, vy, gx, gy, drag, age, floor);
             x = FLIGHT2.x;
@@ -5938,13 +5605,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           p.rgb[1] = RGB[1];
           p.rgb[2] = RGB[2];
           p.glow = add;
-          if (spec.each)
-            spec.each(p);
+          if (spec.each) spec.each(p);
           if (!SLIM_2D && weather && rainFloor !== void 0 && from.shape === "box") {
-            if (spec.name === "splashes")
-              p.y += rainFloor - (from.at?.[1] ?? 0) + from.h / 2;
-            else if (p.y < rainFloor)
-              continue;
+            if (spec.name === "splashes") p.y += rainFloor - (from.at?.[1] ?? 0) + from.h / 2;
+            else if (p.y < rainFloor) continue;
           }
           if (!SLIM_2D && spread && !p.z) {
             const h = 2 * pr[3] - 1;
@@ -5962,13 +5626,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             p.aspect = 3 + splat * 4;
             p.alpha *= 1 - splat;
           }
-          if (stretching && !splat)
-            stretchMark(p, pl, run.view, m.rate, amount, cap2, vz);
+          if (stretching && !splat) stretchMark(p, pl, run.view, m.rate, amount, cap2, vz);
           const eachFade = spec.each && p.alpha < baseAlpha * lifeFade ? Math.max(0, p.alpha) / (baseAlpha * lifeFade) : 1;
-          if (blent)
-            p.glow = add;
-          if (floor && y0 >= floor.y && p.y < floor.y)
-            p.y = floor.y;
+          if (blent) p.glow = add;
+          if (floor && y0 >= floor.y && p.y < floor.y) p.y = floor.y;
           let wx = 0;
           let wy = 0;
           let wz = 0;
@@ -5982,8 +5643,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             const n2 = contact2.normal;
             p.y = Math.max(p.y, surface.y - (wx * n2[0] + wy * n2[1] + wz * n2[2]) / Math.max(1e-8, pl.s));
           }
-          if (offset !== void 0)
-            p.z = depth2 ? p.z + (typeof offset === "function" ? offset(p) : offset) : 0;
+          if (offset !== void 0) p.z = depth2 ? p.z + (typeof offset === "function" ? offset(p) : offset) : 0;
           let alpha = p.alpha * endA * (clock.loop ? run.rise : 1);
           let sized = p.size * endS;
           if (solid > 0) {
@@ -5995,10 +5655,31 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
               alpha *= fade2 ** -solid;
             }
           }
-          frame.mark(pl, p.x, p.y, p.z, sized, pic ? picAspect : p.aspect, upright2 ?? p.rot, shape, p.rgb[0], p.rgb[1], p.rgb[2], alpha * endO, sheet ? sheetTime(sheet, age, u, pr[2]) : soft, param, p.glow, outline, pr[2], u, wx, wy, wz);
+          frame.mark(
+            pl,
+            p.x,
+            p.y,
+            p.z,
+            sized,
+            pic ? picAspect : p.aspect,
+            upright2 ?? p.rot,
+            shape,
+            p.rgb[0],
+            p.rgb[1],
+            p.rgb[2],
+            alpha * endO,
+            sheet ? sheetTime(sheet, age, u, pr[2]) : soft,
+            param,
+            p.glow,
+            outline,
+            pr[2],
+            u,
+            wx,
+            wy,
+            wz
+          );
         }
-        if (pic)
-          frame.tex = texBefore;
+        if (pic) frame.tex = texBefore;
       }
     };
   }
@@ -6006,7 +5687,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var PY = [];
   var PZ = [];
   var ribbonLocal = [];
-  function strip(frame, count2, nx, ny, nz, width, paint2, paintAt, alpha, add, soft) {
+  function strip(frame, count2, nx, ny, nz, width, paint2, paintAt, alpha, add, soft, fnx = nx, fny = ny, fnz = nz) {
     let lx = 0, ly = 0, lz = 0, lr = 0, lg = 0, lb = 0, rx = 0, ry = 0, rz = 0, lq = 0;
     for (let j = 0; j < count2; j += 1) {
       const a = Math.max(0, j - 1);
@@ -6017,7 +5698,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       let sx = ny * tz - nz * ty;
       let sy = nz * tx - nx * tz;
       let sz = nx * ty - ny * tx;
-      const len = Math.hypot(sx, sy, sz) || 1;
+      let len = Math.hypot(sx, sy, sz);
+      if (len < 1e-4) {
+        sx = fny * tz - fnz * ty;
+        sy = fnz * tx - fnx * tz;
+        sz = fnx * ty - fny * tx;
+        len = Math.hypot(sx, sy, sz) || 1;
+      }
       const q = count2 > 1 ? j / (count2 - 1) : 0;
       const w = width(q) / len;
       sx *= w;
@@ -6065,8 +5752,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const taper = spec.taper ?? ((q) => Math.sin(Math.PI * q) ** 0.6);
     return {
       draw(run) {
-        if (phase(clock, run, m) < 0)
-          return;
+        if (phase(clock, run, m) < 0) return;
         const u = PHASE.u;
         const head = clamp01(at(spec.head, u, 1));
         const tail = clamp01(at(spec.tail, u, 0));
@@ -6074,8 +5760,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const endS = END.s;
         const endO = END.o;
         let alpha = at(spec.alpha, u, 1) * END.a * (clock.loop ? run.rise : 1);
-        if (!(head - tail >= 1e-4) || !(alpha * endO > 3e-3))
-          return;
+        if (!(head - tail >= 1e-4) || !(alpha * endO > 3e-3)) return;
         let thin = 1;
         if (look.solid > 0 && alpha < 1) {
           thin = alpha ** look.solid;
@@ -6087,14 +5772,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         let authored = false;
         for (let j = 0; j <= segments; j += 1) {
           const pt = spec.path(lerp(tail, head, j / segments), u);
-          if (!SLIM_2D && pt.length === 3)
-            authored = true;
+          if (!SLIM_2D && pt.length === 3) authored = true;
           if (depth2) {
             ribbonLocal[3 * j] = pt[0];
             ribbonLocal[3 * j + 1] = pt[1];
             ribbonLocal[3 * j + 2] = pt[2] ?? 0;
-            if (authored)
-              continue;
+            if (authored) continue;
           }
           PX[j] = pl.ox + pl.s * (pl.bxx * pt[0] + pl.byx * pt[1]);
           PY[j] = pl.oy + pl.s * (pl.bxy * pt[0] + pl.byy * pt[1]);
@@ -6125,7 +5808,23 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           }
         }
         const half = at(spec.width, u, 0.1) * 0.5 * pl.s * thin * endS;
-        strip(run.frame, segments + 1, pl.bnx, pl.bny, pl.bnz, (q) => half * taper(q), paint2, (q) => lerp(tail, head, q), alpha * endO, add, look.edge);
+        const billboard = !SLIM_2D && !clock.ground && pl.aimed;
+        strip(
+          run.frame,
+          segments + 1,
+          billboard ? view.normal[0] : pl.bnx,
+          billboard ? view.normal[1] : pl.bny,
+          billboard ? view.normal[2] : pl.bnz,
+          (q) => half * taper(q),
+          paint2,
+          (q) => lerp(tail, head, q),
+          alpha * endO,
+          add,
+          look.edge,
+          pl.bnx,
+          pl.bny,
+          pl.bnz
+        );
       }
     };
   }
@@ -6136,15 +5835,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const add = addOf(look, clamp01(spec.glow ?? 0.6) * look.glow);
     return {
       draw(run) {
-        if (phase(clock, run, m) < 0)
-          return;
+        if (phase(clock, run, m) < 0) return;
         const u = PHASE.u;
         ending(spec, clock, run, m);
         const endS = END.s;
         const endO = END.o;
         let alpha = at(spec.alpha, u, 1) * END.a * (clock.loop ? run.rise : 1);
-        if (!(alpha * endO > 3e-3))
-          return;
+        if (!(alpha * endO > 3e-3)) return;
         let thin = 1;
         if (look.solid > 0 && alpha < 1) {
           thin = alpha ** look.solid;
@@ -6169,7 +5866,23 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           }
         }
         const half = at(spec.width, u, 0.1) * 0.5 * pl.s * thin * endS;
-        strip(run.frame, segments + 1, pl.bnx, pl.bny, pl.bnz, (q) => half * q ** 0.7, paint2, (q) => q, alpha * endO, add, look.edge);
+        const billboard = !SLIM_2D && !clock.ground && pl.aimed;
+        strip(
+          run.frame,
+          segments + 1,
+          billboard ? run.view.normal[0] : pl.bnx,
+          billboard ? run.view.normal[1] : pl.bny,
+          billboard ? run.view.normal[2] : pl.bnz,
+          (q) => half * q ** 0.7,
+          paint2,
+          (q) => q,
+          alpha * endO,
+          add,
+          look.edge,
+          pl.bnx,
+          pl.bny,
+          pl.bnz
+        );
       }
     };
   }
@@ -6193,8 +5906,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   function fillShape(item, shape, spec, look, u, playSeed, hw, hh, closing, end = 0, thinSlot = -1, thin = 1) {
     let slot = 0;
     for (const name in shape.params) {
-      if (slot >= 16)
-        break;
+      if (slot >= 16) break;
       const v = at(spec.p?.[name], u, shape.params[name] ?? 0);
       const w = closing ? v * at(closing[name], end, 1) : v;
       item.p[slot] = slot === thinSlot ? w * thin : w;
@@ -6216,13 +5928,72 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       return placed(run, ground, true, m);
     } else {
       const spatial = (pos.length === 3 || spec.facing !== void 0) && spatialDepth(run);
-      if (out)
-        out.spatialPos = spatial && pos.length === 3;
-      if (!spatial)
-        return placed(run, ground, true, m);
+      if (out) out.spatialPos = spatial && pos.length === 3;
+      if (!spatial) return placed(run, ground, true, m);
       const world = pos.length === 3 && !ground && floorView(run.view);
       const pl = placed(run, ground, true, m, world);
       const facing = spec.facing ?? (ground ? "floor" : "camera");
+      if (pl.aimed) {
+        const sx = Math.hypot(pl.bxx, pl.bxy, pl.bxz) || 1;
+        const sy = Math.hypot(pl.byx, pl.byy, pl.byz) || 1;
+        if (facing === "camera") {
+          const tf = m.tf;
+          const c = tf ? Math.cos(tf.rot) : 1;
+          const sn = tf ? Math.sin(tf.rot) : 0;
+          const rx = run.view.right, up2 = run.view.up;
+          pl.fxx = (rx[0] * c + up2[0] * sn) * sx;
+          pl.fxy = (rx[1] * c + up2[1] * sn) * sx;
+          pl.fxz = (rx[2] * c + up2[2] * sn) * sx;
+          pl.fyx = (up2[0] * c - rx[0] * sn) * sy;
+          pl.fyy = (up2[1] * c - rx[1] * sn) * sy;
+          pl.fyz = (up2[2] * c - rx[2] * sn) * sy;
+          pl.lying = false;
+        } else if (facing === "upright") {
+          pl.fxx = pl.bxx;
+          pl.fxy = pl.bxy;
+          pl.fxz = pl.bxz;
+          pl.fyx = pl.byx;
+          pl.fyy = pl.byy;
+          pl.fyz = pl.byz;
+          pl.lying = false;
+        } else {
+          const bx = pl.bxx / sx, by_ = pl.bxy / sx, bz = pl.bxz / sx;
+          const ux = pl.byx / sy, uy = pl.byy / sy, uz = pl.byz / sy;
+          const fx0 = facing === "floor" ? 0 : facing[0];
+          const fy0 = facing === "floor" ? 1 : facing[1];
+          const fz0 = facing === "floor" ? 0 : facing[2];
+          let nx = fx0 * bx + fy0 * ux + fz0 * pl.bnx;
+          let ny = fx0 * by_ + fy0 * uy + fz0 * pl.bny;
+          let nz = fx0 * bz + fy0 * uz + fz0 * pl.bnz;
+          const nLen = Math.hypot(nx, ny, nz) || 1;
+          nx /= nLen;
+          ny /= nLen;
+          nz /= nLen;
+          const db = bx * nx + by_ * ny + bz * nz;
+          let tx = bx - db * nx, ty = by_ - db * ny, tz = bz - db * nz;
+          let tLen = Math.hypot(tx, ty, tz);
+          if (tLen < 1e-4) {
+            const dn = pl.bnx * nx + pl.bny * ny + pl.bnz * nz;
+            tx = pl.bnx - dn * nx;
+            ty = pl.bny - dn * ny;
+            tz = pl.bnz - dn * nz;
+            tLen = Math.hypot(tx, ty, tz) || 1;
+          }
+          tx /= tLen;
+          ty /= tLen;
+          tz /= tLen;
+          const vx = ny * tz - nz * ty, vy = nz * tx - nx * tz, vz = nx * ty - ny * tx;
+          pl.fxx = tx * sx;
+          pl.fxy = ty * sx;
+          pl.fxz = tz * sx;
+          pl.fyx = vx * sy;
+          pl.fyy = vy * sy;
+          pl.fyz = vz * sy;
+          const gn = run.view.groundN;
+          pl.lying = Math.abs(nx * gn[0] + ny * gn[1] + nz * gn[2]) > 0.999;
+        }
+        return pl;
+      }
       const onFloor = facing !== "camera";
       const face2 = onFloor === ground && !world ? pl : placed(run, onFloor, true, m);
       pl.lying = face2.lying;
@@ -6281,23 +6052,20 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const soft = look.mark === "glow";
     const standAdd = pic ? addOf(look, 0) : add;
     const particles = stand ? new ParticleSlots(1, clock.at + m.delay, clock.stop) : void 0;
-    if (particles && !clock.loop)
-      particles.until = particles.at + (clock.dur + TICK) / m.rate;
+    if (particles && !clock.loop) particles.until = particles.at + (clock.dur + TICK) / m.rate;
     const centre = (u) => typeof spec.pos === "function" ? spec.pos(u) : spec.pos ?? [0, 0];
     const layer = {
       particles,
       shapePos: spec.pos ? (run) => phase(clock, run, m) < 0 ? void 0 : centre(PHASE.u) : void 0,
       draw(run, sampled) {
         const lt = phase(clock, run, m);
-        if (lt < 0)
-          return;
+        if (lt < 0) return;
         const u = PHASE.u;
         ending(spec, clock, run, m);
         const own = at(spec.alpha, u, 1);
         const fade2 = END.a * (clock.loop ? run.rise : 1);
         if (stand) {
-          if (particles?.limit === 0)
-            return;
+          if (particles?.limit === 0) return;
           let a = own * fade2;
           let k = END.s;
           if (solid > 0 && !soft && a > 3e-3 && a < 1) {
@@ -6306,18 +6074,34 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           }
           const w = at(sizeX, u, 1) * k;
           const h = at(sizeY, u, 1) * k;
-          if (!(a * END.o > 3e-3) || !(w > 0) || !(h > 0) || !Number.isFinite(w + h + a))
-            return;
+          if (!(a * END.o > 3e-3) || !(w > 0) || !(h > 0) || !Number.isFinite(w + h + a)) return;
           const pos2 = sampled ?? centre(u);
           const pl2 = orientedPlace(run, spec, m, pos2, layer);
           const c0 = look.rgb[spec.color ?? "primary"];
           const frame = run.frame;
           const texBefore = frame.tex;
-          if (pic)
-            frame.tex = sheet ?? pic;
-          frame.mark(pl2, pos2[0], pos2[1], layer.spatialPos ? pos2[2] : 0, pic ? Math.min(h, w / stand.aspect) : h, pic ? stand.aspect : w / h, pic?.upright === true ? uprightRot(pl2, run.view) : at(spec.rot, u, 0), stand.shape, c0[0], c0[1], c0[2], a * END.o, sheet ? sheetTime(sheet, u * clock.dur, u, hash01(run.seed, index)) : soft ? 1 : look.edge, stand.param, standAdd, !pic && !soft && look.outline > 0 && standAdd < 0.5 ? look.outline : 0, 0.5, u);
-          if (pic)
-            frame.tex = texBefore;
+          if (pic) frame.tex = sheet ?? pic;
+          frame.mark(
+            pl2,
+            pos2[0],
+            pos2[1],
+            layer.spatialPos ? pos2[2] : 0,
+            pic ? Math.min(h, w / stand.aspect) : h,
+            pic ? stand.aspect : w / h,
+            pic?.upright === true ? uprightRot(pl2, run.view) : at(spec.rot, u, 0),
+            stand.shape,
+            c0[0],
+            c0[1],
+            c0[2],
+            a * END.o,
+            sheet ? sheetTime(sheet, u * clock.dur, u, hash01(run.seed, index)) : soft ? 1 : look.edge,
+            stand.param,
+            standAdd,
+            !pic && !soft && look.outline > 0 && standAdd < 0.5 ? look.outline : 0,
+            0.5,
+            u
+          );
+          if (pic) frame.tex = texBefore;
           if (!SLIM_2D && matter2 && sheet && frame.volumeSlots !== void 0) {
             fillShape(item, shape, spec, look, u, hash01(run.seed, 37287), w, h);
             item.t[0] = lt;
@@ -6328,15 +6112,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           }
           return;
         }
-        if (flat)
-          flatFade(flat, solid, clamp01(own / flat.peak * fade2));
+        if (flat) flatFade(flat, solid, clamp01(own / flat.peak * fade2));
         const alpha = own * fade2 * (flat ? FLAT.a : 1);
         const hw = at(sizeX, u, 1) * END.s * (flat ? FLAT.size : 1);
         let hh = at(sizeY, u, 1) * END.s * (flat ? FLAT.size : 1);
-        if (!(alpha * END.o > 3e-3) || !(hw > 0) || !(hh > 0) || !Number.isFinite(hw + hh + alpha))
-          return;
-        if (!SLIM_2D && foreshortened && hh < hw)
-          hh = Math.sqrt(hw * hh);
+        if (!(alpha * END.o > 3e-3) || !(hw > 0) || !(hh > 0) || !Number.isFinite(hw + hh + alpha)) return;
+        if (!SLIM_2D && foreshortened && hh < hw) hh = Math.sqrt(hw * hh);
         const pos = sampled ?? centre(u);
         const pl = orientedPlace(run, spec, m, pos, layer);
         placeQuad(pl, pos[0], pos[1], !SLIM_2D && layer.spatialPos ? pos[2] : 0, at(spec.rot, u, 0), hw, hh, item);
@@ -6365,23 +6146,18 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       particles: fallback?.particles,
       draw(run) {
         if (shape.warp && (!run.sceneImage || run.reduced)) {
-          if (fallback && !run.reduced)
-            fallback.draw(run);
+          if (fallback && !run.reduced) fallback.draw(run);
           return;
         }
-        if (spec.flash && run.reduced)
-          return;
+        if (spec.flash && run.reduced) return;
         const lt = phase(clock, run, m);
-        if (lt < 0)
-          return;
+        if (lt < 0) return;
         const u = PHASE.u;
         ending(spec, clock, run, m);
         const alpha = at(spec.alpha, u, 1) * END.a * (clock.loop ? run.rise : 1);
         const outAlpha = spec.flash ? Math.min(alpha * END.o, run.flashMax ?? 1) : alpha * END.o;
-        if (!(outAlpha > 3e-3) || !Number.isFinite(outAlpha))
-          return;
-        if (spec.flash && !run.flashOn(index, PHASE.k, (clock.stop ? run.stopAge : 0) + flashAt + PHASE.k * flashDur))
-          return;
+        if (!(outAlpha > 3e-3) || !Number.isFinite(outAlpha)) return;
+        if (spec.flash && !run.flashOn(index, PHASE.k, (clock.stop ? run.stopAge : 0) + flashAt + PHASE.k * flashDur)) return;
         item.anchor = spec.anchored ? [run.ox, run.oy, run.oz] : null;
         item.pos[0] = run.ox;
         item.pos[1] = run.oy;
@@ -6414,14 +6190,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const rgb = look.rgb[spec.color];
     return {
       draw(run) {
-        if (phase(clock, run, m) < 0 || item.text === "")
-          return;
+        if (phase(clock, run, m) < 0 || item.text === "") return;
         const u = PHASE.u;
         ending(spec, clock, run, m);
         const alpha = at(spec.alpha, u, 1) * END.a * (clock.loop ? run.rise : 1);
         const size = at(spec.size, u, 0.5) * END.s;
-        if (!(alpha * END.o > 3e-3) || !(size > 0) || !Number.isFinite(size + alpha))
-          return;
+        if (!(alpha * END.o > 3e-3) || !(size > 0) || !Number.isFinite(size + alpha)) return;
         const pos = typeof spec.pos === "function" ? spec.pos(u) : spec.pos ?? [0, 0];
         const baseRot = at(spec.rot, u, 0);
         const k = size * 0.5;
@@ -6466,12 +6240,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const rgb = look.rgb[spec.color];
     return {
       draw(run) {
-        if (!run.lights || phase(clock, run, m) < 0)
-          return;
+        if (!run.lights || phase(clock, run, m) < 0) return;
         ending(spec, clock, run, m);
         const intensity = at(spec.intensity, PHASE.u, 1) * END.a * (clock.loop ? run.rise : 1) * END.o * run.lightGain;
-        if (!(intensity > 3e-3) || !Number.isFinite(intensity))
-          return;
+        if (!(intensity > 3e-3) || !Number.isFinite(intensity)) return;
         const spatial = !SLIM_2D && spec.pos?.length === 3 && spatialDepth(run);
         const world = spatial && !clock.ground && floorView(run.view);
         const pl = placed(run, clock.ground, false, m, world);
@@ -6488,8 +6260,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           intensity,
           radius: spec.radius * pl.s
         };
-        if (run.reduced)
-          reducedLights.add(light);
+        if (run.reduced) reducedLights.add(light);
         run.frame.lights.push(light);
       }
     };
@@ -6564,21 +6335,17 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     part(name, ...paints) {
       let own = /* @__PURE__ */ new Set();
       for (const paint2 of paints) {
-        if (typeof paint2 === "function")
-          own = this.paints = null;
-        else
-          for (const r of typeof paint2 === "string" ? [paint2] : paint2 ?? []) {
-            own?.add(r);
-            this.paints?.add(r);
-          }
+        if (typeof paint2 === "function") own = this.paints = null;
+        else for (const r of typeof paint2 === "string" ? [paint2] : paint2 ?? []) {
+          own?.add(r);
+          this.paints?.add(r);
+        }
       }
       const p = this.partMods(name);
-      if (p?.off)
-        return null;
+      if (p?.off) return null;
       const nat = this.naturalParts && (!p || p.colors.length === 0 && p.hue === 0 && p.saturation === 1 && p.brightness === 1) ? naturalPartPalette(name, this.look.theme) : null;
       const base = nat ? applyPalette(this.look, nat) : this.look;
-      if (!p)
-        return { look: base, mods: NO_MODS };
+      if (!p) return { look: base, mods: NO_MODS };
       return { look: partLook(base, p, slotsOf(own), base.backdrop === "light" && this.def.timing !== "transition"), mods: modsOf(p) };
     }
     /** Called just after recording a paint or matter layer. The game's own part colours have priority. */
@@ -6588,15 +6355,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const material = spec.material ?? ramp2?.material;
       const highlight = !!material && paint2 === "core" && "color2" in spec && spec.color2 === "primary" && spec.color3 === "secondary";
       const part = "color2" in spec || "color3" in spec ? this.part(spec.name, paint2, spec.color2, spec.color3, highlight ? "accent" : void 0) : this.part(spec.name, paint2);
-      if (!material)
-        return part;
+      if (!material) return part;
       const use = this.uses[this.uses.length - 1];
       use.material = material;
       const roles = ramp2 ? [...ramp2] : typeof paint2 === "string" ? [paint2] : [];
-      if ("color2" in spec && spec.color2)
-        roles.push(spec.color2);
-      if ("color3" in spec && spec.color3)
-        roles.push(spec.color3);
+      if ("color2" in spec && spec.color2) roles.push(spec.color2);
+      if ("color3" in spec && spec.color3) roles.push(spec.color3);
       use.materialRoles = ramp2?.start === "head" ? roles.reverse() : roles;
       if (part) {
         part.look = materialLook(part.look, material, highlight);
@@ -6615,12 +6379,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     field(spec) {
       const use = { kind: "field", name: spec.name, at: spec.at ?? 0, when: spec.when ?? "start", ground: spec.space === "ground" };
-      if (spec.from3d)
-        use.from3d = spec.from3d;
-      if (spec.path)
-        use.path = spec.path;
-      if ((spec.rate ?? spec.count) === 0)
-        use.empty = true;
+      if (spec.from3d) use.from3d = spec.from3d;
+      if (spec.path) use.path = spec.path;
+      if ((spec.rate ?? spec.count) === 0) use.empty = true;
       this.uses.push(use);
       const part = this.paintedPart(spec);
       if (!part) {
@@ -6628,18 +6389,23 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         return;
       }
       const i = this.layers.length, { look, mods } = part;
-      const make11 = (s) => spritesLayer(s, this.def, look, i, this.density * mods.density, this.grains(mods), this.top, s);
-      const flat = make11(spec);
-      this.layers.push(dressed(SLIM_2D || spatialField(spec) ? flat : automaticLayer(flat, this.def, spec, look, this.parts?.[spec.name ?? ""], i, (rule) => make11({ ...spec, ...rule.launch })), look));
+      const make13 = (s) => spritesLayer(s, this.def, look, i, this.density * mods.density, this.grains(mods), this.top, s);
+      const flat = make13(spec);
+      this.layers.push(dressed(SLIM_2D || spatialField(spec) ? flat : automaticLayer(
+        flat,
+        this.def,
+        spec,
+        look,
+        this.parts?.[spec.name ?? ""],
+        i,
+        (rule) => make13({ ...spec, ...rule.launch })
+      ), look));
     }
     sprites(spec) {
       const use = { kind: "sprites", ...spec.sheet ? { sheet: spec.sheet } : {}, name: spec.name, at: spec.at ?? 0, when: spec.when ?? "start", ground: spec.space === "ground" };
-      if (spec.flight)
-        use.from3d = spec.flight.from3d;
-      if (spec.flight?.path)
-        use.path = spec.flight.path;
-      if ((spec.rate ?? spec.count) === 0)
-        use.empty = true;
+      if (spec.flight) use.from3d = spec.flight.from3d;
+      if (spec.flight?.path) use.path = spec.flight.path;
+      if ((spec.rate ?? spec.count) === 0) use.empty = true;
       this.uses.push(use);
       const part = this.paintedPart(spec);
       if (!part) {
@@ -6647,19 +6413,41 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         return;
       }
       const i = this.layers.length, { look, mods } = part;
-      const make11 = (s, l, inferred = false, paintLook = l, spread) => spritesLayer(s, this.def, l, i, this.density * mods.density, this.grains(mods), this.top, void 0, inferred, paintLook, spread);
-      this.layers.push(dressed(SLIM_2D ? make11(spec, look) : automaticLayer(make11(spec, look), this.def, spec, look, this.parts?.[spec.name ?? ""], i, (rule, pic) => {
-        if (!pic) {
-          const depth2 = rule.spread === "weather" && spec.from?.shape === "box" ? this.p.area || spec.from.w : spec.depth;
-          return make11({ ...spec, depth: depth2, flight: rule.launch }, look, !rule.spread, look, rule.spread);
-        }
-        const white = [1, 1, 1];
-        return make11(spec, {
-          ...look,
-          mark: { ...pic, tint: true },
-          rgb: { ...look.rgb, secondary: white, primary: white, accent: white, core: white }
-        }, false, look);
-      }, void 0, shapeItem), look));
+      const make13 = (s, l, inferred = false, paintLook = l, spread) => spritesLayer(
+        s,
+        this.def,
+        l,
+        i,
+        this.density * mods.density,
+        this.grains(mods),
+        this.top,
+        void 0,
+        inferred,
+        paintLook,
+        spread
+      );
+      this.layers.push(dressed(SLIM_2D ? make13(spec, look) : automaticLayer(
+        make13(spec, look),
+        this.def,
+        spec,
+        look,
+        this.parts?.[spec.name ?? ""],
+        i,
+        (rule, pic) => {
+          if (!pic) {
+            const depth2 = rule.spread === "weather" && spec.from?.shape === "box" ? this.p.area || spec.from.w : spec.depth;
+            return make13({ ...spec, depth: depth2, flight: rule.launch }, look, !rule.spread, look, rule.spread);
+          }
+          const white = [1, 1, 1];
+          return make13(spec, {
+            ...look,
+            mark: { ...pic, tint: true },
+            rgb: { ...look.rgb, secondary: white, primary: white, accent: white, core: white }
+          }, false, look);
+        },
+        void 0,
+        shapeItem
+      ), look));
     }
     ribbon(spec) {
       this.uses.push({ kind: "ribbon", name: spec.name, at: spec.at ?? 0, when: spec.when ?? "start", ground: spec.space === "ground" });
@@ -6672,15 +6460,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       this.layers.push(part ? dressed(trailLayer(spec, this.def, part.look, part.mods), part.look) : OFF);
     }
     shape(def, spec) {
-      if (def.flash)
-        throw new Error(`Flash "${def.name}" must use fx.post so the flash limiter can count it`);
-      if (def.warp)
-        throw new Error(`shape "${def.name}" is a warp: draw it with fx.post(shape, { anchored: true, fallback }), not fx.shape`);
+      if (def.flash) throw new Error(`Flash "${def.name}" must use fx.post so the flash limiter can count it`);
+      if (def.warp) throw new Error(`shape "${def.name}" is a warp: draw it with fx.post(shape, { anchored: true, fallback }), not fx.shape`);
       this.uses.push({ kind: "shape", ...spec.sheet ? { sheet: spec.sheet } : {}, name: spec.name, at: spec.at ?? 0, when: spec.when ?? "start", ground: spec.space === "ground", shape: def.name, ...spec.p ? { p: spec.p } : {} });
       const part = this.paintedPart(spec);
       const again = part !== null && typeof part.look.mark === "object" && spec.name !== void 0 && this.pictured.has(spec.name);
-      if (part && typeof part.look.mark === "object" && spec.name !== void 0)
-        this.pictured.add(spec.name);
+      if (part && typeof part.look.mark === "object" && spec.name !== void 0) this.pictured.add(spec.name);
       const matter2 = !SLIM_2D && part && part.look.mark === void 0 && (!spec.name || this.parts?.[spec.name]?.volumetric !== false) ? matterVolume(spec, def, spec.sheet ? part.look.pictures?.[spec.sheet] : void 0) : void 0;
       if (!part || again) {
         this.layers.push(OFF);
@@ -6688,18 +6473,33 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
       const i = this.layers.length, { look, mods } = part;
       const flat = shapeLayer(def, spec, this.def, look, i, mods, matter2);
-      this.layers.push(dressed(SLIM_2D ? flat : automaticLayer(flat, this.def, spec, look, this.parts?.[spec.name ?? ""], i, (rule, pic) => {
-        if (!pic || !rule.sheet)
-          return shapeLayer(def, { ...spec, space: "ground" }, this.def, look, i, mods, void 0, rule.foreshortened);
-        const hot = look.rgb[spec.color], body = look.rgb[spec.color2 ?? spec.color];
-        const rgb = { ...look.rgb, core: hot, accent: hot, primary: body, secondary: look.rgb[spec.color3 ?? spec.color2 ?? spec.color] };
-        return shapeLayer(def, { ...spec, sheet: rule.sheet }, this.def, { ...look, rgb, pictures: { ...look.pictures, [rule.sheet]: pic } }, i, mods, matterVolume(spec, def, pic));
-      }, def), look));
+      this.layers.push(dressed(SLIM_2D ? flat : automaticLayer(
+        flat,
+        this.def,
+        spec,
+        look,
+        this.parts?.[spec.name ?? ""],
+        i,
+        (rule, pic) => {
+          if (!pic || !rule.sheet) return shapeLayer(def, { ...spec, space: "ground" }, this.def, look, i, mods, void 0, rule.foreshortened);
+          const hot = look.rgb[spec.color], body = look.rgb[spec.color2 ?? spec.color];
+          const rgb = { ...look.rgb, core: hot, accent: hot, primary: body, secondary: look.rgb[spec.color3 ?? spec.color2 ?? spec.color] };
+          return shapeLayer(
+            def,
+            { ...spec, sheet: rule.sheet },
+            this.def,
+            { ...look, rgb, pictures: { ...look.pictures, [rule.sheet]: pic } },
+            i,
+            mods,
+            matterVolume(spec, def, pic)
+          );
+        },
+        def
+      ), look));
     }
     volume(spec) {
       const { fallback, sequence: sequence2, material } = spec;
-      if (!fallback?.name || fallback.flash || fallback.warp)
-        throw new Error("A volume needs an ordinary fallback shape");
+      if (!fallback?.name || fallback.flash || fallback.warp) throw new Error("A volume needs an ordinary fallback shape");
       this.uses.push({
         kind: "volume",
         name: spec.name,
@@ -6753,8 +6553,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const batch = meshBatch(spec, look, mods, this.density);
       const fallback = spec.fallback && spec.fallback !== "none" ? shapeLayer(spec.fallback.shape, spec.fallback.spec, this.def, look.mark ? { ...look, mark: void 0 } : look, index, mods) : null;
       this.layers.push(dressed({ draw(run) {
-        if (phase(clock, run, mods) < 0)
-          return;
+        if (phase(clock, run, mods) < 0) return;
         ending(spec, clock, run, mods);
         const u = PHASE.u;
         const seed = hash(run.seed, index, run.seamless ? turnOf(PHASE.k, turns) : PHASE.k);
@@ -6765,23 +6564,19 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           a **= 1 - look.solid;
         }
         const item = batch(run, u, u * clock.dur, seed, s, a * END.o);
-        if (!item)
-          return;
+        if (!item) return;
         if (fallback) {
           const before = run.frame.items.length;
           fallback.draw(run);
           const shape = run.frame.items.length > before ? run.frame.items.pop() : null;
-          if (shape?.kind === "shape")
-            item.fallback = shape;
+          if (shape?.kind === "shape") item.fallback = shape;
         }
         run.frame.items.push(item);
       } }, look));
     }
     post(def, spec) {
-      if (spec.fallback && spec.fallback !== "none" && spec.fallback.shape.flash)
-        throw new Error("A flash cannot be a warp fallback");
-      if (def.flash)
-        spec = { ...spec, flash: true };
+      if (spec.fallback && spec.fallback !== "none" && spec.fallback.shape.flash) throw new Error("A flash cannot be a warp fallback");
+      if (def.flash) spec = { ...spec, flash: true };
       const dim = spec.flash ? this.flashMax > 0 ? this.flash : 0 : 1;
       const named = dim > 0 ? this.part(spec.name, spec.color ?? "primary", spec.color2, spec.color3) : null;
       const part = named && dim < 1 ? { look: named.look, mods: { ...named.mods, opacity: named.mods.opacity * dim } } : named;
@@ -6822,8 +6617,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         this.layers.push(OFF);
         return;
       }
-      const make11 = (s) => simLayer(s, part.look, this.layers.length, this.density * part.mods.density, this.grains(part.mods), this.duration, (name) => this.partOff(name));
-      const layer = !SLIM_2D && this.def.category === "weather" && spec.name === "splashes" && spec.space !== "ground" ? weatherSpots(spec, make11, this.p.area ?? 0, part.look, this.partMods(spec.name)) : make11(spec);
+      const make13 = (s) => simLayer(
+        s,
+        part.look,
+        this.layers.length,
+        this.density * part.mods.density,
+        this.grains(part.mods),
+        this.duration,
+        (name) => this.partOff(name)
+      );
+      const layer = !SLIM_2D && this.def.category === "weather" && spec.name === "splashes" && spec.space !== "ground" ? weatherSpots(spec, make13, this.p.area ?? 0, part.look, this.partMods(spec.name)) : make13(spec);
       this.layers.push(dressed(layer, part.look));
     }
     feel(spec) {
@@ -6831,8 +6634,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       this.timed.push({ at: spec.at ?? 0, when: spec.when ?? "start", kind: "feel", feel: calm });
     }
     sound(name, spec = {}) {
-      if (spec.loop)
-        this.loopSounds += 1;
+      if (spec.loop) this.loopSounds += 1;
       this.timed.push({ at: spec.at ?? 0, when: spec.when ?? "start", kind: "sound", sound: spec, name });
     }
     signal(name, at2) {
@@ -6843,17 +6645,15 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   };
 
-  // vfx/core/describe.js
+  // core/describe.ts
   function peakAgeOf(def) {
     return def.peakAgeSec ?? Math.min(0.28, def.duration * 0.28);
   }
   var SLOTS = /* @__PURE__ */ new WeakMap();
   function paintSlots(def, look) {
     let byLook = SLOTS.get(def);
-    if (!byLook)
-      SLOTS.set(def, byLook = /* @__PURE__ */ new WeakMap());
-    if (byLook.has(look))
-      return byLook.get(look);
+    if (!byLook) SLOTS.set(def, byLook = /* @__PURE__ */ new WeakMap());
+    if (byLook.has(look)) return byLook.get(look);
     let slots;
     try {
       const b = new Builder({ def, look: { ...look, recoloured: true }, params: resolveParams(def), intensity: 1, text: "", seed: 1, density: 1, reduced: false, inputs: /* @__PURE__ */ new Map(), aim: { target: null } });
@@ -6877,20 +6677,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     /** Note the program of a layer of part `name`, in the blend its part is drawn with (as Builder gives it its look). */
     note(kind, name, shape, screen = false, spatial = false) {
       const part = name !== void 0 && this.restyled && Object.hasOwn(this.restyled, name) ? this.restyled[name] : void 0;
-      if (part?.off)
-        return;
+      if (part?.off) return;
       const use = shape ? { kind, shape } : { kind };
-      if (screen)
-        use.screen = true;
-      if (spatial)
-        use.spatial = true;
+      if (screen) use.screen = true;
+      if (spatial) use.spatial = true;
       if (kind === "text") {
         const font = this.look.theme.font;
         use.font = { family: font.family, weight: font.weight, outline: font.outline };
       }
       const blend = shape?.warp ? void 0 : partLook(this.look, part).blend;
-      if (blend === "multiply" || blend === "screen")
-        use.blend = blend;
+      if (blend === "multiply" || blend === "screen") use.blend = blend;
       this.found.push(use);
     }
     field(spec) {
@@ -6927,22 +6723,18 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     mesh(spec) {
       this.note("mesh", spec.name);
-      if (typeof spec.geometry !== "string" && spec.fallback && spec.fallback !== "none")
-        this.note("shape", spec.name, spec.fallback.shape);
+      if (typeof spec.geometry !== "string" && spec.fallback && spec.fallback !== "none") this.note("shape", spec.name, spec.fallback.shape);
       super.mesh(spec);
     }
     post(def, spec) {
-      if (!def.warp || this.warps)
-        this.note("shape", spec.name, def, true);
-      else if (spec.fallback && spec.fallback !== "none")
-        this.note("shape", spec.name, spec.fallback.shape);
+      if (!def.warp || this.warps) this.note("shape", spec.name, def, true);
+      else if (spec.fallback && spec.fallback !== "none") this.note("shape", spec.name, spec.fallback.shape);
       super.post(def, spec);
     }
   };
   function ends(def, end) {
     const out = {};
-    for (const [name, spec] of Object.entries(def.params))
-      out[name] = spec[end];
+    for (const [name, spec] of Object.entries(def.params)) out[name] = spec[end];
     return out;
   }
   function lookUnder(game, def, st, looks) {
@@ -6970,8 +6762,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const all = game.styles?.["*"];
     const seen = /* @__PURE__ */ new Map();
     const add = (id, over) => {
-      if (!ids.has(id))
-        return;
+      if (!ids.has(id)) return;
       const list = seen.get(id) ?? [];
       list.push([all, game.styles?.[id], ...over]);
       seen.set(id, list);
@@ -6988,32 +6779,23 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         add(former.id, over);
         return;
       }
-      if (!combo || depth2 >= 8)
-        return;
+      if (!combo || depth2 >= 8) return;
       const shared = [combo.style, game.styles?.[name], ...over];
-      for (const step of combo.steps ?? [])
-        stepped(step, shared, depth2 + 1);
+      for (const step of combo.steps ?? []) stepped(step, shared, depth2 + 1);
     };
     const stepped = (step, shared, depth2) => {
-      if (typeof step !== "object" || step === null)
-        return;
-      if (typeof step.effect === "string")
-        named(step.effect, [...shared, step], depth2);
-      else if (step.effect)
-        add(step.effect.id, [...shared, step]);
+      if (typeof step !== "object" || step === null) return;
+      if (typeof step.effect === "string") named(step.effect, [...shared, step], depth2);
+      else if (step.effect) add(step.effect.id, [...shared, step]);
       else if (typeof step.event === "string") {
         const bound = binding(step.event);
-        if (typeof bound?.effect === "string")
-          named(bound.effect, [bound, ...shared, step], depth2);
+        if (typeof bound?.effect === "string") named(bound.effect, [bound, ...shared, step], depth2);
       }
     };
     for (const bindings of [game.theme.events, game.events]) {
-      for (const bound of Object.values(bindings ?? {}))
-        if (typeof bound?.effect === "string")
-          named(bound.effect, [bound], 0);
+      for (const bound of Object.values(bindings ?? {})) if (typeof bound?.effect === "string") named(bound.effect, [bound], 0);
     }
-    for (const name of Object.keys(game.combos ?? {}))
-      named(name, [], 0);
+    for (const name of Object.keys(game.combos ?? {})) named(name, [], 0);
     return seen;
   }
   function programsUnder(game, def, seen, looks) {
@@ -7027,10 +6809,8 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       { styles: plain, params: "min" },
       { styles: plain, params: "max" }
     ];
-    for (const name of Object.keys(def.variants ?? {}))
-      trials.push({ styles: [...plain, { variant: name }] });
-    for (const styles of seen)
-      trials.push({ styles });
+    for (const name of Object.keys(def.variants ?? {})) trials.push({ styles: [...plain, { variant: name }] });
+    for (const styles of seen) trials.push({ styles });
     const found = [];
     for (const trial of trials) {
       const st = resolveStyle(def, trial.styles, () => {
@@ -7053,18 +6833,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       };
       let b = new Probe(options, game.sceneImage === true);
       try {
-        if (reduced && def.reduced)
-          def.reduced(b);
-        else
-          def.build(b);
+        if (reduced && def.reduced) def.reduced(b);
+        else def.build(b);
         if (st.profileHidden) {
           const fallback = profileFallback(def, st, b.uses, (game.density ?? 1) * st.density, reduced, game.sceneImage === true);
           if (fallback) {
             b = new Probe({ ...options, parts: fallback.parts }, game.sceneImage === true);
-            if (reduced && def.reduced)
-              def.reduced(b);
-            else
-              def.build(b);
+            if (reduced && def.reduced) def.reduced(b);
+            else def.build(b);
           }
         }
       } catch {
@@ -7084,8 +6860,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const uses = use.shape?.warp ? [use] : [use, ...extra.filter((blend) => blend !== use.blend).map((blend) => ({ ...use, blend }))];
         for (const u of uses) {
           const key = programKey(u);
-          if (listed.has(key))
-            continue;
+          if (listed.has(key)) continue;
           listed.add(key);
           yield u;
         }
@@ -7096,7 +6871,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return warm === false ? [] : programsOf(game, typeof warm === "object" && warm !== null ? warm : {});
   }
 
-  // vfx/core/events-standard.js
+  // core/events-standard.ts
   var names = {
     hit: "impact",
     impact: "impact",
@@ -7167,8 +6942,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   function cuesOf(play) {
     const cues = [];
     for (const t of play.timed) {
-      if (t.kind !== "signal" || !t.name || !Object.hasOwn(names, t.name))
-        continue;
+      if (t.kind !== "signal" || !t.name || !Object.hasOwn(names, t.name)) continue;
       const name = names[t.name];
       if (!cues.some((c) => c.name === name && c.at === t.at && c.stop === (t.when === "stop"))) {
         cues.push({ name, at: t.at, stop: t.when === "stop" });
@@ -7176,16 +6950,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     const contact2 = play.def.category === "impact" || play.def.events.some((name) => contacts.has(name));
     for (const stop of [false, true]) {
-      if (cues.some((c) => c.name === "impact" && c.stop === stop))
-        continue;
+      if (cues.some((c) => c.name === "impact" && c.stop === stop)) continue;
       const timed = play.timed.filter((t) => t.when === "stop" === stop);
       let hits = timed.filter((t) => (t.feel?.hitstop ?? 0) > 0);
-      if (!hits.length && contact2)
-        hits = timed.filter((t) => t.kind === "sound" && !t.sound?.loop && (t.name === "hit" || t.name === "heavy"));
-      if (!hits.length && play.def.category === "impact")
-        hits = timed.filter((t) => t.kind === "feel");
-      for (const at2 of new Set(hits.map((t) => t.at)))
-        cues.push({ name: "impact", at: at2, stop });
+      if (!hits.length && contact2) hits = timed.filter((t) => t.kind === "sound" && !t.sound?.loop && (t.name === "hit" || t.name === "heavy"));
+      if (!hits.length && play.def.category === "impact") hits = timed.filter((t) => t.kind === "feel");
+      for (const at2 of new Set(hits.map((t) => t.at))) cues.push({ name: "impact", at: at2, stop });
     }
     return cues;
   }
@@ -7204,8 +6974,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       area += Math.abs(cross2) * 0.5 * v[a + 11];
     }
     for (const item of frame.items) {
-      if (item.kind === "shape" && !item.screen)
-        area += 4 * Math.hypot(...item.u) * Math.hypot(...item.v) * item.t[3];
+      if (item.kind === "shape" && !item.screen) area += 4 * Math.hypot(...item.u) * Math.hypot(...item.v) * item.t[3];
       else if (item.kind === "field") {
         const d = item.data;
         const half = 0.5 * (d[36] + d[37]) * d[53] * d[59];
@@ -7221,8 +6990,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   }
   function lightSum(frame) {
     let sum = 0;
-    for (const light of frame.lights)
-      sum += light.intensity;
+    for (const light of frame.lights) sum += light.intensity;
     return sum;
   }
   function referencePeak(play, makePlayer) {
@@ -7260,10 +7028,8 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       dim = Math.min(dim, sum);
       let other = 0;
       for (const item of frame.items) {
-        if (item.kind === "shape" && item.screen)
-          other += item.t[3];
-        if (item.kind === "text")
-          other += Math.hypot(...item.u) * Math.hypot(...item.v) * item.rgba[3];
+        if (item.kind === "shape" && item.screen) other += item.t[3];
+        if (item.kind === "text") other += Math.hypot(...item.u) * Math.hypot(...item.v) * item.rgba[3];
       }
       if (other > overlay) {
         overlay = other;
@@ -7274,8 +7040,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const centre = lit;
       for (let i = -7; i <= 7; i++) {
         const age = centre + i * step / 8;
-        if (i === 0 || age < 0 || age >= def.duration)
-          continue;
+        if (i === 0 || age < 0 || age >= def.duration) continue;
         probe.setTime(age);
         const frame = probe.frame();
         const sum = lightSum(frame);
@@ -7285,11 +7050,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           litArea = drawnArea(frame);
         }
       }
-      if (litArea >= 0.9 * best)
-        return lit;
+      if (litArea >= 0.9 * best) return lit;
     }
-    if (best > low)
-      return peak;
+    if (best > low) return peak;
     return best === 0 && overlay > 0 ? overlayAt : void 0;
   }
   function peakOf(play, makePlayer) {
@@ -7300,13 +7063,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const table = reversed ? reversedReferencePeaks : referencePeaks;
     let themes = table.get(def);
     const cached = cacheable ? themes?.get(play.look.theme) : void 0;
-    if (cached !== void 0)
-      return cached;
+    if (cached !== void 0) return cached;
     try {
       const result = referencePeak(play, makePlayer) ?? fallback;
       if (cacheable) {
-        if (!themes)
-          table.set(def, themes = /* @__PURE__ */ new WeakMap());
+        if (!themes) table.set(def, themes = /* @__PURE__ */ new WeakMap());
         themes.set(play.look.theme, result);
       }
       return result;
@@ -7328,8 +7089,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     collect(play, previousTime, fresh) {
       const { def, start, prevAge, rawAge: to, cyclic, stopAge, timed } = play;
-      if (to < 0 || !Number.isFinite(to))
-        return;
+      if (to < 0 || !Number.isFinite(to)) return;
       const release2 = Number.isFinite(def.release) ? Math.min(MAX_FADE, def.release) : 0.3;
       const end = cyclic ? stopAge + release2 : def.duration;
       const offset = prevAge < 0 && previousTime > start + 1e-9 ? (previousTime - start) * play.st.speed : 0;
@@ -7344,29 +7104,24 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
       for (let i = 0; i < plan.cues.length; i++) {
         const c = plan.cues[i];
-        if (c.name !== "peak")
-          this.add(play, from, end, c.name, c.at + (c.stop ? stopAge : 0), fresh && c.stop);
+        if (c.name !== "peak") this.add(play, from, end, c.name, c.at + (c.stop ? stopAge : 0), fresh && c.stop);
       }
       const { peak } = plan;
-      if (!cyclic)
-        this.add(play, from, end, "peak", peak);
+      if (!cyclic) this.add(play, from, end, "peak", peak);
       else if (def.duration > 0) {
-        if (stopAge <= peak)
-          this.add(play, from, end, "peak", stopAge, fresh && stopAge < peak);
+        if (stopAge <= peak) this.add(play, from, end, "peak", stopAge, fresh && stopAge < peak);
         const last = Math.floor((Math.min(to, stopAge) - peak) / def.duration);
         const first = Math.max(0, Math.floor((from - peak) / def.duration), last - 4095);
         for (let k = first; k <= Number.MAX_SAFE_INTEGER; k++) {
           const age = peak + k * def.duration;
-          if (!(age <= to && age < stopAge))
-            break;
+          if (!(age <= to && age < stopAge)) break;
           this.add(play, from, end, "peak", age);
         }
       }
       this.add(play, from, end, "end", end);
     }
     send(callback, host) {
-      if (this.events.length > 1)
-        this.events.sort(byTime);
+      if (this.events.length > 1) this.events.sort(byTime);
       for (let i = 0; i < this.events.length; i++) {
         const e = this.events[i];
         try {
@@ -7379,7 +7134,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   };
 
-  // vfx/core/flash.js
+  // core/flash.ts
   var FlashLimiter = class {
     /** False when the game switched the limiter off (VfxOptions.flashSafe: false). */
     safe;
@@ -7393,13 +7148,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     /** Whether period `k` of flash layer `layer` of `inst`, which starts at `at` on the system clock, may draw. */
     on(inst, layer, k, at2) {
-      if (inst.reduced)
-        return false;
-      if (!this.safe)
-        return true;
+      if (inst.reduced) return false;
+      if (!this.safe) return true;
       const known = inst.flashDecided(layer, k);
-      if (known !== void 0)
-        return known;
+      if (known !== void 0) return known;
       const on = this.allow(at2);
       inst.flashDecide(layer, k, at2, on);
       return on;
@@ -7408,33 +7160,24 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     decide(from, to, insts) {
       const list = this.list;
       list.length = 0;
-      for (const inst of insts)
-        if (!inst.reduced && inst.flashClocks.length > 0)
-          inst.flashStarts(from, to, list);
+      for (const inst of insts) if (!inst.reduced && inst.flashClocks.length > 0) inst.flashStarts(from, to, list);
       list.sort((a, b) => a.at - b.at || a.inst.id - b.inst.id || a.layer - b.layer || a.k - b.k);
-      for (const s of list)
-        if (s.inst.flashDecided(s.layer, s.k) === void 0)
-          s.inst.flashDecide(s.layer, s.k, s.at, this.allow(s.at));
+      for (const s of list) if (s.inst.flashDecided(s.layer, s.k) === void 0) s.inst.flashDecide(s.layer, s.k, s.at, this.allow(s.at));
       list.length = 0;
     }
     /** The clock stands at t: decide the flashes it passed (only the last minute of a longer jump), or forget those after t. */
     clock(t, insts) {
-      if (!this.safe || t === this.until)
-        return;
+      if (!this.safe || t === this.until) return;
       if (t < this.until) {
         const f = this.flashes;
-        while (f.length > 0 && (f[f.length - 1] ?? 0) > t)
-          f.pop();
-        for (const inst of insts)
-          inst.flashForget(t);
-      } else
-        this.decide(Math.max(this.until, t - 60), t, insts);
+        while (f.length > 0 && (f[f.length - 1] ?? 0) > t) f.pop();
+        for (const inst of insts) inst.flashForget(t);
+      } else this.decide(Math.max(this.until, t - 60), t, insts);
       this.until = t;
     }
     /** A play, a stop or a restyle can add flashes that start at or before the time the limiter has reached: decide them now. */
     catchUp(inst) {
-      if (inst.reduced || !this.safe || this.until === Number.NEGATIVE_INFINITY)
-        return;
+      if (inst.reduced || !this.safe || this.until === Number.NEGATIVE_INFINITY) return;
       this.decide(this.until - 60, this.until, [inst]);
     }
     /** Let a flash that starts at `at` through when no one-second window (s - 1, s] holding it would then hold four. */
@@ -7442,21 +7185,15 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const f = this.flashes;
       for (let i = -1; i < f.length; i += 1) {
         const end = i < 0 ? at2 : f[i] ?? 0;
-        if (end < at2 || end >= at2 + 1)
-          continue;
+        if (end < at2 || end >= at2 + 1) continue;
         let n = 0;
-        for (const g of f)
-          if (g > end - 1 && g <= end)
-            n += 1;
-        if (n >= 3)
-          return false;
+        for (const g of f) if (g > end - 1 && g <= end) n += 1;
+        if (n >= 3) return false;
       }
       let j = f.length;
-      while (j > 0 && (f[j - 1] ?? 0) > at2)
-        j -= 1;
+      while (j > 0 && (f[j - 1] ?? 0) > at2) j -= 1;
       f.splice(j, 0, at2);
-      if (f.length > 256)
-        f.splice(0, f.length - 256);
+      if (f.length > 256) f.splice(0, f.length - 256);
       return true;
     }
     /** Nothing played before stays: a tool that replays one moment sees the same flash each time. */
@@ -7466,23 +7203,20 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   };
 
-  // vfx/core/radius-hint.js
+  // core/radius-hint.ts
   var MIN_RADIUS_SCALE = 1e-4;
   var MAX_RADIUS_SCALE = 1e4;
   var DEFAULT_CHAR_HEIGHT = 60;
   var DEFAULT_CHAR_HEIGHT_3D = 1.8;
   var isPos = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
   function desiredRadius(st, yDown) {
-    if (st.radiusPx !== null && st.radius !== null)
-      return yDown ? st.radiusPx : st.radius;
+    if (st.radiusPx !== null && st.radius !== null) return yDown ? st.radiusPx : st.radius;
     return st.radiusPx ?? st.radius;
   }
   function scaleForRadius(extent, desiredHostRadius, unit2) {
-    if (!isPos(extent) || !isPos(desiredHostRadius) || !isPos(unit2))
-      return void 0;
+    if (!isPos(extent) || !isPos(desiredHostRadius) || !isPos(unit2)) return void 0;
     const raw = desiredHostRadius / (unit2 * extent);
-    if (!Number.isFinite(raw) || raw <= 0)
-      return void 0;
+    if (!Number.isFinite(raw) || raw <= 0) return void 0;
     return Math.min(MAX_RADIUS_SCALE, Math.max(MIN_RADIUS_SCALE, raw));
   }
   var PRIMARY_RADIAL = /* @__PURE__ */ new Set(["radius", "diameter", "size", "scale", "area", "shockwave"]);
@@ -7491,18 +7225,15 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var THICKNESS_ABOUT_RE = /\b(?:thickness|stroke|line width|band width|rim width|ring width)\b/i;
   function paramMapOf(record) {
     const p = record.params;
-    if (!p || Array.isArray(p) || typeof p !== "object")
-      return null;
+    if (!p || Array.isArray(p) || typeof p !== "object") return null;
     return p;
   }
   function variantStyleOf(record, name) {
     const v = record.variants;
-    if (!v)
-      return void 0;
+    if (!v) return void 0;
     if (Array.isArray(v)) {
       const hit = v.find((item) => typeof item === "object" && item !== null && item.name === name);
-      if (!hit)
-        return void 0;
+      if (!hit) return void 0;
       const src = hit.style && typeof hit.style === "object" ? hit.style : hit;
       return {
         scale: isPos(src.scale) ? src.scale : void 0,
@@ -7510,30 +7241,23 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       };
     }
     const map = v;
-    if (!Object.hasOwn(map, name))
-      return void 0;
+    if (!Object.hasOwn(map, name)) return void 0;
     const entry = map[name];
-    if (!entry)
-      return void 0;
+    if (!entry) return void 0;
     return { scale: isPos(entry.scale) ? entry.scale : void 0, params: entry.params };
   }
   function isPrimaryRadialParam(name) {
-    if (PRIMARY_RADIAL.has(name))
-      return true;
+    if (PRIMARY_RADIAL.has(name)) return true;
     return /(?:Radius|Diameter)$/.test(name) && !PARTICLE_DETAIL_RE.test(name);
   }
   function isSecondarySpatialParam(name, about, hasRadial) {
-    if (PARTICLE_DETAIL_RE.test(name))
-      return false;
-    if (hasRadial && (name === "width" || name === "thickness" || about && THICKNESS_ABOUT_RE.test(about)))
-      return false;
-    if (SECONDARY_SPATIAL.has(name))
-      return true;
+    if (PARTICLE_DETAIL_RE.test(name)) return false;
+    if (hasRadial && (name === "width" || name === "thickness" || about && THICKNESS_ABOUT_RE.test(about))) return false;
+    if (SECONDARY_SPATIAL.has(name)) return true;
     return /(?:Reach|Range|Span|Spread|Length|Height|Width|Rise)$/.test(name);
   }
   function effectiveExtent(record, options) {
-    if (!record || !isPos(record.extent))
-      return void 0;
+    if (!record || !isPos(record.extent)) return void 0;
     const base = record.extent;
     const specMap = paramMapOf(record);
     let variantScale = 1;
@@ -7542,22 +7266,18 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const names2 = typeof options.variant === "string" ? [options.variant] : options.variant;
       for (const name of names2) {
         const vs = variantStyleOf(record, name);
-        if (!vs)
-          continue;
-        if (isPos(vs.scale))
-          variantScale *= vs.scale;
+        if (!vs) continue;
+        if (isPos(vs.scale)) variantScale *= vs.scale;
         if (vs.params) {
           for (const [k, val] of Object.entries(vs.params)) {
-            if (typeof val === "number" && Number.isFinite(val))
-              mergedParams[k] = val;
+            if (typeof val === "number" && Number.isFinite(val)) mergedParams[k] = val;
           }
         }
       }
     }
     if (options?.params) {
       for (const [k, val] of Object.entries(options.params)) {
-        if (typeof val === "number" && Number.isFinite(val))
-          mergedParams[k] = val;
+        if (typeof val === "number" && Number.isFinite(val)) mergedParams[k] = val;
       }
     }
     let factor = 1;
@@ -7569,41 +7289,33 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       let secondaryMax = 0;
       let secondaryUsed = false;
       for (const [name, raw] of Object.entries(mergedParams)) {
-        if (!Object.hasOwn(specMap, name))
-          continue;
+        if (!Object.hasOwn(specMap, name)) continue;
         const spec = specMap[name];
-        if (!spec || !isPos(spec.default))
-          continue;
+        if (!spec || !isPos(spec.default)) continue;
         const clamped = Math.min(spec.max, Math.max(spec.min, raw));
-        if (Math.abs(clamped - spec.default) <= 1e-6)
-          continue;
+        if (Math.abs(clamped - spec.default) <= 1e-6) continue;
         const ratio = clamped / spec.default;
-        if (!isPos(ratio))
-          continue;
+        if (!isPos(ratio)) continue;
         if (isPrimaryRadialParam(name)) {
           primaryFactor *= ratio;
           primaryUsed = true;
         } else if (isSecondarySpatialParam(name, spec.about, hasRadial)) {
-          if (!secondaryUsed || ratio > secondaryMax)
-            secondaryMax = ratio;
+          if (!secondaryUsed || ratio > secondaryMax) secondaryMax = ratio;
           secondaryUsed = true;
         }
       }
-      if (primaryUsed)
-        factor = primaryFactor;
-      else if (secondaryUsed && secondaryMax > 0)
-        factor = hasRadial ? Math.max(1, secondaryMax) : secondaryMax;
+      if (primaryUsed) factor = primaryFactor;
+      else if (secondaryUsed && secondaryMax > 0) factor = hasRadial ? Math.max(1, secondaryMax) : secondaryMax;
       if (isPos(record.extentMax) && record.extentMax > base && factor > 1) {
         const maxFactor = record.extentMax / base * 1.08;
-        if (factor > maxFactor)
-          factor = maxFactor;
+        if (factor > maxFactor) factor = maxFactor;
       }
     }
     const out = base * factor * (options?.includeVariantScale ? variantScale : 1);
     return isPos(out) ? out : base;
   }
 
-  // vfx/core/radius.js
+  // core/radius.ts
   var PROBE_CACHE_CAP = 64;
   var FIELD_PROBE_LIMIT = 256;
   var isPos2 = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
@@ -7612,8 +7324,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     let key = "";
     for (const name of Object.keys(def.params)) {
       const spec = def.params[name];
-      if (!spec)
-        continue;
+      if (!spec) continue;
       const val = params[name];
       if (typeof val === "number" && Number.isFinite(val) && Math.abs(val - spec.default) > 1e-6) {
         key += `${name}=${Math.round(val * 1e4) / 1e4};`;
@@ -7622,18 +7333,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return key;
   }
   function styleDiffKey(style) {
-    if (!style)
-      return "";
+    if (!style) return "";
     let key = "";
     const r = (n) => Math.round(n * 1e3) / 1e3;
-    if (style.intensity !== void 0 && Math.abs(style.intensity - 1) > 1e-4)
-      key += `i=${r(style.intensity)};`;
-    if (style.gravity !== void 0 && Math.abs(style.gravity - 1) > 1e-4)
-      key += `g=${r(style.gravity)};`;
-    if (style.wind !== void 0 && Math.abs(style.wind) > 1e-4)
-      key += `w=${r(style.wind)};`;
-    if (style.particleSize !== void 0 && Math.abs(style.particleSize - 1) > 1e-4)
-      key += `ps=${r(style.particleSize)};`;
+    if (style.intensity !== void 0 && Math.abs(style.intensity - 1) > 1e-4) key += `i=${r(style.intensity)};`;
+    if (style.gravity !== void 0 && Math.abs(style.gravity - 1) > 1e-4) key += `g=${r(style.gravity)};`;
+    if (style.wind !== void 0 && Math.abs(style.wind) > 1e-4) key += `w=${r(style.wind)};`;
+    if (style.particleSize !== void 0 && Math.abs(style.particleSize - 1) > 1e-4) key += `ps=${r(style.particleSize)};`;
     if (style.stretch && (Math.abs(style.stretch[0] - 1) > 1e-4 || Math.abs(style.stretch[1] - 1) > 1e-4)) {
       key += `st=${r(style.stretch[0])},${r(style.stretch[1])};`;
     }
@@ -7643,8 +7349,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     if (style.parts) {
       for (const name of Object.keys(style.parts).sort()) {
         const p = style.parts[name];
-        if (!p)
-          continue;
+        if (!p) continue;
         if (p.off || Math.abs(p.size - 1) > 1e-4 || Math.abs(p.sx - 1) > 1e-4 || Math.abs(p.sy - 1) > 1e-4 || Math.abs(p.dx) > 1e-4 || Math.abs(p.dy) > 1e-4) {
           key += `p.${name}=${p.off ? 1 : 0},${r(p.size)},${r(p.sx)},${r(p.sy)},${r(p.dx)},${r(p.dy)};`;
         }
@@ -7658,7 +7363,59 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     h = Math.imul(h ^ h >>> 13, 3266489909);
     return ((h ^ h >>> 16) >>> 8) / 16777216;
   }
-  function fieldReach(item, cx, cy) {
+  var shapeSpecCache = /* @__PURE__ */ new WeakMap();
+  function analyzeShape(def) {
+    let cached = shapeSpecCache.get(def);
+    if (cached !== void 0) return cached;
+    const params = def.params;
+    const glsl = def.glsl ?? "";
+    const names2 = params && typeof params === "object" ? Object.keys(params) : [];
+    let rIdx = names2.indexOf("radius");
+    let rName = "radius";
+    if (rIdx < 0) {
+      const ringIdx = names2.indexOf("ring");
+      if (ringIdx >= 0 && /\b(?:length\s*\(\s*uv\b|r\b)[^;\n]*p_ring\b|\bp_ring\b/.test(glsl)) {
+        rIdx = ringIdx;
+        rName = "ring";
+      }
+    }
+    const rDefault = rIdx >= 0 ? params?.[rName] : void 0;
+    const hasRadialUv = /length\s*\(\s*uv\b/.test(glsl) || /\batan\s*\(\s*uv\.y\s*,\s*uv\.x\s*\)/.test(glsl);
+    if (rIdx < 0 || !hasRadialUv || typeof rDefault !== "number" || !(rDefault > 0 && rDefault <= 1.05) || !new RegExp(`\\bp_${rName}\\b`).test(glsl)) {
+      shapeSpecCache.set(def, null);
+      return null;
+    }
+    const wIdx = names2.indexOf("width") >= 0 && /\bp_width\b/.test(glsl) ? names2.indexOf("width") : -1;
+    const armIdx = names2.indexOf("arm") >= 0 && /\bp_arm\b/.test(glsl) ? names2.indexOf("arm") : -1;
+    const hIdx = names2.indexOf("hole") >= 0 && /\bp_hole\b/.test(glsl) ? names2.indexOf("hole") : -1;
+    const eIdx = names2.indexOf("erode") >= 0 && /\bp_erode\b/.test(glsl) ? names2.indexOf("erode") : -1;
+    const inward = /p_radius\s*-\s*p_width|\(\s*rWave\s*-\s*r\s*\)/.test(glsl);
+    const hasHalfW = wIdx >= 0 && !inward;
+    const isRing = wIdx >= 0 || armIdx >= 0;
+    cached = { rIdx, wIdx, armIdx, hIdx, eIdx, hasHalfW, isRing };
+    shapeSpecCache.set(def, cached);
+    return cached;
+  }
+  function shapeVisibleFraction(item) {
+    const spec = analyzeShape(item.def);
+    if (!spec) return { frac: 1, isRing: false };
+    const r = item.p[spec.rIdx] ?? 0;
+    if (!(r > 1e-4)) return { frac: 0, isRing: spec.isRing };
+    if (spec.eIdx >= 0 && (item.p[spec.eIdx] ?? 0) >= 0.99) return { frac: 0, isRing: spec.isRing };
+    if (spec.hIdx >= 0 && r <= (item.p[spec.hIdx] ?? 0) + 1e-4) return { frac: 0, isRing: spec.isRing };
+    if (spec.wIdx >= 0) {
+      const w = item.p[spec.wIdx] ?? 0;
+      if (!(w > 2e-3)) return { frac: 0, isRing: true };
+      const outer = spec.hasHalfW ? r + w * 0.5 : r + Math.min(0.052, w * 0.2);
+      return { frac: Math.min(1, Math.max(0, outer)), isRing: true };
+    }
+    if (spec.armIdx >= 0) {
+      const arm = Math.max(0, item.p[spec.armIdx] ?? 0);
+      return { frac: Math.min(1, Math.max(0, r + arm)), isRing: true };
+    }
+    return { frac: Math.min(1, Math.max(0, r)), isRing: false };
+  }
+  function fieldReach(item, cx, cy, sx = 1, sy = 1) {
     const v = item.data;
     const ox = v[56] ?? 0, oy = v[57] ?? 0, s = v[59] ?? 1;
     const bxx = v[60] ?? 1, bxy = v[61] ?? 0, byx = v[64] ?? 0, byy = v[65] ?? 1, bnx = v[68] ?? 0, bny = v[69] ?? 0;
@@ -7673,17 +7430,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       let cycle = 0;
       if (period > 0) {
         cycle = Math.floor(((v[1] ?? 0) - phase2) / period);
-        if (cycle < 0 && (!turns || v[81]))
-          continue;
-      } else if (phase2 > (v[1] ?? 0))
-        continue;
+        if (cycle < 0 && (!turns || v[81])) continue;
+      } else if (phase2 > (v[1] ?? 0)) continue;
       const age = (v[0] ?? 0) - (phase2 + cycle * period);
-      if (turns)
-        cycle = (cycle % turns + turns) % turns;
+      if (turns) cycle = (cycle % turns + turns) % turns;
       seed ^= Math.imul(cycle, 2891336453);
       const life = Math.min(period || Infinity, lerp(v[16] ?? 0, v[17] ?? 0, fieldRand(seed, 1)));
-      if (age < 0 || age >= life || !(life > 0))
-        continue;
+      if (age < 0 || age >= life || !(life > 0)) continue;
       const u = age / life;
       const u16 = u * 16;
       const cell = Math.min(15, Math.floor(u16));
@@ -7698,8 +7451,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         radius *= Math.sqrt(weight);
         alpha /= weight;
       }
-      if (!(alpha > 4e-3))
-        continue;
+      if (!(alpha > 4e-3)) continue;
       const a = fieldRand(seed, 2), b = fieldRand(seed, 3);
       let x0 = v[8] ?? 0, y0 = v[9] ?? 0, bearing = fieldRand(seed, 4) * 2 * Math.PI;
       if (shape >= 1 && shape <= 3) {
@@ -7726,25 +7478,25 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         vy *= ct;
         vz = speed * st;
         if (shape === 6) {
-          const h = 2 * a - 1, r = Math.sqrt(Math.max(0, 1 - h * h)), r0 = (v[10] ?? 0) * Math.cbrt(b);
-          x0 += r0 * r * Math.cos(bearing);
-          y0 += r0 * r * Math.sin(bearing);
+          const h = 2 * a - 1, r2 = Math.sqrt(Math.max(0, 1 - h * h)), r0 = (v[10] ?? 0) * Math.cbrt(b);
+          x0 += r0 * r2 * Math.cos(bearing);
+          y0 += r0 * r2 * Math.sin(bearing);
           z += r0 * h;
           if (v[22] && !v[89]) {
-            vx = speed * r * Math.cos(theta);
-            vy = speed * r * Math.sin(theta);
+            vx = speed * r2 * Math.cos(theta);
+            vy = speed * r2 * Math.sin(theta);
             vz = speed * h;
           }
         } else if (shape === 7) {
           const angle = v[22] ? Math.PI / 2 : v[20] ?? 0, c = Math.cos(angle), sn = Math.sin(angle);
-          const r = (v[10] ?? 0) * Math.sqrt(a), along = (v[11] ?? 0) * ct - st * Math.sin(bearing) * r;
-          const rx2 = c * along - sn * Math.cos(bearing) * r, ry2 = sn * along + c * Math.cos(bearing) * r;
-          const rz = st * (v[11] ?? 0) + ct * Math.sin(bearing) * r, q = Math.cbrt(b), len = Math.hypot(rx2, ry2, rz);
-          x0 += q * rx2;
-          y0 += q * ry2;
+          const r2 = (v[10] ?? 0) * Math.sqrt(a), along = (v[11] ?? 0) * ct - st * Math.sin(bearing) * r2;
+          const rx = c * along - sn * Math.cos(bearing) * r2, ry = sn * along + c * Math.cos(bearing) * r2;
+          const rz = st * (v[11] ?? 0) + ct * Math.sin(bearing) * r2, q = Math.cbrt(b), len = Math.hypot(rx, ry, rz);
+          x0 += q * rx;
+          y0 += q * ry;
           z += q * rz;
-          vx = speed * (len ? rx2 / len : c * ct);
-          vy = speed * (len ? ry2 / len : sn * ct);
+          vx = speed * (len ? rx / len : c * ct);
+          vy = speed * (len ? ry / len : sn * ct);
           vz = speed * (len ? rz / len : st);
         } else if (shape === 8) {
           x0 += (a - 0.5) * (v[10] ?? 0);
@@ -7813,77 +7565,70 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const pullAmt = lerp(v[cellBase + 5] ?? 0, v[cellBase + 13] ?? 0, cellFrac);
       x = lerp(x, v[34] ?? 0, pullAmt);
       y = lerp(y, v[35] ?? 0, pullAmt);
-      if (v[31] && y0 >= (v[27] ?? 0) && y < (v[27] ?? 0))
-        y = v[27] ?? 0;
+      if (v[31] && y0 >= (v[27] ?? 0) && y < (v[27] ?? 0)) y = v[27] ?? 0;
       const wx = ox + s * (bxx * x + byx * y + bnx * z);
       const wy = oy + s * (bxy * x + byy * y + bny * z);
-      const rx = Math.abs(wx - cx);
-      const ry = Math.abs(wy - cy);
-      if (rx > reach)
-        reach = rx;
-      if (ry > reach)
-        reach = ry;
+      const pr = Math.max(0, radius * s) * Math.max(sx, sy);
+      const r = Math.hypot((wx - cx) * sx, (wy - cy) * sy) + pr;
+      if (r > reach) reach = r;
     }
     return reach;
   }
   function frameReach(frame, cx, cy, sx = 1, sy = 1) {
     let reach = 0;
+    let ringReach = 0;
     const m = frame.marks;
     for (let i = 0; i < frame.markCount; i += 1) {
       const o = i * MARK_FLOATS;
       const a = m[o + 15] ?? 0;
-      if (!(a > 4e-3))
-        continue;
-      const rx = Math.abs(m[o + 4] ?? 0) + Math.abs(m[o + 8] ?? 0);
-      const ry = Math.abs(m[o + 5] ?? 0) + Math.abs(m[o + 9] ?? 0);
-      const dx = (Math.abs((m[o] ?? 0) - cx) + rx) * sx;
-      const dy = (Math.abs((m[o + 1] ?? 0) - cy) + ry) * sy;
-      if (dx > reach)
-        reach = dx;
-      if (dy > reach)
-        reach = dy;
+      if (!(a > 4e-3)) continue;
+      const ux = (m[o + 4] ?? 0) * sx, uy = (m[o + 5] ?? 0) * sy;
+      const vx = (m[o + 8] ?? 0) * sx, vy = (m[o + 9] ?? 0) * sy;
+      const mr = Math.max(Math.hypot(ux, uy), Math.hypot(vx, vy));
+      const r = Math.hypot(((m[o] ?? 0) - cx) * sx, ((m[o + 1] ?? 0) - cy) * sy) + mr;
+      if (r > reach) reach = r;
     }
     const v = frame.verts;
     for (let i = 0; i < frame.vertCount; i += 1) {
       const o = i * RIBBON_FLOATS;
-      if (!((v[o + 11] ?? 0) > 4e-3))
-        continue;
-      const dx = Math.abs((v[o] ?? 0) - cx) * sx;
-      const dy = Math.abs((v[o + 1] ?? 0) - cy) * sy;
-      if (dx > reach)
-        reach = dx;
-      if (dy > reach)
-        reach = dy;
+      if (!((v[o + 11] ?? 0) > 4e-3)) continue;
+      const r = Math.hypot(((v[o] ?? 0) - cx) * sx, ((v[o + 1] ?? 0) - cy) * sy);
+      if (r > reach) reach = r;
     }
-    const quad2 = (pos, u, vv, alpha) => {
-      if (!(alpha > 4e-3))
-        return;
-      const dx = (Math.abs(pos[0] - cx) + Math.abs(u[0]) + Math.abs(vv[0])) * sx;
-      const dy = (Math.abs(pos[1] - cy) + Math.abs(u[1]) + Math.abs(vv[1])) * sy;
-      if (dx > reach)
-        reach = dx;
-      if (dy > reach)
-        reach = dy;
+    const quad2 = (pos, u, vv, alpha, frac = 1) => {
+      if (!(alpha > 4e-3) || !(frac > 0)) return 0;
+      const qr = Math.max(Math.hypot(u[0] * sx, u[1] * sy), Math.hypot(vv[0] * sx, vv[1] * sy)) * frac;
+      const r = Math.hypot((pos[0] - cx) * sx, (pos[1] - cy) * sy) + qr;
+      if (r > reach) reach = r;
+      return r;
     };
     for (const item of frame.items) {
       if (item.kind === "shape") {
-        if (!item.screen)
-          quad2(item.pos, item.u, item.v, item.t[3]);
+        if (!item.screen) {
+          const { frac, isRing } = shapeVisibleFraction(item);
+          const r = quad2(item.pos, item.u, item.v, item.t[3], frac);
+          if (isRing && r > ringReach) ringReach = r;
+        }
       } else if (item.kind === "text") {
         quad2(item.pos, item.u, item.v, item.rgba[3]);
       } else if (item.kind === "volume") {
-        if (!item.fallback.screen)
-          quad2(item.fallback.pos, item.fallback.u, item.fallback.v, item.fallback.t[3]);
+        if (!item.fallback.screen) {
+          const { frac, isRing } = shapeVisibleFraction(item.fallback);
+          const r = quad2(item.fallback.pos, item.fallback.u, item.fallback.v, item.fallback.t[3], frac);
+          if (isRing && r > ringReach) ringReach = r;
+        }
       } else if (item.kind === "field") {
         if (item.count > 0) {
-          const r = fieldReach(item, cx, cy) * Math.max(sx, sy);
-          if (r > reach)
-            reach = r;
+          const r = fieldReach(item, cx, cy, sx, sy);
+          if (r > reach) reach = r;
         }
       } else if (item.kind === "mesh") {
         if (item.silhouette && item.fallback) {
-          if (!item.fallback.screen)
-            quad2(item.fallback.pos, item.fallback.u, item.fallback.v, item.fallback.t[3]);
+          if (!item.fallback.screen) {
+            const { frac, isRing } = shapeVisibleFraction(item.fallback);
+            const r = quad2(item.fallback.pos, item.fallback.u, item.fallback.v, item.fallback.t[3], frac);
+            if (isRing && r > ringReach) ringReach = r;
+          }
         } else if (item.count > 0 && item.alpha > 4e-3 && item.erode < 0.99) {
           const g = meshGeometry(item.geometry, false);
           const inst = item.instances;
@@ -7893,18 +7638,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             const a8 = inst[j + 8] ?? 0, a9 = inst[j + 9] ?? 0;
             for (let k = 0; k < g.length; k += 6) {
               const gx = g[k] ?? 0, gy = g[k + 1] ?? 0, gz = g[k + 2] ?? 0;
-              const dx = Math.abs(a3 + a0 * gx + a4 * gy + a8 * gz - cx) * sx;
-              const dy = Math.abs(a7 + a1 * gx + a5 * gy + a9 * gz - cy) * sy;
-              if (dx > reach)
-                reach = dx;
-              if (dy > reach)
-                reach = dy;
+              const r = Math.hypot((a3 + a0 * gx + a4 * gy + a8 * gz - cx) * sx, (a7 + a1 * gx + a5 * gy + a9 * gz - cy) * sy);
+              if (r > reach) reach = r;
             }
           }
         }
       }
     }
-    return reach;
+    return { total: reach, ring: ringReach };
   }
   function probeReachOnce(def, params, look, seed, style) {
     const probeLook = look.floor || style?.gravity !== void 0 || style?.wind !== void 0 ? {
@@ -7938,15 +7679,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const maxAge = hasSim ? Math.min(dur, 1.8) : dur;
     const peak = Math.min(maxAge, Math.max(0.01, peakAgeOf(def)));
     const rawSamples = [0.02, 0.05, peak];
-    for (let i = 1; i <= 16; i += 1)
-      rawSamples.push(i / 16 * maxAge);
+    for (let i = 1; i <= 16; i += 1) rawSamples.push(i / 16 * maxAge);
     const samples = [...new Set(rawSamples.map((t) => Math.min(maxAge * 0.995, Math.max(5e-3, t))))].sort((a, b) => a - b);
     const frame = new Frame();
     const view = view2d(false, 1);
     const plView = new Place();
     const plGround = new Place();
-    const cx = def.center?.[0] ?? 0;
-    const cy = def.center?.[1] ?? 0;
+    const cx = 0;
+    const cy = 0;
     const motion = builder.motionFn;
     const run = {
       def,
@@ -7994,6 +7734,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const sx = Math.abs(style?.stretch?.[0] ?? 1);
     const sy = Math.abs(style?.stretch?.[1] ?? 1);
     let maxReach = 0;
+    let maxRing = 0;
     const o = [0, 0, 0];
     for (const t of samples) {
       run.age = t;
@@ -8009,16 +7750,18 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         } catch {
         }
       }
-      const r = frameReach(frame, cx, cy, sx, sy);
-      if (r > maxReach)
-        maxReach = r;
+      const { total, ring: ring2 } = frameReach(frame, cx, cy, sx, sy);
+      if (total > maxReach) maxReach = total;
+      if (ring2 > maxRing) maxRing = ring2;
+    }
+    if (maxRing > 1e-4 && maxRing >= maxReach * 0.6 && (def.kind === "rings" || maxRing >= maxReach * 0.85)) {
+      return maxRing;
     }
     return maxReach;
   }
   function probeReach(def, params, look, style) {
     const a = probeReachOnce(def, params, look, 1, style);
-    if (!(a > 1e-4))
-      return 0;
+    if (!(a > 1e-4)) return 0;
     const b = probeReachOnce(def, params, look, 3, style);
     return b > 1e-4 ? (a + b) * 0.5 : a;
   }
@@ -8035,16 +7778,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     let measured = entry.byKey.get(cacheKey);
     if (measured === void 0) {
       measured = probeReach(def, diffKey === "" ? resolveParams(def) : params, look, stKey ? style : void 0);
-      if (entry.byKey.size >= PROBE_CACHE_CAP)
-        entry.byKey.clear();
+      if (entry.byKey.size >= PROBE_CACHE_CAP) entry.byKey.clear();
       entry.byKey.set(cacheKey, measured);
     }
-    if (measured > 1e-4)
-      return measured;
+    if (measured > 1e-4) return measured;
     return effectiveExtent(def, { params }) ?? (hasExtent ? def.extent : 0);
   }
 
-  // vfx/core/surface.js
+  // core/surface.ts
   var off = { off: true };
   var up = { rotation: -Math.PI / 2 };
   var chips = { scorch: off, flash: off, light: off };
@@ -8146,17 +7887,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       warn(`OpenVFX: unknown surface ${name}. Played without a material reaction.`);
       return;
     }
-    if (["screen", "ui", "text", "transition"].includes(def.category))
-      return;
-    if (["impact", "explosion", "footstep"].includes(def.category) || def.events.some((name) => name !== "hit.miss" && contact.test(name)))
-      return SURFACES[surface];
+    if (["screen", "ui", "text", "transition"].includes(def.category)) return;
+    if (["impact", "explosion", "footstep"].includes(def.category) || def.events.some((name) => name !== "hit.miss" && contact.test(name))) return SURFACES[surface];
   }
   function vector(v) {
-    if (!v)
-      return;
+    if (!v) return;
     const z = v[2] ?? 0;
-    if (Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(z) && (v[0] || v[1] || z))
-      return [v[0], v[1], z];
+    if (Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(z) && (v[0] || v[1] || z)) return [v[0], v[1], z];
   }
   var inherited = [
     "scale",
@@ -8176,15 +7913,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   ];
   function carry(s) {
     const out = {};
-    for (const key of inherited)
-      if (Object.hasOwn(s, key))
-        out[key] = s[key];
+    for (const key of inherited) if (Object.hasOwn(s, key)) out[key] = s[key];
     return out;
   }
   var Contact = class extends Group {
     style(changes) {
-      if (!changes || typeof changes !== "object")
-        return;
+      if (!changes || typeof changes !== "object") return;
       this.members[0]?.style(changes);
       this.members[1]?.style(carry(changes));
     }
@@ -8192,8 +7926,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   function playOnSurface(o, own, extra, yDown, main, startCompanion) {
     let left = 2;
     const end = () => {
-      if (--left === 0 && typeof o.onEnd === "function")
-        o.onEnd();
+      if (--left === 0 && typeof o.onEnd === "function") o.onEnd();
     };
     let read = typeof o.follow === "function" ? o.follow : void 0;
     let at2;
@@ -8207,14 +7940,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
     };
     const first = main({ ...o, onEnd: end, follow: read && sample });
-    if (!first.alive)
-      return first;
+    if (!first.alive) return first;
     let shared = { volume: 0, shake: 0, zoom: 0, hitstop: 0 };
-    if (own)
-      shared = { ...carry(own), colors: void 0, shared };
-    for (const s of [extra, ...sharedChain(o.shared)])
-      if (s)
-        shared = { ...carry(s), shared };
+    if (own) shared = { ...carry(own), colors: void 0, shared };
+    for (const s of [extra, ...sharedChain(o.shared)]) if (s) shared = { ...carry(s), shared };
     const direction = vector(o.surfaceNormal) ?? vector(o.direction);
     const second = startCompanion({
       ...carry(o),
@@ -8237,7 +7966,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return new Contact([first, second]);
   }
 
-  // vfx/core/player.js
+  // core/player.ts
   var NO_HANDLE = { id: 0, alive: false, stop() {
   }, kill() {
   }, moveTo() {
@@ -8370,13 +8099,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       this.id = id;
       this.def = def;
       this.seed = seed;
-      if (Number.isFinite(o.seed))
-        this.soundSeed = seed;
+      if (Number.isFinite(o.seed)) this.soundSeed = seed;
       this.pieces = pieces;
       this.st = st;
       this.element = o.element == null || isElement(o.element) ? o.element : void 0;
-      if (this.element !== o.element)
-        sys.warn(notElement(o.element, `the play of "${def.id}"`, "with the game's element"));
+      if (this.element !== o.element) sys.warn(notElement(o.element, `the play of "${def.id}"`, "with the game's element"));
       this.text = o.text ?? "";
       this.calm = sys.reduced;
       this.grain = sys.density;
@@ -8403,8 +8130,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       this.px.push(o.x ?? 0);
       this.py.push(o.y ?? 0);
       this.pz.push(o.z ?? 0);
-      if (o.target)
-        this.aimHost = [o.target[0], o.target[1], o.target[2] ?? 0];
+      if (o.target) this.aimHost = [o.target[0], o.target[1], o.target[2] ?? 0];
       this.dress(st);
       this.refreshAim();
       let built = this.assemble(st);
@@ -8413,8 +8139,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       if (fitted !== st) {
         this.dress(fitted);
         this.refreshAim();
-        if (fitted !== sized || fitted.floor !== null || this.aimHost !== null)
-          built = this.assemble(fitted);
+        if (fitted !== sized || fitted.floor !== null || this.aimHost !== null) built = this.assemble(fitted);
       }
       this.adopt(built);
     }
@@ -8425,7 +8150,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       if (this.sys.options.yDown === true && st.radius !== null && st.radiusPx === null) {
         const val = st.radius;
         const hasParam = Object.hasOwn(this.def.params, "radius");
-        this.sys.warnOnce(`2d-radius:${this.def.id}`, hasParam ? `[OpenVFX] "${this.def.id}": top-level "radius" (${val}) on a 2D host sets a pixel radius (${val}px), NOT this effect's own "radius" parameter. Use radiusPx: <pixels> for 2D pixel size, or params: { radius: ${val} } for the effect's radius parameter.` : `[OpenVFX] "${this.def.id}": top-level "radius" (${val}) on a 2D host sets a pixel radius (${val}px). Use radiusPx: <pixels> for 2D pixel size, or params: { radius: <value> } for an effect's own radius parameter.`);
+        this.sys.warnOnce(
+          `2d-radius:${this.def.id}`,
+          hasParam ? `[OpenVFX] "${this.def.id}": top-level "radius" (${val}) on a 2D host sets a pixel radius (${val}px), NOT this effect's own "radius" parameter. Use radiusPx: <pixels> for 2D pixel size, or params: { radius: ${val} } for the effect's radius parameter.` : `[OpenVFX] "${this.def.id}": top-level "radius" (${val}) on a 2D host sets a pixel radius (${val}px). Use radiusPx: <pixels> for 2D pixel size, or params: { radius: <value> } for an effect's own radius parameter.`
+        );
       }
       const want = desiredRadius(st, this.sys.options.yDown === true);
       if (want === null || wide) {
@@ -8444,8 +8172,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     /** profile.maxCover: the same style, scaled down where it would take more of the screen than the game allows. */
     fit(st, wide, x, y, z) {
       const max = this.sys.options.profile?.maxCover;
-      if (max === void 0 || wide)
-        return st;
+      if (max === void 0 || wide) return st;
       const short = this.sys.screen?.(x, y, z) ?? 0;
       const ext = this.baseExtent > 0 ? this.baseExtent : this.def.extent;
       const size = Math.abs(ext * this.sys.unit * st.scale) * Math.max(Math.abs(st.stretch?.[0] ?? 1), Math.abs(st.stretch?.[1] ?? 1));
@@ -8493,14 +8220,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         top: sys.options.profile?.view === "top",
         naturalParts
       });
-      if (reduced && def.reduced)
-        def.reduced(b);
-      else
-        def.build(b);
+      if (reduced && def.reduced) def.reduced(b);
+      else def.build(b);
       if (st.profileHidden) {
         const fallback = profileFallback(def, st, b.uses, this.grain * st.density, reduced, this.sceneImage);
-        if (fallback)
-          return this.assemble(fallback);
+        if (fallback) return this.assemble(fallback);
       }
       const drawn = b.uses.filter((u) => u.kind !== "light" && !u.empty);
       const hasWorldAnchor = drawn.some((u) => u.ground === true || u.from3d !== void 0 || u.kind === "volume");
@@ -8547,8 +8271,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           reverse = false;
         }
       }
-      if (!reverse)
-        this.picture = void 0;
+      if (!reverse) this.picture = void 0;
       else if (!this.picture) {
         const picture = Object.create(this);
         picture.reversed = true;
@@ -8573,8 +8296,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
      * always had the new style: nothing here depends on the past but a sim, which goes on from where it is.
      */
     style(input) {
-      if (!this.alive || typeof input !== "object" || input === null)
-        return;
+      if (!this.alive || typeof input !== "object" || input === null) return;
       const sys = this.sys;
       const warn = (message) => sys.warn(message);
       const warnOnce = (key, message) => sys.warnOnce(key, message);
@@ -8582,8 +8304,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const last = this.pieces.length - 1;
       const own = this.pieces[last];
       const keys2 = Object.keys(changes);
-      if (keys2.every((k) => k !== "parts" && k !== "params" && Object.is(own[k], changes[k])))
-        return;
+      if (keys2.every((k) => k !== "parts" && k !== "params" && Object.is(own[k], changes[k]))) return;
       const next = restyled(own, changes);
       const asked = resolveStyle(this.def, [...this.pieces.slice(0, last), next], warn, sys.options);
       const sized = this.sized(asked, this.screenPlaced);
@@ -8606,32 +8327,25 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       if (st.speed !== this.rate) {
         const elapsed = Math.max(0, (sys.time - this.visibleAt) * this.rate);
         const age = this.offset + elapsed;
-        if (elapsed > 0)
-          this.visibleAt = sys.time - elapsed / st.speed;
-        if (this.hold !== Infinity)
-          this.hold = age + (this.hold - age) / this.rate * st.speed;
+        if (elapsed > 0) this.visibleAt = sys.time - elapsed / st.speed;
+        if (this.hold !== Infinity) this.hold = age + (this.hold - age) / this.rate * st.speed;
         this.rate = st.speed;
       }
       const redirect = st.reverse !== this.st.reverse;
       this.dress(st);
       this.refreshAim();
-      if (built)
-        this.replace(built, keepsSims(changes));
+      if (built) this.replace(built, keepsSims(changes));
       else if (redirect) {
         this.directionOfTime();
-        if (this.flashClocks.length)
-          sys.limiter.catchUp(this);
+        if (this.flashClocks.length) sys.limiter.catchUp(this);
       }
-      if (this.liveStrength)
-        this.liveStrength.value = st.intensity;
-      if (st.volume <= 0)
-        this.endLoops();
+      if (this.liveStrength) this.liveStrength.value = st.intensity;
+      if (st.volume <= 0) this.endLoops();
     }
     /** A play made before the host could tell the screen's size is capped as soon as it can. */
     refit() {
       const st = this.fit(this.st, this.wide, this.ox, this.oy, this.oz);
-      if (st === this.st)
-        return;
+      if (st === this.st) return;
       this.dress(st);
       this.refreshAim();
       this.replace(this.assemble(st), true);
@@ -8641,14 +8355,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         for (let i = 0; i < built.layers.length; i += 1) {
           const from = this.layers[i]?.mem;
           const to = built.layers[i]?.mem;
-          if (from && to)
-            Object.assign(to, from);
+          if (from && to) Object.assign(to, from);
         }
       }
       this.sys.budget?.replace(this.layers, built.layers);
       this.adopt(built);
-      if (this.flashClocks.length > 0)
-        this.sys.limiter.catchUp(this);
+      if (this.flashClocks.length > 0) this.sys.limiter.catchUp(this);
     }
     // Keep the measurement separate from the style: restyling colours must not pin an automatic play to one look.
     auto;
@@ -8661,15 +8373,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     measure(probe) {
       const auto = this.auto;
-      if (!auto || !auto.due(this.sys.time, this.cyclic))
-        return;
+      if (!auto || !auto.due(this.sys.time, this.cyclic)) return;
       const ext = this.baseExtent > 0 ? this.baseExtent : this.def.extent;
       const half = Math.abs(ext * this.s);
       const stretch = this.st.stretch;
       try {
         auto.sample(this.sys.time, probe(this.ox, this.oy, half * (stretch?.[0] ?? 1), half * (stretch?.[1] ?? 1)));
-        if ((auto.choice ?? this.sys.look.backdrop) !== this.look.backdrop)
-          this.replace(this.assemble(this.st), true);
+        if ((auto.choice ?? this.sys.look.backdrop) !== this.look.backdrop) this.replace(this.assemble(this.st), true);
       } catch (error) {
         auto.sample(this.sys.time, null);
         this.sys.warn(`OpenVFX: could not adapt "${this.def.id}" to its backdrop: ${error instanceof Error ? error.message : String(error)}`);
@@ -8677,13 +8387,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     /** Move to where the thing it follows is now (PlayOptions.follow or PlayOptions.anchor). A throwing reader is dropped with a warning. */
     track() {
-      if (!this.alive)
-        return;
+      if (!this.alive) return;
       if (this.follow) {
         try {
           const at2 = this.follow();
-          if (at2)
-            this.moveTo(at2[0], at2[1], at2[2]);
+          if (at2) this.moveTo(at2[0], at2[1], at2[2]);
         } catch (error) {
           this.follow = null;
           this.sys.warn(`OpenVFX: the follow callback of "${this.def.id}" threw and is not called again: ${error instanceof Error ? error.message : String(error)}`);
@@ -8695,13 +8403,31 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           const ax = this.anchor.x;
           const ay = this.anchor.y;
           const az = this.anchor.z;
-          if (Number.isFinite(ax) && Number.isFinite(ay))
-            this.moveTo(ax, ay, az);
+          if (Number.isFinite(ax) && Number.isFinite(ay)) this.moveTo(ax, ay, az);
         } catch (error) {
           this.anchor = null;
           this.sys.warn(`OpenVFX: the anchor of "${this.def.id}" threw and is not read again: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
+    }
+    /** Unit 3D world aim vector (from `target` or `direction`) when drawing in a 3D floor view; null otherwise. */
+    aimDir() {
+      if (SLIM_2D || !floorView(this.view)) return null;
+      if (this.aimHost) {
+        const anchor = [0, 0, 0];
+        this.anchorAt(this.picture?.rawAge ?? this.rawAge, anchor);
+        const dx = this.aimHost[0] - anchor[0];
+        const dy = this.aimHost[1] - anchor[1];
+        const dz = this.aimHost[2] - anchor[2];
+        const len = Math.hypot(dx, dy, dz);
+        if (len > 1e-5) return [dx / len, dy / len, dz / len];
+      }
+      const d = this.direction;
+      if (d) {
+        const len = Math.hypot(d[0], d[1], d[2]);
+        if (len > 1e-5) return [d[0] / len, d[1] / len, d[2] / len];
+      }
+      return null;
     }
     /** The effect's rotation on screen. `spin`: with the turn Styling.spin has added by now (the path it moves along does not turn). */
     viewRot(spin = true) {
@@ -8709,19 +8435,24 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       return (d ? Math.atan2(dot(this.view.up, d[0], d[1], d[2]), dot(this.view.right, d[0], d[1], d[2])) : this.rotation) + (spin ? this.turn * this.age : 0);
     }
     groundRot() {
-      const d = this.direction;
-      return (d ? Math.atan2(dot(this.view.groundY, d[0], d[1], d[2]), dot(this.view.groundX, d[0], d[1], d[2])) : this.rotation) + this.turn * this.age;
+      const d = this.aimDir() ?? this.direction;
+      if (d) {
+        const gx = dot(this.view.groundX, d[0], d[1], d[2]);
+        const gy = dot(this.view.groundY, d[0], d[1], d[2]);
+        if (Math.hypot(gx, gy) > 1e-4) return Math.atan2(gy, gx) + this.turn * this.age;
+      }
+      return this.rotation + this.turn * this.age;
     }
     uprightRot() {
-      if (SLIM_2D)
-        return 0;
+      if (SLIM_2D) return 0;
       else {
         const d = this.direction;
         return (d ? Math.atan2(dot(this.view.groundN, d[0], d[1], d[2]), dot(this.view.groundX, d[0], d[1], d[2])) : this.rotation) + this.turn * this.age;
       }
     }
     place(ground, flat, upright2 = false) {
-      const pl = !SLIM_2D && upright2 ? this.placeUpright.set(this.view, false, flat, this.uprightRot(), this.ox, this.oy, this.oz, this.s, true) : ground ? this.placeGround.set(this.view, true, flat, this.groundRot(), this.ox, this.oy, this.oz, this.s) : this.placeView.set(this.view, false, flat, this.viewRot(), this.ox, this.oy, this.oz, this.s);
+      const dir = !SLIM_2D && !ground ? this.aimDir() : null;
+      const pl = dir ? (upright2 ? this.placeUpright : this.placeView).setAimed(this.view, dir, flat, this.turn * this.age, this.ox, this.oy, this.oz, this.s, upright2) : !SLIM_2D && upright2 ? this.placeUpright.set(this.view, false, flat, this.uprightRot(), this.ox, this.oy, this.oz, this.s, true) : ground ? this.placeGround.set(this.view, true, flat, this.groundRot(), this.ox, this.oy, this.oz, this.s) : this.placeView.set(this.view, false, flat, this.viewRot(), this.ox, this.oy, this.oz, this.s);
       const stretch = this.st.stretch;
       if (stretch) {
         const same2 = pl.fxx === pl.bxx && pl.fxy === pl.bxy && pl.fxz === pl.bxz && pl.fyx === pl.byx && pl.fyy === pl.byy && pl.fyz === pl.byz;
@@ -8770,8 +8501,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const anchor = this.picture ? this.rawAge - (this.picture.rawAge - age) : age;
       const n = this.pt.length;
       let i = n - 1;
-      while (i > 0 && (this.pt[i] ?? 0) > anchor)
-        i -= 1;
+      while (i > 0 && (this.pt[i] ?? 0) > anchor) i -= 1;
       const j = Math.min(n - 1, i + 1);
       const t0 = this.pt[i] ?? 0;
       const t1 = this.pt[j] ?? t0;
@@ -8788,7 +8518,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const mirror = this.st.mirror;
         const m0 = path[0] * (stretch?.[0] ?? 1) * (mirror === "x" ? -1 : 1);
         const m1 = path[1] * (stretch?.[1] ?? 1) * (mirror === true ? -1 : 1);
-        if (!SLIM_2D && path.length === 3 && floorView(this.view) && !this.frame.flatParticles) {
+        const dir = !SLIM_2D && floorView(this.view) ? this.aimDir() : null;
+        if (dir) {
+          const pl = this.placeUpright.setAimed(this.view, dir, true, 0, 0, 0, 0, this.s, true);
+          const m2 = path.length === 3 ? path[2] : 0;
+          out[0] += this.s * (pl.bxx * m0 + pl.byx * m1 + pl.bnx * m2);
+          out[1] += this.s * (pl.bxy * m0 + pl.byy * m1 + pl.bny * m2);
+          out[2] += this.s * (pl.bxz * m0 + pl.byz * m1 + pl.bnz * m2);
+        } else if (!SLIM_2D && path.length === 3 && floorView(this.view) && !this.frame.flatParticles) {
           const gx = this.view.groundX, gy = this.view.groundN, gn = this.view.groundY;
           const rot = this.direction ? Math.atan2(dot(gy, this.direction[0], this.direction[1], this.direction[2]), dot(gx, this.direction[0], this.direction[1], this.direction[2])) : this.rotation;
           const c = Math.cos(rot) * this.s;
@@ -8858,8 +8595,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     tick(now2, view) {
       this.view = view;
       this.rawAge = this.ageAt(now2);
-      if (this.rawAge >= this.hold)
-        this.halt(this.hold, false, true);
+      if (this.rawAge >= this.hold) this.halt(this.hold, false, true);
       else if (this.heldStop) {
         this.stopAge = Infinity;
         this.heldStop = false;
@@ -8894,27 +8630,22 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       return this.ageAt(t) < (this.cyclic ? this.stopAge + this.release : this.def.duration);
     }
     get ended() {
-      if (!this.alive)
-        return true;
-      if (this.cyclic)
-        return this.rawAge >= this.stopAge + this.release;
+      if (!this.alive) return true;
+      if (this.cyclic) return this.rawAge >= this.stopAge + this.release;
       return this.rawAge >= this.def.duration;
     }
     /** Start the release at `age`. `fresh`: the game called stop(), and events timed to the stop are still to come. */
     halt(age, fresh, fromHold = false) {
-      if (!this.cyclic || this.stopAge !== Infinity || !this.alive)
-        return;
+      if (!this.cyclic || this.stopAge !== Infinity || !this.alive) return;
       this.stopAge = Math.max(0, age);
       this.stopFresh = fresh;
       this.heldStop = fromHold;
       this.endLoops();
-      if (this.flashClocks.length > 0)
-        this.sys.limiter.catchUp(this);
+      if (this.flashClocks.length > 0) this.sys.limiter.catchUp(this);
     }
     /** Send soundStop when a looping sound has been sent since the last one. */
     endLoops() {
-      if (!this.loopsOn)
-        return;
+      if (!this.loopsOn) return;
       this.loopsOn = false;
       this.sys.options.on?.soundStop?.(this.id);
     }
@@ -8926,11 +8657,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     flashOn(layer, k, age) {
       if (this.picture) {
         const f = this.flashClocks.find((c) => c.layer === layer);
-        if (f?.stop)
-          age = this.stopAge + f.at + k * f.dur;
+        if (f?.stop) age = this.stopAge + f.at + k * f.dur;
         else if (f) {
-          if (age >= this.def.duration)
-            return false;
+          if (age >= this.def.duration) return false;
           age = this.cycle * this.def.duration + Math.max(0, this.def.duration - age - f.dur);
           k = this.reverseKey(f, this.cycle, k);
         }
@@ -8943,8 +8672,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     reverseFlashes(f, from, to, end, out) {
       const d = this.def.duration;
-      if (!(d > 0 && f.dur > 0 && f.at < d))
-        return;
+      if (!(d > 0 && f.dur > 0 && f.at < d)) return;
       const lo = (Math.max(from, this.visibleAt) - this.start) * this.rate;
       const hi = Math.min(end, (to - this.start) * this.rate);
       const last = this.cyclic ? Math.floor(hi / d) : 0;
@@ -8953,23 +8681,17 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const base = i * d;
         const first = f.loop ? Math.max(0, Math.floor((d - f.at - (hi - base)) / f.dur) - 1) : 0;
         for (let k = first; k <= Number.MAX_SAFE_INTEGER; k++) {
-          if (remaining-- <= 0)
-            return;
+          if (remaining-- <= 0) return;
           const start = f.at + k * f.dur;
-          if (start >= d)
-            break;
+          if (start >= d) break;
           const age = base + Math.max(0, d - start - f.dur);
           const ageEnd = Math.min(end, base + Math.min(d, d - start));
           const at2 = this.start + age / this.rate;
-          if (this.start + ageEnd / this.rate <= this.visibleAt)
-            break;
+          if (this.start + ageEnd / this.rate <= this.visibleAt) break;
           const clamped = Math.max(at2, this.visibleAt);
-          if (clamped <= from)
-            break;
-          if (start + f.dur >= 0 && age < end && clamped <= to)
-            out.push({ at: clamped, inst: this, layer: f.layer, k: this.reverseKey(f, i, k) });
-          if (!f.loop)
-            break;
+          if (clamped <= from) break;
+          if (start + f.dur >= 0 && age < end && clamped <= to) out.push({ at: clamped, inst: this, layer: f.layer, k: this.reverseKey(f, i, k) });
+          if (!f.loop) break;
         }
       }
     }
@@ -8981,17 +8703,14 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     /** The clock went back to t: forget the decisions for flashes that start after it. */
     flashForget(t) {
-      for (const [key, v] of this.flashSeen)
-        if (v.at > t)
-          this.flashSeen.delete(key);
+      for (const [key, v] of this.flashSeen) if (v.at > t) this.flashSeen.delete(key);
     }
     /**
      * Each start of its flash layers in (from, to] on the system clock, before the effect ends. The age is worked out
      * exactly as the post layer works it out, so the two meet on the same number.
      */
     flashStarts(from, to, out) {
-      if (!this.alive || to < this.visibleAt)
-        return;
+      if (!this.alive || to < this.visibleAt) return;
       const end = this.cyclic ? this.stopAge + this.release : this.def.duration;
       for (const f of this.flashClocks) {
         if (this.picture && !f.stop) {
@@ -8999,25 +8718,20 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           continue;
         }
         const base = (f.stop ? this.stopAge : 0) + f.at;
-        if (!(base < Infinity))
-          continue;
+        if (!(base < Infinity)) continue;
         const last = Math.floor((Math.min(end, (to - this.start) * this.rate) - base) / f.dur);
         const first = f.loop ? Math.max(0, Math.floor(((Math.max(from, this.visibleAt) - this.start) * this.rate - base) / f.dur) - 1, last - FLASH_BACKLOG + 1) : 0;
         for (let k = first; k <= Number.MAX_SAFE_INTEGER && k - first <= FLASH_BACKLOG; k++) {
           const age = base + k * f.dur;
           const at2 = this.start + age / this.rate;
-          if (!(age < end) || at2 > to)
-            break;
+          if (!(age < end) || at2 > to) break;
           if (this.start + Math.min(end, age + f.dur) / this.rate <= this.visibleAt) {
-            if (!f.loop)
-              break;
+            if (!f.loop) break;
             continue;
           }
           const clamped = Math.max(at2, this.visibleAt);
-          if (clamped > from && clamped <= to)
-            out.push({ at: clamped, inst: this, layer: f.layer, k });
-          if (!f.loop)
-            break;
+          if (clamped > from && clamped <= to) out.push({ at: clamped, inst: this, layer: f.layer, k });
+          if (!f.loop) break;
         }
       }
     }
@@ -9025,20 +8739,17 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       this.halt(Math.max(this.offset, this.ageAt(this.sys.time)), true);
     }
     kill() {
-      if (this.alive)
-        this.endLoops();
+      if (this.alive) this.endLoops();
       this.alive = false;
     }
     /** Ended by the budget to make room for another play. Unlike kill(), onEnd is still called in the next update. */
     evicted = false;
     evict() {
-      if (this.alive)
-        this.evicted = true;
+      if (this.alive) this.evicted = true;
       this.kill();
     }
     moveTo(x, y, z = 0) {
-      if (!Number.isFinite(x) || !Number.isFinite(y))
-        return;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       z = finite(z, 0);
       const t = this.ageAt(this.sys.time);
       while (this.pt.length > 1 && (this.pt[this.pt.length - 1] ?? 0) > t) {
@@ -9066,13 +8777,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
     }
     aim(x, y, z = 0) {
-      if (!Number.isFinite(x) || !Number.isFinite(y))
-        return;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       this.aimHost = [x, y, finite(z, 0)];
     }
     set(name, value) {
-      if (Number.isFinite(value))
-        this.inputs.set(name, value);
+      if (Number.isFinite(value)) this.inputs.set(name, value);
     }
   };
   var System = class {
@@ -9113,36 +8822,26 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         this.budget = new Budget(options.budget);
         this.frameData.markLimit = this.budget.particles;
       }
-      if (options.lights && options.sheetLights)
-        this.frameData.sheetLights = options.sheetLights;
-      if (givenProfile !== void 0)
-        warnProfile(givenProfile, options.profile, (message) => this.warn(message));
-      if (options.profile?.ambient)
-        this.frameData.ambient = options.profile.ambient;
+      if (options.lights && options.sheetLights) this.frameData.sheetLights = options.sheetLights;
+      if (givenProfile !== void 0) warnProfile(givenProfile, options.profile, (message) => this.warn(message));
+      if (options.profile?.ambient) this.frameData.ambient = options.profile.ambient;
       for (const def of options.effects) {
         this.effects.set(def.id, def);
-        for (const event of def.events)
-          if (!this.answers.has(event))
-            this.answers.set(event, def);
+        for (const event of def.events) if (!this.answers.has(event)) this.answers.set(event, def);
       }
-      for (const [name, def] of effectsById(options.effects))
-        if (name !== def.id)
-          this.aliases.set(name, def);
+      for (const [name, def] of effectsById(options.effects)) if (name !== def.id) this.aliases.set(name, def);
       const pos = (v, fb) => typeof v === "number" && Number.isFinite(v) && v > 0 ? v : fb;
       this.view = view2d(options.yDown === true, pos(options.groundSquash, 1));
       this.unit = pos(options.unit, 1);
       this.density = clamp01(finite(options.density, 1));
       this.reduced = options.reducedMotion === true;
       const element = options.element == null || isElement(options.element) ? options.element ?? null : null;
-      if (element !== (options.element ?? null))
-        this.warn(notElement(options.element, "createVfx", "with no element"));
+      if (element !== (options.element ?? null)) this.warn(notElement(options.element, "createVfx", "with no element"));
       if (Array.isArray(options.elements) && options.elements.length > 0) {
         const map = /* @__PURE__ */ new Map();
         for (const el of options.elements) {
-          if (isElement(el) && typeof el.id === "string" && el.id !== "")
-            map.set(el.id, el);
-          else
-            this.warn(notElement(el, "createVfx.elements", "without it"));
+          if (isElement(el) && typeof el.id === "string" && el.id !== "") map.set(el.id, el);
+          else this.warn(notElement(el, "createVfx.elements", "without it"));
         }
         this.categoryElements = map.size > 0 ? map : null;
       } else {
@@ -9169,22 +8868,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         }
         const had = this.effects.get(def.id);
         if (had) {
-          if (had !== def)
-            this.warn(`OpenVFX: the effect "${def.id}" is already installed; add() keeps the first definition.`);
+          if (had !== def) this.warn(`OpenVFX: the effect "${def.id}" is already installed; add() keeps the first definition.`);
           continue;
         }
         this.effects.set(def.id, def);
         this.aliases.delete(def.id);
-        for (const event of def.events)
-          if (!this.answers.has(event))
-            this.answers.set(event, def);
-        for (const former of def.aliases ?? [])
-          if (!this.effects.has(former) && !this.aliases.has(former))
-            this.aliases.set(former, def);
+        for (const event of def.events) if (!this.answers.has(event)) this.answers.set(event, def);
+        for (const former of def.aliases ?? []) if (!this.effects.has(former) && !this.aliases.has(former)) this.aliases.set(former, def);
         added.push(def);
       }
-      if (added.length > 0)
-        this.options = { ...this.options, effects: [...this.options.effects, ...added] };
+      if (added.length > 0) this.options = { ...this.options, effects: [...this.options.effects, ...added] };
       return added;
     }
     /** The look an effect is drawn with under a style: the game's art style and backdrop unless the style asks for its own. */
@@ -9203,24 +8896,19 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           if (cached) {
             base = cached;
           } else {
-            if (natural && def.elemental)
-              base = resolveLook(theme, natural, backdrop);
-            else
-              base = applyPalette(games ? this.plainLook : resolveLook(theme, null, backdrop), natural ?? healPalette(theme));
-            if (key)
-              this.categoryLooks.set(key, base);
+            if (natural && def.elemental) base = resolveLook(theme, natural, backdrop);
+            else base = applyPalette(games ? this.plainLook : resolveLook(theme, null, backdrop), natural ?? healPalette(theme));
+            if (key) this.categoryLooks.set(key, base);
           }
         } else {
           const physical = own === void 0 ? naturalPaletteFor(def, theme) : null;
           if (physical) {
             const key = games ? `n:${def.id}` : "";
             const cached = key ? this.categoryLooks.get(key) : void 0;
-            if (cached)
-              base = cached;
+            if (cached) base = cached;
             else {
               base = applyPalette(games ? this.plainLook : resolveLook(theme, null, backdrop), physical);
-              if (key)
-                this.categoryLooks.set(key, base);
+              if (key) this.categoryLooks.set(key, base);
             }
           } else {
             base = games ? this.plainLook : resolveLook(theme, null, backdrop);
@@ -9231,12 +8919,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         if (physical) {
           const key = games ? `n:${def.id}` : "";
           const cached = key ? this.categoryLooks.get(key) : void 0;
-          if (cached)
-            base = cached;
+          if (cached) base = cached;
           else {
             base = applyPalette(games ? this.plainLook : resolveLook(theme, null, backdrop), physical);
-            if (key)
-              this.categoryLooks.set(key, base);
+            if (key) this.categoryLooks.set(key, base);
           }
         } else {
           base = games ? this.plainLook : resolveLook(theme, null, backdrop);
@@ -9254,29 +8940,22 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     setOptions(o) {
       const reduced = typeof o.reducedMotion === "boolean" ? o.reducedMotion : this.reduced;
       const density = typeof o.density === "number" && Number.isFinite(o.density) ? clamp01(o.density) : this.density;
-      if (reduced === this.reduced && density === this.density)
-        return;
+      if (reduced === this.reduced && density === this.density) return;
       this.reduced = reduced;
       this.density = density;
       this.options = { ...this.options, reducedMotion: reduced, density };
     }
     warn(message) {
-      if (this.warned.has(message))
-        return;
+      if (this.warned.has(message)) return;
       this.warned.add(message);
-      if (this.options.on?.warn)
-        this.options.on.warn(message);
-      else
-        console.warn(message);
+      if (this.options.on?.warn) this.options.on.warn(message);
+      else console.warn(message);
     }
     warnOnce(key, message) {
-      if (this.warned.has(key))
-        return;
+      if (this.warned.has(key)) return;
       this.warned.add(key);
-      if (this.options.on?.warn)
-        this.options.on.warn(message);
-      else
-        console.warn(message);
+      if (this.options.on?.warn) this.options.on.warn(message);
+      else console.warn(message);
     }
     /** The effect a name plays: the effect with that id, else the one that had it as its id before (EffectDef.aliases). */
     named(name) {
@@ -9285,12 +8964,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     /** The game's style for an effect (VfxOptions.styles), by its id or, when none is given for that, a former id. */
     styleOf(def, former) {
       const styles = this.options.styles;
-      if (!styles)
-        return void 0;
-      if (former && Object.hasOwn(styles, former))
-        return styles[former];
-      if (Object.hasOwn(styles, def.id))
-        return styles[def.id];
+      if (!styles) return void 0;
+      if (former && Object.hasOwn(styles, former)) return styles[former];
+      if (Object.hasOwn(styles, def.id)) return styles[def.id];
       const old = (def.aliases ?? []).find((a) => !def.aliasVariants?.[a] && Object.hasOwn(styles, a) && this.aliases.get(a) === def);
       return old === void 0 ? void 0 : styles[old];
     }
@@ -9319,8 +8995,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const star = this.options.styles?.["*"];
       if (o.repeat !== void 0 || extra?.repeat !== void 0 || own?.repeat !== void 0 || star?.repeat !== void 0 || o.shared || former || o.variant || own?.variant || extra?.variant || star?.variant) {
         const styles = [star, own, extra, ...sharedChain(o.shared), o];
-        if (former)
-          styles.unshift({ variant: def.aliasVariants?.[former] });
+        if (former) styles.unshift({ variant: def.aliasVariants?.[former] });
         const repeat = repeatOf(withVariants(def, styles));
         if (repeat && repeat.count > 1) {
           const seed = finite(o.seed, hash(this.options.seed ?? 1, this.counter + 1));
@@ -9334,11 +9009,24 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const reaction = reactionFor(def, o.surface, (m) => this.warn(m));
         if (reaction && claimSurface(o)) {
           const companion2 = this.named(reaction.effect);
-          if (def.id === reaction.effect || companion2?.id === def.id)
-            return this.single(def, o, extra, placement, void 0, former);
+          if (def.id === reaction.effect || companion2?.id === def.id) return this.single(def, o, extra, placement, void 0, former);
           if (companion2) {
-            const startCompanion = (options, contactId) => this.single(companion2, options, void 0, placement, { defaults: reaction.style, id: contactId + 0.5 }, companion2.aliasVariants?.[reaction.effect] ? reaction.effect : void 0);
-            return playOnSurface(o, this.styleOf(def, former), extra, this.options.yDown === true, (options) => this.single(def, options, extra, placement, void 0, former), startCompanion);
+            const startCompanion = (options, contactId) => this.single(
+              companion2,
+              options,
+              void 0,
+              placement,
+              { defaults: reaction.style, id: contactId + 0.5 },
+              companion2.aliasVariants?.[reaction.effect] ? reaction.effect : void 0
+            );
+            return playOnSurface(
+              o,
+              this.styleOf(def, former),
+              extra,
+              this.options.yDown === true,
+              (options) => this.single(def, options, extra, placement, void 0, former),
+              startCompanion
+            );
           }
           this.warn(`OpenVFX: surface "${o.surface}" needs "${reaction.effect}". Played without it.`);
         }
@@ -9347,13 +9035,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     // Every start, a surface's companion included, is admitted by the player's budget when it has one.
     single(def, o, extra, placement, companion2, former) {
-      if (!this.budget || this.budget.effects === Infinity)
-        return this.start(def, o, extra, placement, companion2, former);
+      if (!this.budget || this.budget.effects === Infinity) return this.start(def, o, extra, placement, companion2, former);
       return this.budget.admit(this.insts, companion2 ? void 0 : def, () => this.start(def, o, extra, placement, companion2, former)) ?? NO_HANDLE;
     }
     start(def, o, extra, placement, companion2, former) {
-      if (!companion2)
-        this.counter += 1;
+      if (!companion2) this.counter += 1;
       try {
         const styles = this.options.styles;
         const star = styles?.["*"];
@@ -9366,10 +9052,8 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const normShared = shared.map((s) => recoverMisplacedParams(def, s, warnOnce));
         const normO = recoverMisplacedParams(def, o, warnOnce);
         const pieces = [star, normOwn, normExtra, ...normShared, normO];
-        if (companion2)
-          pieces.unshift(companion2.defaults);
-        if (former)
-          pieces.unshift({ variant: def.aliasVariants?.[former] });
+        if (companion2) pieces.unshift(companion2.defaults);
+        if (former) pieces.unshift({ variant: def.aliasVariants?.[former] });
         const st = resolveStyle(def, pieces, warn, this.options);
         checkParams(def, [normOwn, normExtra, normO], warn, normExtra);
         const id = companion2?.id ?? this.counter;
@@ -9400,8 +9084,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           inst.row = placement.row;
         }
         this.insts.push(inst);
-        if (inst.flashClocks.length > 0)
-          this.limiter.catchUp(inst);
+        if (inst.flashClocks.length > 0) this.limiter.catchUp(inst);
         return inst;
       } catch (error) {
         this.warn(`OpenVFX: effect "${def.id}" failed to build: ${error instanceof Error ? error.message : String(error)}`);
@@ -9410,12 +9093,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     cue(event, o = {}) {
       const binding = this.options.theme.events?.[event] ?? this.options.events?.[event];
-      if (binding && (this.named(binding.effect) || this.comboOf(binding.effect)))
-        return this.play(binding.effect, o, binding);
+      if (binding && (this.named(binding.effect) || this.comboOf(binding.effect))) return this.play(binding.effect, o, binding);
       const answer = this.answers.get(event);
       const runs = answer?.timing === "loop" || answer?.timing === "sustained";
-      if (answer)
-        return this.play(answer, o, runs ? { hold: answer.duration } : void 0);
+      if (answer) return this.play(answer, o, runs ? { hold: answer.duration } : void 0);
       this.warn(`OpenVFX: no installed effect answers the event "${event}".`);
       return NO_HANDLE;
     }
@@ -9425,16 +9106,13 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       inst.stopFresh = false;
       const stopAge = inst.stopAge;
       for (const t of inst.timed) {
-        if (!inst.alive)
-          break;
+        if (!inst.alive) break;
         const stopTimed = t.when === "stop";
         const when = stopTimed ? stopAge + t.at : t.at;
-        if (!((when > from || fresh && stopTimed && when === from) && when <= to))
-          continue;
+        if (!((when > from || fresh && stopTimed && when === from) && when <= to)) continue;
         const st = inst.st;
         if (t.kind === "feel" && t.feel && on?.feel) {
-          if (st.shake <= 0 && st.zoom <= 0 && st.hitstop <= 0)
-            continue;
+          if (st.shake <= 0 && st.zoom <= 0 && st.hitstop <= 0) continue;
           const k = Math.min(1.5, inst.intensity);
           try {
             on.feel({ shake: (t.feel.shake ?? 0) * k * st.shake, hitstop: (t.feel.hitstop ?? 0) * st.hitstop, zoom: (t.feel.zoom ?? 0) * k * st.zoom, x: inst.ox, y: inst.oy, z: inst.oz });
@@ -9442,11 +9120,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             this.warn(`OpenVFX: the feel callback of "${inst.def.id}" threw: ${error instanceof Error ? error.message : String(error)}`);
           }
         } else if (t.kind === "sound" && t.sound && t.name) {
-          if (st.volume <= 0)
-            continue;
+          if (st.volume <= 0) continue;
           const swap = st.sounds?.[t.name];
-          if (swap === false || typeof swap !== "function" && !on?.sound)
-            continue;
+          if (swap === false || typeof swap !== "function" && !on?.sound) continue;
           const theme = inst.look.theme;
           const event = {
             name: typeof swap === "string" ? swap : t.name,
@@ -9461,8 +9137,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             y: inst.oy,
             z: inst.oz
           };
-          if (inst.soundSeed !== void 0)
-            event.seed = inst.soundSeed;
+          if (inst.soundSeed !== void 0) event.seed = inst.soundSeed;
           if (typeof swap === "function") {
             try {
               swap(event);
@@ -9480,8 +9155,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
               this.warn(`OpenVFX: the sound callback for "${t.name}" of "${inst.def.id}" threw: ${error instanceof Error ? error.message : String(error)}`);
             }
           }
-          if (t.sound.loop === true)
-            inst.loopStarted();
+          if (t.sound.loop === true) inst.loopStarted();
         } else if (t.kind === "signal" && t.name) {
           if (inst.onSignal) {
             try {
@@ -9501,12 +9175,10 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
     }
     update(dt) {
-      if (!(dt > 0) || !Number.isFinite(this.time + dt))
-        return;
+      if (!(dt > 0) || !Number.isFinite(this.time + dt)) return;
       this.budget?.step(dt);
       this.time += dt;
-      for (const inst of this.insts.slice())
-        inst.track();
+      for (const inst of this.insts.slice()) inst.track();
       const snap = this.insts.slice();
       const ticked = new Array(snap.length);
       for (let i = snap.length - 1; i >= 0; i -= 1) {
@@ -9515,21 +9187,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
       this.limiter.clock(this.time, this.insts);
       const standard = this.options.onStandard ? this.standard ?? new StandardBatch(createVfx) : null;
-      if (standard)
-        this.standard = null;
+      if (standard) this.standard = null;
       let ended = null;
       for (let i = snap.length - 1; i >= 0; i -= 1) {
         const inst = snap[i];
-        if (!inst)
-          continue;
+        if (!inst) continue;
         if (ticked[i] === true) {
-          if (standard && inst.alive)
-            standard.collect(inst, Math.max(this.time - dt, inst.visibleAt), inst.stopFresh);
-          if (inst.alive)
-            this.fire(inst, inst.prevAge, inst.rawAge);
+          if (standard && inst.alive) standard.collect(inst, Math.max(this.time - dt, inst.visibleAt), inst.stopFresh);
+          if (inst.alive) this.fire(inst, inst.prevAge, inst.rawAge);
           if (inst.alive && inst.stopFresh && inst.ended) {
-            if (standard)
-              standard.collect(inst, Math.max(this.time - dt, inst.visibleAt), true);
+            if (standard) standard.collect(inst, Math.max(this.time - dt, inst.visibleAt), true);
             this.fire(inst, inst.rawAge, inst.rawAge);
           }
           inst.prevAge = inst.rawAge;
@@ -9541,13 +9208,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             this.finishedCopies.push(inst);
           }
           if (inst.alive) {
-            if (!SLIM_2D)
-              this.projection?.retire?.(inst, this.time);
+            if (!SLIM_2D) this.projection?.retire?.(inst, this.time);
             inst.kill();
           }
           const at2 = this.insts.indexOf(inst);
-          if (at2 >= 0)
-            this.insts.splice(at2, 1);
+          if (at2 >= 0) this.insts.splice(at2, 1);
           if (done) {
             inst.completed = true;
             (ended ??= []).push({ id: inst.def.id, done });
@@ -9555,8 +9220,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         }
       }
       for (let i = this.finishedCopies.length - 1; i >= 0; i--) {
-        if (!this.finishedCopies[i]?.row?.alive)
-          this.finishedCopies.splice(i, 1);
+        if (!this.finishedCopies[i]?.row?.alive) this.finishedCopies.splice(i, 1);
       }
       if (standard && this.options.onStandard) {
         standard.send(this.options.onStandard, this);
@@ -9573,29 +9237,22 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       }
     }
     setTime(t) {
-      if (!Number.isFinite(t))
-        return;
+      if (!Number.isFinite(t)) return;
       if (t < this.time && this.finishedCopies.length) {
         for (let i = this.finishedCopies.length - 1; i >= 0; i--) {
           const copy = this.finishedCopies[i];
           copy.flashForget(t);
-          if (!copy.row?.alive || !copy.beforeEnd(t))
-            continue;
-          if (this.budget && this.budget.active(this.insts) >= this.budget.effects)
-            continue;
+          if (!copy.row?.alive || !copy.beforeEnd(t)) continue;
+          if (this.budget && this.budget.active(this.insts) >= this.budget.effects) continue;
           this.finishedCopies.splice(i, 1);
           copy.alive = true;
           const next = this.insts.findIndex((p) => p.id > copy.id);
-          if (next < 0)
-            this.insts.push(copy);
-          else
-            this.insts.splice(next, 0, copy);
+          if (next < 0) this.insts.push(copy);
+          else this.insts.splice(next, 0, copy);
         }
       }
       this.time = t;
-      for (const inst of this.insts)
-        if (this.tick(inst, t))
-          inst.prevAge = inst.rawAge === 0 ? -1 : inst.rawAge;
+      for (const inst of this.insts) if (this.tick(inst, t)) inst.prevAge = inst.rawAge === 0 ? -1 : inst.rawAge;
       this.limiter.clock(t, this.insts);
     }
     /** Set one effect's clocks. An effect whose own code throws (its motion) is ended with a warning instead. */
@@ -9615,41 +9272,27 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
     frame(view, seamless = false, options) {
       const probe = options?.probe;
-      if (view)
-        this.view = view;
+      if (view) this.view = view;
       const f = this.frameData;
       f.begin();
-      if (this.options.lights && this.options.sheetLights)
-        f.sheetLights = this.options.sheetLights;
-      else if (f.sheetLights)
-        delete f.sheetLights;
+      if (this.options.lights && this.options.sheetLights) f.sheetLights = this.options.sheetLights;
+      else if (f.sheetLights) delete f.sheetLights;
       const lamps = Math.min(this.budget?.sheetLights ?? 14, options?.sheetLightLimit ?? (this.options.budget?.sheetLights === void 0 ? 4 : 14));
-      if (lamps !== 4)
-        f.sheetLightLimit = lamps;
-      else if (f.sheetLightLimit !== void 0)
-        delete f.sheetLightLimit;
+      if (lamps !== 4) f.sheetLightLimit = lamps;
+      else if (f.sheetLightLimit !== void 0) delete f.sheetLightLimit;
       if (!SLIM_2D && options?.volumes) {
         const cap2 = volumeLimit(this.options.profile, this.budget?.volumes);
         f.volumeSlots = Math.min(options.volumeCeiling ?? Infinity, Math.floor(cap2 * (this.budget?.level ?? 1)));
-        if (options.volumeQuality)
-          f.volumeQuality = options.volumeQuality;
+        if (options.volumeQuality) f.volumeQuality = options.volumeQuality;
       }
-      if (!SLIM_2D && options?.contact)
-        f.contact = options.contact;
-      if (options?.deferSpatial)
-        f.deferSpatial = true;
-      if (!SLIM_2D && options?.reach)
-        f.reach = options.reach;
-      if (options?.lazyPaths)
-        f.lazyPaths = true;
-      if (options?.skipPaths)
-        f.skipPaths = true;
-      if (options?.flatParticles)
-        f.flatParticles = true;
-      if (!SLIM_2D && options?.flatSolids)
-        f.flatSolids = true;
-      if (!SLIM_2D && options?.spatialRibbons !== void 0)
-        f.spatialRibbons = options.spatialRibbons;
+      if (!SLIM_2D && options?.contact) f.contact = options.contact;
+      if (options?.deferSpatial) f.deferSpatial = true;
+      if (!SLIM_2D && options?.reach) f.reach = options.reach;
+      if (options?.lazyPaths) f.lazyPaths = true;
+      if (options?.skipPaths) f.skipPaths = true;
+      if (options?.flatParticles) f.flatParticles = true;
+      if (!SLIM_2D && options?.flatSolids) f.flatSolids = true;
+      if (!SLIM_2D && options?.spatialRibbons !== void 0) f.spatialRibbons = options.spatialRibbons;
       const maxVolumes = !SLIM_2D ? f.volumeSlots ?? 0 : 0;
       const gn = this.view.groundN;
       f.ground[0] = gn[0];
@@ -9668,24 +9311,18 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       order.length = 0;
       let flat = true;
       for (const inst of this.insts) {
-        if (!inst.alive || !this.tick(inst, this.time))
-          continue;
-        if (inst.rawAge < 0)
-          continue;
+        if (!inst.alive || !this.tick(inst, this.time)) continue;
+        if (inst.rawAge < 0) continue;
         if (inst.ended) {
-          if (!SLIM_2D)
-            options?.projection?.draw(inst);
+          if (!SLIM_2D) options?.projection?.draw(inst);
           continue;
         }
-        if (inst.picture && !inst.cyclic && inst.rawAge === 0)
-          continue;
-        if (probe)
-          inst.measure(probe);
+        if (inst.picture && !inst.cyclic && inst.rawAge === 0) continue;
+        if (probe) inst.measure(probe);
         inst.seamless = seamless;
         const n = this.view.normal;
         inst.depth = n[0] * inst.ox + n[1] * inst.oy + n[2] * inst.oz;
-        if (order.length > 0 && (inst.depth !== (order[0]?.depth ?? 0) || inst.order !== (order[0]?.order ?? 0)))
-          flat = false;
+        if (order.length > 0 && (inst.depth !== (order[0]?.depth ?? 0) || inst.order !== (order[0]?.order ?? 0))) flat = false;
         order.push(inst);
       }
       if (this.budget) {
@@ -9693,8 +9330,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         this.budget.prepare(draws, options?.fieldScale);
       }
       this.limiter.clock(this.time, this.insts);
-      if (!flat)
-        order.sort((a, b) => a.order - b.order || a.depth - b.depth || a.id - b.id);
+      if (!flat) order.sort((a, b) => a.order - b.order || a.depth - b.depth || a.id - b.id);
       for (const inst of order) {
         f.art = inst.art;
         f.clip = inst.clip;
@@ -9711,41 +9347,31 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             f.volumeSlots = Math.max(0, Math.min(maxVolumes, cap2) - (maxVolumes - volumeSlots));
           }
           const offered = !SLIM_2D ? f.volumeSlots ?? 0 : 0;
-          if (!SLIM_2D && offered)
-            f.volumeStart = items;
+          if (!SLIM_2D && offered) f.volumeStart = items;
           const run = inst.picture ?? inst;
           const projection = !SLIM_2D ? options?.projection : void 0;
-          if (!projection)
-            for (const layer of inst.layers)
-              layer.draw(run);
+          if (!projection) for (const layer of inst.layers) layer.draw(run);
           else {
             for (const [i, layer] of inst.layers.entries()) {
               const start = f.items.length, first = f.markCount, vertex = f.vertCount;
               layer.draw(run);
               const use = inst.uses[i];
-              if (use && (f.items.length > start || f.markCount > first || f.vertCount > vertex))
-                projection.layer(inst, use, start, first);
+              if (use && (f.items.length > start || f.markCount > first || f.vertCount > vertex)) projection.layer(inst, use, start, first);
             }
             projection.draw(inst);
           }
-          if (!SLIM_2D && offered)
-            delete f.volumeStart;
-          if (!SLIM_2D && volumeSlots !== void 0)
-            f.volumeSlots = volumeSlots - (offered - (f.volumeSlots ?? 0));
+          if (!SLIM_2D && offered) delete f.volumeStart;
+          if (!SLIM_2D && volumeSlots !== void 0) f.volumeSlots = volumeSlots - (offered - (f.volumeSlots ?? 0));
           for (let i = items; i < f.items.length; i += 1) {
             const item = f.items[i];
-            if (!item)
-              continue;
+            if (!item) continue;
             if (item.kind === "mesh") {
               item.firstLight = lights;
               item.lightCount = f.lights.length - lights;
             }
-            if (inst.art)
-              item.art = inst.art;
-            if (inst.clip)
-              item.clip = inst.clip;
-            else if (item.clip)
-              delete item.clip;
+            if (inst.art) item.art = inst.art;
+            if (inst.clip) item.clip = inst.clip;
+            else if (item.clip) delete item.clip;
           }
         } catch (error) {
           f.blend = null;
@@ -9758,8 +9384,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
             f.volumeSlots = volumeSlots;
             delete f.volumeStart;
           }
-          if (last && (last.kind === "marks" || last.kind === "ribbon"))
-            last.count = lastCount;
+          if (last && (last.kind === "marks" || last.kind === "ribbon")) last.count = lastCount;
           this.broke(inst, error);
         }
       }
@@ -9769,8 +9394,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         let front3 = 0;
         for (let i = 0; i < f.items.length; i += 1) {
           const item = f.items[i];
-          if (!item || item.kind !== "shape" || item.def.warp !== true)
-            continue;
+          if (!item || item.kind !== "shape" || item.def.warp !== true) continue;
           if (i !== front3) {
             f.items.splice(i, 1);
             f.items.splice(front3, 0, item);
@@ -9779,21 +9403,16 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         }
       }
       if (!SLIM_2D) {
-        if (f.reach)
-          delete f.reach;
-        if (f.flatSolids)
-          delete f.flatSolids;
-        if (f.spatialRibbons !== void 0)
-          delete f.spatialRibbons;
+        if (f.reach) delete f.reach;
+        if (f.flatSolids) delete f.flatSolids;
+        if (f.spatialRibbons !== void 0) delete f.spatialRibbons;
       }
       return this.budget?.finish(f) ?? f;
     }
     clear() {
-      if (!SLIM_2D)
-        this.projection?.clear();
+      if (!SLIM_2D) this.projection?.clear();
       this.groups.end();
-      for (const inst of this.insts)
-        inst.kill();
+      for (const inst of this.insts) inst.kill();
       this.insts.length = 0;
       this.finishedCopies.length = 0;
       this.limiter.clear();
@@ -9803,14 +9422,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     return projectedPlayer(options);
   }
   function projectedPlayer(options, projection) {
-    if (options?.theme?.roles == null)
-      throw new TypeError("OpenVFX createVfx needs a theme object. With script tags use theme: OpenVFX.neon.");
-    if (options.effects == null)
-      throw new TypeError("OpenVFX createVfx needs an effects list. With script tags use effects: OpenVFX.EFFECTS.");
+    if (options?.theme?.roles == null) throw new TypeError("OpenVFX createVfx needs a theme object. With script tags use theme: OpenVFX.neon.");
+    if (options.effects == null) throw new TypeError("OpenVFX createVfx needs an effects list. With script tags use effects: OpenVFX.EFFECTS.");
     const game = profileOptions(options);
     const sys = new System(game, options.profile);
-    if (!SLIM_2D)
-      sys.projection = projection;
+    if (!SLIM_2D) sys.projection = projection;
     const plays = { play: (effect, o) => sys.play(effect, o), cue: (event, o) => sys.cue(event, o) };
     return {
       play: (effect, o) => sys.play(effect, o),
@@ -9829,9 +9445,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         const first = sys.screen === null;
         sys.screen = read;
         if (first && read) {
-          for (const inst of sys.insts)
-            if (inst.alive)
-              inst.refit();
+          for (const inst of sys.insts) if (inst.alive) inst.refit();
         }
       },
       has: (effect) => sys.named(effect) !== void 0 || sys.comboOf(effect) !== void 0,
@@ -9841,9 +9455,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       },
       get active() {
         let n = 0;
-        for (const inst of sys.insts)
-          if (inst.alive)
-            n += 1;
+        for (const inst of sys.insts) if (inst.alive) n += 1;
         return n;
       },
       get budgetLevel() {
@@ -9858,7 +9470,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     };
   }
 
-  // vfx/core/find.js
+  // core/find.ts
   var MANNER = {
     tiny: { scale: 0.35 },
     small: { scale: 0.65 },
@@ -9950,7 +9562,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var DIM_WORDS = new Set("tall long short thick thin heavy high low subtle gentle massive large enormous colossal mini miniature compact rapid swift snappy brisk".split(" "));
   var GUNFIRE_BEFORE = new Set("rapid gun friendly muzzle rifle turret shotgun burst auto suppressing open return cross cease pistol".split(" "));
 
-  // vfx/core/look.js
+  // core/look.ts
   var set = (list) => new Set(list.split(" "));
   var NEGATORS = set("no not without never");
   var STYLE_WORDS = Object.fromEntries([
@@ -9983,11 +9595,21 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var FILLER = set("a an and the of with in on at to for game look looks style styled art theme themed colour colours color colors palette vibe feel mood very bit slightly tones tone accents accent like");
   var WARM_GOLD = set("yellow gold golden amber brass bronze");
   var BACKDROP_NOUNS = set("background backgrounds backdrop backdrops bg canvas paper parchment whiteboard blackboard chalkboard screen stage void space starfield");
-  var SCENE_NOUNS = set("background backgrounds backdrop backdrops bg canvas paper parchment whiteboard blackboard chalkboard screen stage void space starfield night nights nighttime midnight sky skies heaven heavens cloud clouds sunset sunrise dusk dawn twilight evening morning afternoon daytime daylight overcast horizon cosmos universe nebula galaxy scene scenes setting world environment atmosphere ambience ambiance landscape terrain biome map level board arena stadium court ground floor earth soil dirt mud sand dunes beach coast shore island sea seas ocean water waters lake river pond underwater reef cliff cliffs mountain mountains hill hills valley canyon desert wasteland glacier tundra snowfield snow rain fog mist haze storm weather forest forests woods woodland jungle swamp marsh bog meadow meadows field fields plain plains prairie grass grassland lawn garden park tree trees foliage leaves canopy moss ivy vines farm pasture yard courtyard dungeon dungeons cave caves cavern caverns underground crypt tomb catacomb catacombs ruin ruins temple castle fortress tower towers keep citadel village town city cityscape street streets alley room rooms hall corridor wall walls stone stones rock rocks brick bricks cobblestone marble concrete asphalt wood timber carpet tile tiles grid deck hull lab laboratory factory warehouse tavern inn library church cathedral graveyard cemetery kingdom realm land lands planet moonlight sunlight starlight torchlight candlelight lamplight firelight lanternlight skylight floodlight spotlight streetlight backlight rimlight lighting illumination lantern lanterns lamp lamps torch torches candle candles streetlamp streetlamps sconce sconces chandelier hearth campfire bonfire fireplace window windows");
-  var EFFECT_NOUNS = set("effect effects vfx fx particle particles magic spell spells ability abilities attack attacks hit hits spark sparks flash flashes beam beams laser lasers blast blasts explosion explosions burst bursts trail trails aura auras shield shields projectile projectiles poison heal healing lightning fire flame flames palette palettes scheme accent accents highlight highlights tone tones tint tints color colors colour colours hue hues ui hud");
-  var LIGHT_SOURCE_WORDS = set("lantern lanterns lamp lamps torch torches candle candles streetlamp streetlamps sconce sconces chandelier hearth campfire bonfire fireplace window windows moon moonlit sun sunlit star starry sunset sunrise dusk dawn twilight ambient ambience ambiance evening night cave dungeon forest room sky horizon background backdrop rim back spot flood street overhead");
-  var LIGHT_NOUN_PRE = set("lantern lanterns lamp lamps torch torches candle candles streetlamp streetlamps sconce sconces chandelier hearth campfire bonfire fireplace window windows moon star fire rim back spot flood street overhead ambient warm soft dim faint gentle cool cold eerie moody dramatic glowing flickering neon colored coloured golden amber evening dusk dawn twilight sunset");
-  var SCENE_BRIDGE_MODS = set("dark deep pale light bright soft muted faded dull dusty rich vivid vibrant warm cool cold pastel subtle dim faint heavy thick thin misty foggy hazy cloudy starry moonlit sunlit shadowy gloomy moody eerie spooky haunted ancient old weathered mossy overgrown cracked wet dry icy snowy frosty sandy rocky stony wooden brick metallic rusty autumn winter spring summer tropical alien fantasy magical enchanted mystical celestial cosmic midnight ambient atmospheric dramatic cinematic flickering distant far vast endless open wide clear calm quiet peaceful cozy cosy painted handpainted watercolor watercolour storybook pixel retro medieval gothic victorian rustic modern urban rural outdoor indoor exterior interior upper lower tinted lit hued toned washed colored coloured shaded drenched soaked bathed stained flecked streaked glowing shimmering gleaming moon sun star fire candle lantern torch lamp hearth rim back spot flood street window sky sea ocean stone wood grass sand snow ice water brick cobble iron steel marble earth dirt mud moss");
+  var SCENE_NOUNS = set(
+    "background backgrounds backdrop backdrops bg canvas paper parchment whiteboard blackboard chalkboard screen stage void space starfield night nights nighttime midnight sky skies heaven heavens cloud clouds sunset sunrise dusk dawn twilight evening morning afternoon daytime daylight overcast horizon cosmos universe nebula galaxy scene scenes setting world environment atmosphere ambience ambiance landscape terrain biome map level board arena stadium court ground floor earth soil dirt mud sand dunes beach coast shore island sea seas ocean water waters lake river pond underwater reef cliff cliffs mountain mountains hill hills valley canyon desert wasteland glacier tundra snowfield snow rain fog mist haze storm weather forest forests woods woodland jungle swamp marsh bog meadow meadows field fields plain plains prairie grass grassland lawn garden park tree trees foliage leaves canopy moss ivy vines farm pasture yard courtyard dungeon dungeons cave caves cavern caverns underground crypt tomb catacomb catacombs ruin ruins temple castle fortress tower towers keep citadel village town city cityscape street streets alley room rooms hall corridor wall walls stone stones rock rocks brick bricks cobblestone marble concrete asphalt wood timber carpet tile tiles grid deck hull lab laboratory factory warehouse tavern inn library church cathedral graveyard cemetery kingdom realm land lands planet moonlight sunlight starlight torchlight candlelight lamplight firelight lanternlight skylight floodlight spotlight streetlight backlight rimlight lighting illumination lantern lanterns lamp lamps torch torches candle candles streetlamp streetlamps sconce sconces chandelier hearth campfire bonfire fireplace window windows"
+  );
+  var EFFECT_NOUNS = set(
+    "effect effects vfx fx particle particles magic spell spells ability abilities attack attacks hit hits spark sparks flash flashes beam beams laser lasers blast blasts explosion explosions burst bursts trail trails aura auras shield shields projectile projectiles poison heal healing lightning fire flame flames palette palettes scheme accent accents highlight highlights tone tones tint tints color colors colour colours hue hues ui hud"
+  );
+  var LIGHT_SOURCE_WORDS = set(
+    "lantern lanterns lamp lamps torch torches candle candles streetlamp streetlamps sconce sconces chandelier hearth campfire bonfire fireplace window windows moon moonlit sun sunlit star starry sunset sunrise dusk dawn twilight ambient ambience ambiance evening night cave dungeon forest room sky horizon background backdrop rim back spot flood street overhead"
+  );
+  var LIGHT_NOUN_PRE = set(
+    "lantern lanterns lamp lamps torch torches candle candles streetlamp streetlamps sconce sconces chandelier hearth campfire bonfire fireplace window windows moon star fire rim back spot flood street overhead ambient warm soft dim faint gentle cool cold eerie moody dramatic glowing flickering neon colored coloured golden amber evening dusk dawn twilight sunset"
+  );
+  var SCENE_BRIDGE_MODS = set(
+    "dark deep pale light bright soft muted faded dull dusty rich vivid vibrant warm cool cold pastel subtle dim faint heavy thick thin misty foggy hazy cloudy starry moonlit sunlit shadowy gloomy moody eerie spooky haunted ancient old weathered mossy overgrown cracked wet dry icy snowy frosty sandy rocky stony wooden brick metallic rusty autumn winter spring summer tropical alien fantasy magical enchanted mystical celestial cosmic midnight ambient atmospheric dramatic cinematic flickering distant far vast endless open wide clear calm quiet peaceful cozy cosy painted handpainted watercolor watercolour storybook pixel retro medieval gothic victorian rustic modern urban rural outdoor indoor exterior interior upper lower tinted lit hued toned washed colored coloured shaded drenched soaked bathed stained flecked streaked glowing shimmering gleaming moon sun star fire candle lantern torch lamp hearth rim back spot flood street window sky sea ocean stone wood grass sand snow ice water brick cobble iron steel marble earth dirt mud moss"
+  );
   var SCENE_WEATHER_ADJS = set("starry moonlit sunlit cloudy misty foggy hazy overcast snowy stormy rainy rocky mossy ancient dark deep moody gloomy dim");
   var DARK_SHADES = set("dark deep dim midnight shadowy murky charcoal pitch obsidian gloomy");
   var LIGHT_SHADES = set("light pale pastel bright off soft white ivory cream");
@@ -10047,8 +9669,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var DESCRIBING = set("warm cold cool icy frost frozen fire flame ember smoke toxic poison water underwater sea ocean sand dust snow rain storm electric lightning holy shadow crystal glass metal steel stone wood paper ink neon moonlit night dawn dusk sunset sunlit forest autumn spring winter summer desert lava plasma ghost spirit blood leaf petal mist fog steam mud chalk");
   var VAGUE_NAMES = set("light only last still air edge hour watch pair row bare clean clear high low long short hard open set full one two loose screen board wall floor ground scene");
   var BROAD_LOOK = set("dark light bright soft warm cool cold calm subtle gentle moody quiet");
-  var GAME_CONTEXT_WORDS = set("hero heroes player players enemy enemies foe foes boss bosses monster monsters mob mobs minion minions creep creeps ally allies teammate teammates unit units character characters avatar npc npcs target targets opponent opponents caster fighter warrior knight mage wizard archer rogue paladin alchemist priest druid monk ranger assassin turret turrets tower towers building buildings base castle fortress cannon ship vehicle car tank mech robot creature creatures zombie skeleton goblin orc dragon slime pet mount companion crowd horde squad party team health hp mana mp stamina life lives damage dmg dps attack defense defence armor armour level levels stage stages wave waves round rounds match turn score point points xp exp upgrade upgrades build built construction cooldown skill ability buff debuff status death defeat victory win loss lose loot item items inventory quest mission objective checkpoint spawn respawn pickup combo crit critical kill kills hit hits shot shots action event trigger game gameplay mode menu button icon card tile slot hud ui map minimap board grid table seat token sword blade axe hammer fist spear lance bow staff wand dagger knife gun rifle pistol weapon weapons flask bottle vial chest crate barrel door gate bridge fence wall walls floor ground ceiling roof road path lane track terrain platform arena room dungeon cave forest woods desert ocean sea river lake sky night day sun moon world scene area zone region spot place location position center centre edge corner side top bottom front back screen viewport camera canvas background backdrop bg one two three four five six seven eight nine ten dozen hundred first second third half both pair couple several single double triple multiple multi dual");
-  var EXTRA_DIRECTION_WORDS = set("upwards downwards leftwards rightwards anticlockwise ccw cw diagonal diagonally horizontal horizontally vertical vertically sideways north south east west northeast northwest southeast southwest");
+  var GAME_CONTEXT_WORDS = set(
+    "hero heroes player players enemy enemies foe foes boss bosses monster monsters mob mobs minion minions creep creeps ally allies teammate teammates unit units character characters avatar npc npcs target targets opponent opponents caster fighter warrior knight mage wizard archer rogue paladin alchemist priest druid monk ranger assassin turret turrets tower towers building buildings base castle fortress cannon ship vehicle car tank mech robot creature creatures zombie skeleton goblin orc dragon slime pet mount companion crowd horde squad party team health hp mana mp stamina life lives damage dmg dps attack defense defence armor armour level levels stage stages wave waves round rounds match turn score point points xp exp upgrade upgrades build built construction cooldown skill ability buff debuff status death defeat victory win loss lose loot item items inventory quest mission objective checkpoint spawn respawn pickup combo crit critical kill kills hit hits shot shots action event trigger game gameplay mode menu button icon card tile slot hud ui map minimap board grid table seat token sword blade axe hammer fist spear lance bow staff wand dagger knife gun rifle pistol weapon weapons flask bottle vial chest crate barrel door gate bridge fence wall walls floor ground ceiling roof road path lane track terrain platform arena room dungeon cave forest woods desert ocean sea river lake sky night day sun moon world scene area zone region spot place location position center centre edge corner side top bottom front back screen viewport camera canvas background backdrop bg one two three four five six seven eight nine ten dozen hundred first second third half both pair couple several single double triple multiple multi dual"
+  );
+  var EXTRA_DIRECTION_WORDS = set(
+    "upwards downwards leftwards rightwards anticlockwise ccw cw diagonal diagonally horizontal horizontally vertical vertically sideways north south east west northeast northwest southeast southwest"
+  );
   var LOOPING_WORDS = set("looping continuous endless infinite indefinite permanent forever nonstop");
   var MIRROR_WORDS = set("mirrored flipped");
   var OPACITY_WORDS = set("transparent translucent opaque semitransparent");
@@ -10060,7 +9686,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
   var NOTE_BACKDROP_NOUNS = set("background backdrop bg screen sky night paper");
   var NEG_SKIP_WORDS = set("too very really so quite even still than");
 
-  // vfx/core/snippet.js
+  // core/snippet.ts
   var DEFAULT_CHAR_HEADER = `// Sized for ~${DEFAULT_CHAR_HEIGHT}px characters (1280x720); pass char=<px> to match yours`;
   var DEFAULT_CHAR_HEADER_3D = `// Sized for ~${DEFAULT_CHAR_HEIGHT_3D}u characters (char=${DEFAULT_CHAR_HEIGHT}); pass char=<px> to scale`;
   var MATERIAL_ELEMENTS = [
@@ -10072,9 +9698,11 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     "blood"
   ];
   var DIRECT_MATERIAL_CATS = new Set(MATERIAL_ELEMENTS);
-  var RESERVED_HANDLES = new Set("break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return static super switch this throw true try typeof var void while with yield await arguments eval host fx x y z tx ty tz rotation value name canvas ctx scene camera app THREE OpenVFX vfxTheme".split(" "));
+  var RESERVED_HANDLES = new Set(
+    "break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return static super switch this throw true try typeof var void while with yield await arguments eval host fx x y z tx ty tz rotation value name canvas ctx scene camera app THREE OpenVFX vfxTheme".split(" ")
+  );
 
-  // vfx/shapes/basic.js
+  // shapes/basic.ts
   var ring = defineShape({
     name: "ring",
     about: "A circle line. Animate radius outward and width down for a shockwave.",
@@ -10133,7 +9761,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
 }`
   });
 
-  // vfx/shapes/sky-beam.js
+  // shapes/sky-beam.ts
   var skyColumn = defineShape({
     name: "sky-column",
     about: "A straight vertical beam column descending from the sky with a hot core, vertical plasma flutes, downward surge bands and a grounded impact base.",
@@ -10376,7 +10004,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
 }`
   });
 
-  // vfx/effects/beam/sky-beam.js
+  // effects/beam/sky-beam.ts
   var UP = Math.PI / 2;
   var cooling = (p) => {
     p.glow *= (1 - p.u) * (1 - p.u);
@@ -10484,12 +10112,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       alpha: keys([0, 1], [thinU, 1], [1, 0]),
       p: {
         width: (u) => {
-          if (u < slamU)
-            return colW * (0.28 + 0.84 * ease.outExpo(u / slamU));
-          if (u < slamU + 0.08)
-            return colW * (1.12 - 0.12 * ease.out((u - slamU) / 0.08));
-          if (u < holdEndU)
-            return colW * (calm ? 1 : 1 + 0.045 * Math.sin((u - slamU) / Math.max(0.05, holdEndU - slamU) * Math.PI * 5));
+          if (u < slamU) return colW * (0.28 + 0.84 * ease.outExpo(u / slamU));
+          if (u < slamU + 0.08) return colW * (1.12 - 0.12 * ease.out((u - slamU) / 0.08));
+          if (u < holdEndU) return colW * (calm ? 1 : 1 + 0.045 * Math.sin((u - slamU) / Math.max(0.05, holdEndU - slamU) * Math.PI * 5));
           const t = Math.min(1, (u - holdEndU) / Math.max(0.02, 1 - holdEndU));
           return colW * (1 - ease.in(t));
         },
@@ -10764,7 +10389,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   });
 
-  // vfx/shapes/meteor.js
+  // shapes/meteor.ts
   var meteorTarget = defineShape({
     name: "meteor-target",
     about: "A ground warning target: an outer ring with four cardinal ticks and a filling inner ring that grows to impact.",
@@ -10924,7 +10549,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
 }`
   });
 
-  // vfx/shapes/warp.js
+  // shapes/warp.ts
   var ripple = defineShape({
     name: "ripple",
     about: "A ring that bends the picture behind it like a wave of glass. Animate radius outward and alpha down for a shockwave.",
@@ -10956,7 +10581,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
 }`
   });
 
-  // vfx/effects/cosmic/meteor.js
+  // effects/cosmic/meteor.ts
   var DURATION = 2.3;
   var UP2 = Math.PI / 2;
   var RING_ROOM = 1.2;
@@ -11481,7 +11106,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   });
 
-  // vfx/shapes/star-trails.js
+  // shapes/star-trails.ts
   var starTrailField = defineShape({
     name: "star-trail-field",
     about: "Concentric arcs of star streaks circling a centre, each with a bright star head.",
@@ -11552,7 +11177,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
 }`
   });
 
-  // vfx/effects/cosmic/star-trails.js
+  // effects/cosmic/star-trails.ts
   var DURATION2 = 6;
   var RELEASE = 0.8;
   function buildStarTrails(fx) {
@@ -11690,7 +11315,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     reduced: buildStarTrails
   });
 
-  // vfx/shapes/rock.js
+  // shapes/rock.ts
   var boulder = defineShape({
     name: "rock-boulder",
     about: "A jagged six-faceted boulder shaded across c0 (body), c1 (shadow and cracks) and c2 (lit bevel ridge).",
@@ -11749,7 +11374,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
 }`
   });
 
-  // vfx/shapes/solid.js
+  // shapes/solid.ts
   var solidRing = defineShape({
     name: "solid-ring",
     about: "A solid circle line: c0 outer half, c1 inner half. radius and width are fractions of the quad half-size; under about 1.5 pixels wide it is gone.",
@@ -11766,7 +11391,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
 }`
   });
 
-  // vfx/effects/earth/rockfall.js
+  // effects/earth/rockfall.ts
   var DURATION3 = 2;
   var BASE_GRAVITY = 15;
   var CALM_GRAVITY = 9.5;
@@ -11793,16 +11418,12 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     const smallCount = Math.max(1, Math.floor(count2 * 0.28));
     const classes = [];
     for (let i = 0; i < count2; i += 1) {
-      if (i < bigCount)
-        classes.push("big");
-      else if (i >= count2 - smallCount)
-        classes.push("small");
-      else
-        classes.push("mid");
+      if (i < bigCount) classes.push("big");
+      else if (i >= count2 - smallCount) classes.push("small");
+      else classes.push("mid");
     }
     const slots = [];
-    for (let i = 0; i < count2; i += 1)
-      slots.push(i);
+    for (let i = 0; i < count2; i += 1) slots.push(i);
     for (let i = count2 - 1; i > 0; i -= 1) {
       const j = fx.rand.int(i + 1);
       const tmp = slots[i];
@@ -12117,11 +11738,9 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       };
       const rotFn = (u) => {
         const t = u * dur;
-        if (!b.hasGroundHit || t <= b.tHit1)
-          return b.rot0 + b.omega0 * t;
+        if (!b.hasGroundHit || t <= b.tHit1) return b.rot0 + b.omega0 * t;
         const a1 = b.rot0 + b.omega0 * b.tHit1;
-        if (t <= b.tHit2)
-          return a1 + b.omega1 * (t - b.tHit1);
+        if (t <= b.tHit2) return a1 + b.omega1 * (t - b.tHit1);
         const a2 = a1 + b.omega1 * (b.tHit2 - b.tHit1);
         const dt = t - b.tHit2;
         return a2 + b.omega1 * 0.28 / 6.5 * (1 - Math.exp(-6.5 * dt));
@@ -12134,8 +11753,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
         let impactSquash = 1;
         if (b.hasGroundHit) {
           const dHit = Math.abs(t - b.tHit1);
-          if (dHit < 0.048)
-            impactSquash = 1 + 0.09 * (1 - dHit / 0.048);
+          if (dHit < 0.048) impactSquash = 1 + 0.09 * (1 - dHit / 0.048);
         }
         return quad2 * popIn * shrinkOut * impactSquash;
       };
@@ -12302,8 +11920,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
           zoom: firstHero ? 0.025 : 0
         });
         fx.sound("heavy", { at: hitTime, pitch: firstHero ? 0.72 : 0.82, volume: firstHero ? 0.9 : 0.78 });
-        if (firstHero)
-          fx.sound("explosion", { at: hitTime, pitch: 0.58, volume: 0.42 });
+        if (firstHero) fx.sound("explosion", { at: hitTime, pitch: 0.58, volume: 0.42 });
         const bounceTime = b.tStart + b.tHit2;
         if (bounceTime < DURATION3 - 0.2) {
           fx.sound("hit", { at: bounceTime, pitch: 0.95, volume: 0.35 });
@@ -12402,7 +12019,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   });
 
-  // vfx/shapes/burning-ground.js
+  // shapes/burning-ground.ts
   var scorchedGround = defineShape({
     name: "scorched-ground",
     about: "A dark scorched floor with glowing ember cracks and scattered crawling fire beds that die out one by one.",
@@ -12523,7 +12140,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
 }`
   });
 
-  // vfx/effects/fire/burning-ground.js
+  // effects/fire/burning-ground.ts
   var UP3 = Math.PI / 2;
   var PERIOD = 2;
   var RELEASE2 = 0.65;
@@ -12558,8 +12175,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
       const px = Math.cos(angle) * dist;
       const py = Math.sin(angle) * dist * 0.48;
       const bucket = groupPatches[i % GROUPS];
-      if (bucket)
-        bucket.push([px, py]);
+      if (bucket) bucket.push([px, py]);
     }
     const groundSize = R * 1.24;
     const groundParams = {
@@ -12824,7 +12440,7 @@ void main() {${(FIXED_TARGET ?? target) === "gl2" ? "" : "\n  VFX_DEPTH"}
     }
   });
 
-  // vfx/shapes/flamethrower.js
+  // shapes/flamethrower.ts
   var PERIODIC_NOISE_GLSL = `
 float ftNoise(vec2 p, vec2 per) {
   vec2 i = floor(p);
@@ -12960,13 +12576,12 @@ vec4 shape(vec2 uv) {
 }`
   });
 
-  // vfx/effects/fire/flamethrower.js
+  // effects/fire/flamethrower.ts
   var PERIOD2 = 2;
   var RELEASE3 = 0.72;
   var FLAT_SHRINK = RELEASE3 * 0.37;
   function aimAngle(target) {
-    if (!target)
-      return 0;
+    if (!target) return 0;
     const len = Math.hypot(target[0], target[1]);
     return len > 0.05 ? Math.atan2(target[1], target[0]) : 0;
   }
@@ -13048,8 +12663,7 @@ vec4 shape(vec2 uv) {
     };
     const smokeDraw = (s, pen, lt, io) => {
       const gone = flatLeft(io);
-      if (gone <= 0)
-        return;
+      if (gone <= 0) return;
       const rem = Math.max(0, Math.min(1 / 60, lt - s.t));
       for (const p of s.items) {
         const u = (p.age + rem) / p.life;
@@ -13125,8 +12739,7 @@ vec4 shape(vec2 uv) {
       if (!s.opened) {
         s.opened = true;
         const burst2 = Math.max(5, Math.round(rate * 0.15 * io.intensity * io.density));
-        for (let i = 0; i < burst2; i += 1)
-          spawn(rng.range(0, 0.06));
+        for (let i = 0; i < burst2; i += 1) spawn(rng.range(0, 0.06));
       }
       if (!io.stopped) {
         s.owed += rate * io.intensity * io.density * dt;
@@ -13161,8 +12774,7 @@ vec4 shape(vec2 uv) {
     };
     const flameDraw = (s, pen, lt, io) => {
       const gone = flatLeft(io);
-      if (gone <= 0)
-        return;
+      if (gone <= 0) return;
       const rem = Math.max(0, Math.min(1 / 60, lt - s.t));
       for (const p of s.items) {
         const u = (p.age + rem) / p.life;
@@ -13360,8 +12972,7 @@ vec4 shape(vec2 uv) {
     };
     const emberDraw = (s, pen, lt, io) => {
       const gone = flatLeft(io);
-      if (gone <= 0)
-        return;
+      if (gone <= 0) return;
       const rem = Math.max(0, Math.min(1 / 60, lt - s.t));
       for (const p of s.items) {
         const u = (p.age + rem) / p.life;
@@ -13478,7 +13089,774 @@ vec4 shape(vec2 uv) {
     }
   });
 
-  // vfx/shapes/frost-spread.js
+  // effects/fire/ember-water-flare.ts
+  var ember_water_flare_default = defineEffect({
+    id: "fire.ember-water-flare",
+    title: "Falling embers flare on water",
+    category: "fire",
+    use: "Place at the waterline below a fire for a shower of cinders that flare on contact and leave widening ripples.",
+    find: {
+      en: ["falling embers flare on water", "cinders hitting a pond", "sparks sizzling on water", "ember rain with fiery splashes", "hot coals flashing in ripples"],
+      zh: ["\u4F59\u70EC\u843D\u6C34\u65F6\u95EA\u71C3", "\u706B\u661F\u843D\u5165\u6C34\u9762", "\u70AD\u706B\u5165\u6C34\u6E85\u8D77\u706B\u82B1", "\u706B\u96E8\u843D\u6C34\u6CDB\u8D77\u6D9F\u6F2A"]
+    },
+    events: ["water.splash"],
+    timing: "once",
+    duration: 1.95,
+    center: [0, 0.95],
+    extent: 2.65,
+    extentMax: 3.65,
+    kind: "spray",
+    objects: [],
+    elemental: true,
+    params: {
+      count: { default: 8, min: 4, max: 13, about: "Number of coals falling into the water." },
+      spread: { default: 1.65, min: 0.8, max: 2.2, about: "Half-width of the shower along the surface." },
+      height: { default: 2.85, min: 1.6, max: 3.7, about: "Height of the highest cinders over the water." },
+      flight: { default: 0.56, min: 0.38, max: 0.7, about: "Seconds for a coal to accelerate down to the water." },
+      size: { default: 0.125, min: 0.075, max: 0.17, about: "Radius of the glowing tip of each cinder." },
+      flare: { default: 0.64, min: 0.36, max: 0.83, about: "Reach of the star of fire at each contact." },
+      ripple: { default: 0.94, min: 0.55, max: 1.28, about: "Outer radius of the expanding surface rings." },
+      depth: { default: 0.23, min: 0.13, max: 0.36, about: "Front to back foreshortening of the ripple ellipses." }
+    },
+    variants: {
+      bonfire: {
+        about: "A thick shower of fine orange embers strikes a wide stretch of water.",
+        colors: ["#ff7927", "#cc3925", "#ffd866"],
+        params: { count: 13, spread: 2.2, flight: 0.44, size: 0.08, ripple: 0.67 }
+      },
+      coals: {
+        about: "A few heavy coals fall slowly and throw up tall incandescent fans.",
+        params: { count: 4, size: 0.14, flare: 0.68, flight: 0.7, spread: 1.2 },
+        speed: 0.86
+      },
+      moonPool: {
+        about: "Low blue sparks skim a still pool and send long silvery rings across it.",
+        colors: ["#32bbfa", "#4850c7", "#89fff2"],
+        params: { height: 1.65, ripple: 1.28, depth: 0.16, flare: 0.37, count: 6 }
+      }
+    },
+    build(fx) {
+      const { count: count2, spread, height: height2, flight, size, flare, ripple: ripple2, depth: depth2 } = fx.p;
+      const calm = fx.reduced;
+      const soft = fx.look.edge > 0.2;
+      const heat2 = Math.sqrt(fx.intensity);
+      const n = Math.max(2, Math.round(count2 * heat2));
+      const start = fx.rand.next();
+      const shower = Array.from({ length: n }, (_, i) => {
+        const lane = (start + i * 0.618034) % 1;
+        const water2 = fx.rand.range(-1.15, 1.15) * depth2;
+        const h = height2 * fx.rand.range(0.68, 1) * (calm ? 0.36 : 1);
+        const travel = flight * (i === 0 ? 0.78 : fx.rand.range(0.84, 1));
+        const lean = fx.rand.range(-0.34, 0.34) * (calm ? 0.3 : 1);
+        return {
+          birth: i === 0 ? 0 : Math.max(0, (i / (n - 1) - 0.23) * 0.79),
+          x: (2 * lane - 1) * spread - lean,
+          y: water2 + h,
+          water: water2,
+          vx: lean / travel,
+          vy: 0,
+          gravity: 2 * h / (travel * travel),
+          weight: fx.rand.range(0.74, 1.17) * heat2,
+          phase: fx.rand.angle(),
+          hit: -1
+        };
+      });
+      const loft = height2 * (calm ? 0.36 : 1);
+      fx.field({
+        name: "embers",
+        sprite: "spark",
+        count: n * 3,
+        emit: 0.61,
+        life: [flight * 0.48, flight * 0.79],
+        from3d: { shape: "box", at: [0, loft * 0.82, 0], w: spread * 1.84, h: loft * 0.3, d: spread * (0.8 + depth2 * 2) },
+        speed: [0.08 * loft, 0.24 * loft],
+        drag: 0.55,
+        dragZ: 0.4,
+        gravity: 2 * loft / (flight * flight),
+        size: [size * 0.24, size * 0.52],
+        sizeOver: (u) => Math.min(1, u * 9) * (1 - u * u),
+        color: ["accent", "primary", "secondary"],
+        glow: 0.75
+      });
+      for (const name of ["ripples", "reflection", "embers", "flares", "spray"]) {
+        fx.sim({
+          name,
+          ...name === "ripples" || name === "reflection" ? { space: "ground" } : {},
+          init: () => shower.map((coal) => ({ ...coal })),
+          step(coals, dt, t, _rng, io) {
+            for (const c of coals) if (c.hit < 0 && t >= c.birth) {
+              const step = Math.min(dt, t - c.birth);
+              c.x += (c.vx + 0.5 * io.wind * step) * step;
+              c.vx += io.wind * step;
+              c.y += (c.vy - 0.5 * c.gravity * io.gravity * step) * step;
+              c.vy -= c.gravity * io.gravity * step;
+              if (io.floor && io.floor.y > c.water && c.y < io.floor.y) {
+                c.y = io.floor.y;
+                c.vy = Math.abs(c.vy) * io.floor.bounce;
+                c.vx *= 1 - io.floor.friction;
+              } else if (c.y <= c.water) {
+                c.y = c.water;
+                c.hit = t;
+              }
+            }
+          },
+          draw(coals, pen, t, io) {
+            const limit3 = Math.round(n * io.density);
+            const end = Math.min(1, Math.max(0, (1.86 - t) / 0.2));
+            if (!end || !limit3) return;
+            for (let i = 0; i < limit3; i++) {
+              const index = Math.round(i * (n - 1) / Math.max(1, limit3 - 1));
+              const c = coals[index];
+              const age = t - c.birth;
+              if (age < 0) return;
+              const { x, y, weight, phase: phase2 } = c;
+              const dt = c.hit < 0 ? fx.duration : t - c.hit;
+              const fire2 = flare * weight * (calm ? 0.68 : 1);
+              const tip = size * weight * Math.min(1, (age + 0.01) / 0.085) * end;
+              if (c.hit < 0 && name === "embers") {
+                const rot = Math.atan2(c.vy, c.vx);
+                const length = Math.min(0.46, Math.hypot(c.vx, c.vy) * 0.045);
+                for (let j = 3; j >= 1; j--) {
+                  const d = length * j / 3;
+                  pen.mark({
+                    x: x - d * Math.cos(rot),
+                    y: y - d * Math.sin(rot),
+                    rot,
+                    size: tip * (0.95 - 0.19 * j),
+                    aspect: 2.7,
+                    sprite: "spark",
+                    color: j === 1 ? "primary" : "secondary",
+                    glow: 0.65
+                  });
+                }
+                if (soft) pen.mark({ x, y, size: tip * 2.55, sprite: "glow", color: "accent", glow: 0.8, alpha: 0.6 });
+                pen.mark({ x, y, size: tip, rot, aspect: 1.45, sprite: "diamond", color: "accent", glow: 0.65 });
+                pen.mark({ x, y, size: tip * 0.56, sprite: "disc", color: "core", glow: 0.8 });
+              } else if (c.hit >= 0 && name === "ripples") {
+                for (let j = 0; j < 2; j++) if (dt >= j * 0.085 && dt < 0.57 - j * 0.085) {
+                  const u = (dt - j * 0.085) / (0.57 - j * 0.17);
+                  const r = ripple2 * (1 - j * 0.36) * (0.12 + 0.88 * u * (2 - u)) * (calm ? 0.72 : 1);
+                  const fade2 = end * Math.min(1, 2.4 * (1 - u));
+                  const pieces = j ? 10 : 16;
+                  for (let k = 0; k < pieces; k++) {
+                    const a = phase2 + 2 * Math.PI * k / pieces;
+                    const ca = Math.cos(a), sa = Math.sin(a);
+                    const w = (0.035 + 0.014 * Math.sin(3 * a + phase2)) * fade2 * (j ? 0.72 : 1);
+                    const ratio = depth2 * 1.6;
+                    const arc = r * Math.hypot(sa, ca * ratio) * Math.PI / pieces;
+                    pen.mark({
+                      x: x + r * ca,
+                      y: y + r * ratio * sa,
+                      sprite: "streak",
+                      rot: Math.atan2(ratio * ca, -sa),
+                      size: w,
+                      aspect: 1 + arc * 36 * fade2,
+                      color: j ? "accent" : sa < -0.45 ? "primary" : "secondary",
+                      glow: 0.48
+                    });
+                  }
+                }
+              } else if (name === "reflection" && dt < 0.38) {
+                for (let j = 0; j < 5; j++) {
+                  const wide = fire2 * (1 - dt / 0.38) * (1 - j * 0.14) * end;
+                  const dx = Math.sin(phase2 + 2.4 * j + dt * 16) * 0.18 * fire2;
+                  pen.mark({
+                    x: x + dx,
+                    y: y - (j + 0.6) * depth2 * fire2 * 0.77,
+                    size: wide * 0.085,
+                    aspect: 5.2,
+                    sprite: "streak",
+                    color: j < 2 ? "primary" : "secondary",
+                    glow: 0.6
+                  });
+                }
+              } else if (name === "flares" && dt < 0.24) {
+                const r = fire2 * end * (1 - (dt / 0.24) ** 1.6);
+                if (soft) pen.mark({ x, y, sprite: "glow", size: r * 1.8, color: "secondary", glow: 1, alpha: 0.75 });
+                pen.mark({ x, y, sprite: "star", size: r, color: "primary", glow: 0.8, rot: 0.1 * Math.sin(phase2) });
+                pen.mark({ x, y, sprite: "diamond", size: r * 0.135, aspect: 8.2, color: "accent", glow: 0.9 });
+                pen.mark({ x, y, sprite: "flare", size: r * 0.56, color: "core", glow: 1 });
+              } else if (name === "spray" && dt < 0.33) {
+                const u = dt / 0.33;
+                for (let j = 0; j < 5; j++) {
+                  const side = (j - 2) * 0.5 + 0.15 * Math.sin(phase2 + j);
+                  const high = (1.1 - 0.53 * Math.abs(side)) * (0.9 + 0.2 * Math.cos(phase2 + j * 4));
+                  const rise = fire2 * 5.5 * u * (high - u * io.gravity);
+                  if (rise >= 0) pen.mark({
+                    x: x + fire2 * side * 1.45 * u + 0.5 * io.wind * dt * dt,
+                    y: y + rise,
+                    sprite: "spark",
+                    size: fire2 * 0.16 * (1 - u * u) * end,
+                    aspect: 1 + 2.5 * (1 - u) ** 3,
+                    rot: Math.atan2(5.5 * (high - 2 * u * io.gravity), side * 1.45),
+                    color: j % 2 ? "accent" : "primary",
+                    glow: 0.85
+                  });
+                }
+              }
+            }
+          }
+        });
+      }
+      fx.sound("whoosh", { volume: 0.14, pitch: 1.35 });
+      fx.sound("hit", { at: flight * 0.78, volume: 0.18, pitch: 1.8 });
+      fx.sound("rain", { at: flight * 0.78, volume: 0.28, pitch: 1.5 });
+    }
+  });
+
+  // shapes/flame-orb.ts
+  var orbCrown = defineShape({
+    name: "flame-orb-crown",
+    about: "A round bed of fire drawn up into five uneven, curling tips.",
+    params: { height: 1, curl: 1, phase: 0, motion: 1 },
+    glsl: `float tongue(vec2 q, float root, float span, float h, float lean, float clock) {
+    float t = clamp((q.y - 0.18) / h, 0.0, 1.0);
+    float sway = sin(6.4*t-clock) + 0.36*sin(10.0*t-2.0*clock);
+    float x = root + lean*t + p_curl*t*(0.13*sway - 0.09*t);
+    float w = span*(1.0-t)*(1.0+0.27*sin(9.0*t-clock));
+    return max(abs(q.x-x)-w, max(0.18-q.y, q.y-0.18-h));
+  }
+  vec4 shape(vec2 uv) {
+    vec2 q = uv*2.85;
+    float a = p_phase;
+    float beat = 0.12*p_motion;
+    float d = length(q)-1.02;
+    d = min(d, tongue(q, -0.75, 0.34, p_height*(1.07+beat*sin(a)), -0.14, a));
+    d = min(d, tongue(q, -0.42, 0.45, p_height*(1.59+beat*sin(2.0*a+1.5)), -0.11, a+2.3));
+    d = min(d, tongue(q, 0.02, 0.57, p_height*(1.94+beat*sin(a+2.0)), 0.16, a+4.0));
+    d = min(d, tongue(q, 0.49, 0.42, p_height*(1.36+beat*cos(2.0*a)), 0.28, a+1.0));
+    d = min(d, tongue(q, 0.78, 0.31, p_height*(0.87+beat*cos(a)), 0.19, a+3.0));
+    float heat = -d + 0.08*sin(7.0*q.y-a+4.0*q.x);
+    vec3 col = mix(c2,c1,smoothstep(0.045,0.16,heat));
+    col = mix(col,c0,smoothstep(0.17,0.29,heat));
+    return vec4(inked(col,d/2.85),fillw(d/2.85,0.32));
+  }`
+  });
+  var orbMantle = defineShape({
+    name: "flame-orb-mantle",
+    about: "A spherical shell with curved streams of fire folding around the hot centre.",
+    params: { phase: 0, twist: 1 },
+    glsl: `vec4 shape(vec2 uv) {
+    vec2 q = uv*1.12;
+    float r = length(q);
+    float d = r-1.0;
+    float a = p_phase + p_twist*(3.6*r + 0.5*sin(4.0*q.y-p_phase));
+    vec2 v = vec2(q.x*cos(a)-q.y*sin(a),q.y*cos(a)+q.x*sin(a));
+    float curl = (2.0*v.x*v.y + 0.24*v.x)*0.24;
+    float heat = 1.0-r + curl + 0.05*sin(7.0*v.x-3.0*v.y);
+    vec3 col = mix(c2,c1,smoothstep(0.06,0.16,heat));
+    col = mix(col,c0,smoothstep(0.33,0.43,heat));
+    return vec4(inked(col,d/1.12),fill(d/1.12));
+  }`
+  });
+  var orbKernel = defineShape({
+    name: "flame-orb-kernel",
+    about: "An incandescent seed with a pointed lick of light on one side.",
+    params: { phase: 0 },
+    glsl: `vec4 shape(vec2 uv) {
+    vec2 q = uv*1.6;
+    float a = p_phase;
+    float y = max(q.y,0.0);
+    q.x += y*(0.28*sin(4.0*y-a)+0.15);
+    float d = length(vec2(q.x*(1.0+0.62*y),q.y*0.8))-0.86;
+    float h = smoothstep(-0.58,-0.02,d);
+    return vec4(mix(c0,c1,h),fillw(d/1.6,0.6));
+  }`
+  });
+
+  // effects/fire/flame-orb.ts
+  var flame_orb_default = defineEffect({
+    id: "fire.flame-orb",
+    title: "Flame orb",
+    category: "fire",
+    use: "Place a hovering ball of fire above the caster\u2019s hand and set a hold time or stop it when the spell is released.",
+    find: {
+      en: ["flame orb", "floating fireball", "stationary fire orb", "hovering sphere of fire", "burning orb", "held fire spell"],
+      zh: ["\u706B\u7130\u7403", "\u60AC\u6D6E\u706B\u7403", "\u9759\u6B62\u706B\u7403", "\u638C\u5FC3\u706B\u7403", "\u71C3\u70E7\u6CD5\u7403", "\u70C8\u7130\u5B9D\u73E0"]
+    },
+    events: ["spell.cast"],
+    timing: "loop",
+    duration: 2,
+    release: 0.44,
+    elemental: true,
+    kind: "flame",
+    objects: [],
+    center: [0, 0.33],
+    extent: 2.4,
+    extentMax: 3,
+    params: {
+      radius: { default: 0.68, min: 0.46, max: 0.88, about: "Radius of the floating ball of fire." },
+      height: { default: 1, min: 0.72, max: 1.21, about: "Height of the flames above the sphere." },
+      curl: { default: 1, min: 0.28, max: 1.55, about: "How far the tips of the flames bend sideways." },
+      twist: { default: 1, min: 0.35, max: 1.65, about: "How tightly the molten bands curl around the centre." },
+      heart: { default: 0.54, min: 0.32, max: 0.75, about: "Width of the hot seed relative to the sphere." },
+      embers: { default: 18, min: 6, max: 36, about: "Number of glowing embers shed per second." },
+      buoyancy: { default: 8, min: 5, max: 10, about: "Upward acceleration of the embers." }
+    },
+    variants: {
+      foxfire: { about: "A small blue spirit flame with a tall, curling crown.", colors: ["#28b6ff", "#4c43e8", "#7ffff4"], params: { radius: 0.51, height: 1.2, curl: 1.5, embers: 9 } },
+      furnace: { about: "A broad orange furnace with a large white heart and showers of sparks.", colors: ["#ff780f", "#c62411", "#ffcb36"], params: { radius: 0.85, height: 0.84, heart: 0.72, embers: 35 } },
+      witchlight: { about: "A slow green orb with tightly wound bands and few stray embers.", colors: ["#69df54", "#127455", "#deff68"], speed: 0.65, params: { twist: 1.6, heart: 0.34, embers: 6, curl: 0.47 } }
+    },
+    build(fx) {
+      const { radius, height: height2, curl, twist, heart, embers, buoyancy } = fx.p;
+      const r = radius * Math.sqrt(fx.intensity);
+      const phase2 = (u) => u * 4 * Math.PI;
+      const breath = (u) => r * (1 + 0.032 * Math.sin(phase2(u)));
+      const spin0 = fx.rand.next() * Math.PI * 2;
+      const close = { size: keys([0, 1], [0.13, 1.05], [0.61, 0.18], [0.76, 0]) };
+      const ribClose = { alpha: keys([0, 1], [0.24, 0]) };
+      fx.sprites({
+        name: "embers",
+        sprite: "spark",
+        sheet: "ember",
+        rate: embers * fx.intensity,
+        life: [0.38, 0.5],
+        flight: { from3d: { shape: "sphere", at: [0, 0, 0], r: 0.56 * r }, tilt: 0.16, dragZ: 0.9, flowZ: 0.15 },
+        dir: Math.PI / 2,
+        spread: 3.1,
+        speed: [2.9 * r, 4.1 * r],
+        gravity: -buoyancy,
+        size: [0.078, 0.125],
+        aspect: [1.25, 1.85],
+        sizeOver: keys([0, 0.36], [0.42, 1], [0.78, 0.92], [1, 0]),
+        color: materialPaint("embers"),
+        glow: 0.8,
+        close: { size: keys([0, 1], [0.32, 0]) }
+      });
+      fx.volume({
+        name: "flames",
+        size: (u) => 2.85 * breath(u),
+        close,
+        material: "fire",
+        color: "accent",
+        color2: "primary",
+        color3: "secondary",
+        glow: 0.34,
+        fallback: orbCrown,
+        thickness: 0.72,
+        density: 0.95,
+        turbulence: 0.3 + 0.22 * curl,
+        flow: 0.45 + 0.2 * height2,
+        p: { height: height2, curl, phase: phase2, motion: 1 }
+      });
+      fx.shape(orbCrown, {
+        name: "flames",
+        facing: [0.95, 0, 0.31],
+        size: (u) => 2.7 * breath(u),
+        close,
+        alpha: 0.55,
+        material: "fire",
+        color: "accent",
+        color2: "primary",
+        color3: "secondary",
+        glow: 0.22,
+        p: { height: height2, curl: -curl, phase: (u) => phase2(u) + 1.6, motion: 1 }
+      });
+      fx.volume({
+        name: "sphere",
+        size: (u) => 1.12 * breath(u),
+        close,
+        material: "fire",
+        color: "accent",
+        color2: "primary",
+        color3: "secondary",
+        glow: 0.09,
+        fallback: orbMantle,
+        thickness: 1,
+        density: 1,
+        turbulence: 0.24 + 0.2 * twist,
+        flow: 0.22,
+        p: { twist, phase: (u) => phase2(u) * 0.5 }
+      });
+      for (const band of [0, 1]) {
+        const tilt = band === 0 ? 0.62 : -0.72;
+        const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+        fx.ribbon({
+          name: "sphere",
+          segments: 24,
+          color: ["accent", "primary", "secondary"],
+          glow: 0.52,
+          taper: (s) => Math.sin(Math.PI * s) ** 0.68,
+          width: (u) => 0.22 * breath(u),
+          alpha: 0.85,
+          close: ribClose,
+          path: (s, u) => {
+            const rad = 1.02 * breath(u);
+            const a = spin0 + band * Math.PI + phase2(u) * (band === 0 ? 0.5 : -0.5) + (s - 0.5) * Math.PI * (0.95 + 0.55 * twist);
+            const y0 = (s - 0.5) * 0.85 * twist * 0.55;
+            const ring2 = Math.sqrt(Math.max(0.18, 1 - y0 * y0));
+            const px = rad * ring2 * Math.cos(a);
+            const pz = rad * ring2 * Math.sin(a);
+            const py = rad * y0;
+            return [px, py * cosT - pz * sinT, py * sinT + pz * cosT];
+          }
+        });
+      }
+      fx.shape(orbKernel, {
+        name: "heart",
+        size: (u) => heart * 1.6 * r * (1 - 0.08 * Math.sin(phase2(u))),
+        close,
+        material: "fire",
+        color: fx.recoloured("heart", true) ? "primary" : "core",
+        color2: "accent",
+        glow: 0.16,
+        p: { phase: phase2 }
+      });
+      fx.light({
+        name: "heart",
+        color: "accent",
+        pos: [0, 0],
+        radius: 2.8 * r,
+        intensity: (u) => 0.55 + 0.1 * Math.sin(phase2(u)),
+        close: { alpha: keys([0, 1], [0.6, 0]) }
+      });
+      fx.sound("fire", { loop: true });
+    }
+  });
+
+  // shapes/flak.ts
+  var flakStar = defineShape({
+    name: "flak-star",
+    about: "A razor-sharp jagged detonation star with alternating primary and secondary needle rays for an airborne flak flash.",
+    params: {
+      /** Outer reach of the longest rays, in quad uv units (kept under 0.82 so halo never clips the quad). */
+      radius: 0.78,
+      /** Number of primary needle rays around the burst. */
+      rays: 6,
+      /** Sharpness exponent of each ray: higher makes thinner needles. */
+      sharp: 2.6,
+      /** Inner core radius as a fraction of the outer radius. */
+      core: 0.24,
+      /** Asymmetric length variation across rays, 0..0.7. */
+      jitter: 0.38,
+      /** Soft outer light halo strength on glowing themes. */
+      bloom: 0.8
+    },
+    glsl: `vec4 shape(vec2 uv) {
+  float r = length(uv);
+  float turn = fract(atan(uv.y, uv.x) / 6.2831853 + PLAY);
+  float n = max(3.0, floor(p_rays + 0.5));
+  float seedTag = floor(PLAY * 97.0);
+
+  // Primary jagged needle rays.
+  float idxA = floor(turn * n);
+  float triA = 1.0 - abs(fract(turn * n) - 0.5) * 2.0;
+  float lenA = 1.0 - p_jitter * hash21(vec2(idxA, seedTag));
+  float rayA = pow(max(0.0, triA), p_sharp) * lenA;
+
+  // Offset shorter secondary spikes between the primary rays for a crisp ordnance burst silhouette.
+  float turnB = fract(turn + 0.5 / n);
+  float idxB = floor(turnB * n);
+  float triB = 1.0 - abs(fract(turnB * n) - 0.5) * 2.0;
+  float lenB = 0.68 - 0.35 * p_jitter * hash21(vec2(idxB + 19.0, seedTag));
+  float rayB = pow(max(0.0, triB), p_sharp * 1.15) * lenB;
+
+  float reach = max(p_core, mix(p_core, 1.0, max(rayA, rayB))) * p_radius;
+  float d = r - reach;
+
+  float rn = clamp(r / max(p_radius, 0.01), 0.0, 1.0);
+  vec3 col = mix(c1, c0, smoothstep(p_core * 0.45, p_core * 1.45, rn));
+  col = mix(col, c2, smoothstep(0.45, 0.92, rn));
+
+  float body = fill(d);
+  float aura = EDGE * 0.52 * p_bloom * halo(max(d, 0.0), 0.14);
+  return vec4(inked(col, d), max(body, aura));
+}`
+  });
+  var flakRing = defineShape({
+    name: "flak-ring",
+    about: "A clean thin mid-air shockwave ring drawn without ink outlines so thin lines keep their colour in flat themes.",
+    params: {
+      /** Ring radius in quad uv units. */
+      radius: 0.72,
+      /** Half-width of the ring line in quad uv units. */
+      width: 0.035,
+      /** Soft outer glow strength on glowing themes. */
+      bloom: 0.5
+    },
+    glsl: `vec4 shape(vec2 uv) {
+  float r = length(uv);
+  float d = r - p_radius;
+  float w = max(p_width, 0.001);
+  float line = stroke(d, w);
+  float aura = EDGE * 0.42 * p_bloom * halo(max(abs(d) - w, 0.0), w * 2.4 + 0.03);
+  float inside = clamp(0.5 - d / (2.0 * w), 0.0, 1.0);
+  vec3 col = mix(c0, c1, inside * 0.65);
+  return vec4(col, max(line, aura));
+}`
+  });
+
+  // effects/explosion/air-burst.ts
+  var DURATION4 = 2;
+  var RING_ROOM2 = 1.24;
+  function make4(fx, calm) {
+    const R = fx.p.size * Math.sqrt(fx.intensity);
+    const n = fx.intensity;
+    const soft = fx.look.edge > 0.2;
+    const flat = fx.look.solid > 0;
+    const P = R / Math.sqrt(fx.look.chunk);
+    const flashR = R * fx.p.flash;
+    const flashRot = fx.rand.angle();
+    fx.shape(flakStar, {
+      name: "flash",
+      dur: calm ? 0.22 : 0.12,
+      rot: flashRot,
+      size: calm ? keys([0, 0.45 * flashR], [0.28, 1.15 * flashR], [0.75, 0.78 * flashR], [1, 0]) : keys([0, 0.42 * flashR], [0.22, 1.52 * flashR], [0.68, 0.94 * flashR], [1, 0]),
+      color: "primary",
+      color2: "core",
+      color3: "accent",
+      alpha: soft ? fall(0.45, ease.out) : 1,
+      glow: 0.95,
+      p: {
+        radius: 0.78,
+        rays: calm ? 5 : 6,
+        sharp: calm ? 2.1 : 2.8,
+        core: ramp(0.32, 0.14, ease.out),
+        jitter: calm ? 0.2 : 0.4,
+        bloom: soft ? 0.85 : 0
+      }
+    });
+    if (soft && !calm) {
+      fx.shape(glow, {
+        name: "flash",
+        dur: 0.09,
+        size: ramp(0.85 * flashR, 1.35 * flashR, ease.outExpo),
+        color: "accent",
+        color2: "core",
+        alpha: fall(0.25, ease.out),
+        glow: 1,
+        p: { radius: 0.88, power: 2.2 }
+      });
+    }
+    if (fx.p.ring > 0) {
+      const waveR = fx.p.ring * (0.35 + 0.65 * R);
+      fx.shape(flakRing, {
+        name: "ring",
+        at: 0.015,
+        dur: calm ? 0.36 : soft ? 0.26 : 0.18,
+        size: soft ? waveR * RING_ROOM2 : keys([0, waveR * RING_ROOM2], [0.82, waveR * RING_ROOM2], [1, 0]),
+        color: "accent",
+        color2: "primary",
+        alpha: soft ? keys([0, 0], [0.16, calm ? 0.36 : 0.5], [1, 0]) : 1,
+        glow: soft ? 0.75 : 0.15,
+        p: {
+          radius: ramp(0.2 / RING_ROOM2, 0.82 / RING_ROOM2, ease.outCubic),
+          width: soft ? ramp(0.042 / RING_ROOM2, 0.01 / RING_ROOM2, ease.out) : ramp(0.036 / RING_ROOM2, 0.014 / RING_ROOM2, ease.out),
+          bloom: soft ? 0.55 : 0
+        }
+      });
+    }
+    if (fx.p.shrapnel > 0) {
+      const shrapSpeed = fx.p.throw * (0.45 + 0.55 * R) * (calm ? 0.48 : 1);
+      fx.sprites({
+        name: "shrapnel",
+        sprite: "spark",
+        at: 8e-3,
+        count: fx.p.shrapnel * n,
+        emit: calm ? 0.04 : 0.018,
+        life: calm ? [0.18, 0.26] : [0.13, 0.21],
+        from: { shape: "ring", r: 0.18 * R },
+        speed: [shrapSpeed * 0.74, shrapSpeed * 1.15],
+        drag: calm ? 2.4 : 1.4,
+        rot: "velocity",
+        size: [0.052 * (0.75 + 0.25 * R), 0.08 * (0.75 + 0.25 * R)],
+        aspect: calm ? [3.5, 5.5] : [5.5, 9.5],
+        sizeOver: keys([0, 0.45], [0.15, 1], [0.72, 0.78], [1, 0]),
+        alphaOver: flat ? 1 : fall(0.35),
+        color: ["core", "accent", "primary"],
+        glow: 0.95
+      });
+    }
+    const tinted = fx.recoloured("smoke");
+    const smokeN = fx.p.smoke * n;
+    const drift = fx.p.drift;
+    const wobble = drift > 0 ? { amp: (calm ? 0.05 : 0.14) * drift * R, freq: calm ? 0.42 : 0.72 } : void 0;
+    const smokeLift = -0.08 * drift;
+    const smokeScale = flat ? keys([0, 0.36], [0.06, 0.92], [0.48, 1.16], [0.74, 0.92], [0.9, 0.44], [1, 0]) : keys([0, 0.36], [0.06, 0.9], [0.48, 1.18], [0.84, 1.14], [1, 0.2]);
+    const smokeFade = flat ? 1 : keys([0, 0.2], [0.05, 1], [0.58, 0.88], [0.84, 0.48], [1, 0]);
+    fx.sprites({
+      name: "smoke",
+      sprite: "puff",
+      at: 0.018,
+      count: 7 * smokeN,
+      emit: 0.03,
+      life: [0.32, 0.54],
+      from: { shape: "disc", r: 0.16 * R },
+      speed: [0.5 * R, 1.3 * R],
+      drag: 3.6,
+      gravity: smokeLift * 0.6,
+      wobble,
+      size: [0.34 * P, 0.52 * P],
+      sizeOver: flat ? keys([0, 0.35], [0.16, 1], [0.7, 0.85], [1, 0]) : keys([0, 0.35], [0.16, 1], [0.75, 1.05], [1, 0.2]),
+      rot: [0, TAU],
+      spin: calm ? [-0.1, 0.1] : [-0.35, 0.35],
+      color: ["primary", "secondary", tinted ? "accent" : "dark"],
+      alpha: flat ? 1 : 0.88,
+      alphaOver: flat ? 1 : keys([0, 0.3], [0.12, 1], [0.65, 0.6], [1, 0]),
+      glow: 0.16
+    });
+    fx.sprites({
+      name: "smoke",
+      sprite: "puff",
+      at: 0.025,
+      count: 14 * smokeN,
+      emit: 0.045,
+      life: [1.54, 1.88],
+      from: { shape: "disc", r: 0.28 * R },
+      speed: [0.9 * R, 2.2 * R],
+      drag: 3.3,
+      gravity: smokeLift,
+      wobble,
+      size: [0.46 * P, 0.72 * P],
+      sizeOver: smokeScale,
+      rot: [0, TAU],
+      spin: calm ? [-0.14, 0.14] : [-0.42, 0.42],
+      color: tinted ? ["primary", "secondary", "accent"] : ["secondary", "dark"],
+      alpha: flat ? 1 : 0.94,
+      alphaOver: smokeFade,
+      glow: 0.08
+    });
+    fx.sprites({
+      name: "smoke",
+      sprite: "puff",
+      at: 0.04,
+      count: 7 * smokeN,
+      emit: 0.055,
+      life: [1.32, 1.76],
+      from: { shape: "ring", r: 0.34 * R },
+      speed: [0.7 * R, 1.65 * R],
+      drag: 2.8,
+      gravity: smokeLift * 1.1,
+      wobble,
+      size: [0.22 * P, 0.36 * P],
+      sizeOver: flat ? keys([0, 0.24], [0.12, 1], [0.68, 1.05], [0.88, 0.5], [1, 0]) : keys([0, 0.24], [0.12, 1], [0.7, 1.22], [1, 0.12]),
+      rot: [0, TAU],
+      spin: calm ? [-0.14, 0.14] : [-0.48, 0.48],
+      color: ["accent", "secondary", tinted ? "primary" : "dark"],
+      alpha: flat ? 1 : 0.8,
+      alphaOver: flat ? 1 : keys([0, 0], [0.09, 0.92], [0.56, 0.68], [1, 0]),
+      glow: 0.07
+    });
+    fx.sprites({
+      name: "smoke",
+      sprite: "puff",
+      at: 0.032,
+      count: 8 * smokeN,
+      emit: 0.05,
+      life: [1.46, 1.86],
+      from: { shape: "disc", r: 0.24 * R },
+      speed: [0.48 * R, 1.3 * R],
+      drag: 3.5,
+      gravity: smokeLift * 0.9,
+      wobble,
+      size: [0.35 * P, 0.56 * P],
+      sizeOver: flat ? keys([0, 0.22], [0.09, 0.95], [0.52, 1.1], [0.78, 0.85], [1, 0]) : keys([0, 0.22], [0.09, 0.95], [0.52, 1.16], [1, 0.16]),
+      rot: [0, TAU],
+      spin: calm ? [-0.12, 0.12] : [-0.35, 0.35],
+      color: tinted ? ["accent", "primary", "secondary"] : "dark",
+      each(p) {
+        if (tinted) p.rgb = [p.rgb[0] * 0.58, p.rgb[1] * 0.58, p.rgb[2] * 0.58];
+      },
+      alpha: flat ? 1 : 0.88,
+      alphaOver: smokeFade,
+      glow: 0
+    });
+    if (fx.p.fragments > 0) {
+      fx.sprites({
+        name: "fragments",
+        sprite: "shard",
+        at: 0.02,
+        count: fx.p.fragments * n,
+        emit: 0.04,
+        life: [0.48, 0.88],
+        from: { shape: "disc", r: 0.26 * R },
+        speed: calm ? [1 * R, 2 * R] : [1.8 * R, 3.7 * R],
+        drag: 1.75,
+        gravity: calm ? 2.6 : 5.6,
+        size: [0.075 * (0.8 + 0.2 * R), 0.12 * (0.8 + 0.2 * R)],
+        aspect: [1.2, 1.85],
+        rot: [0, TAU],
+        spin: calm ? [-2, 2] : [-10, 10],
+        sizeOver: flat ? keys([0, 1], [0.68, 0.85], [1, 0]) : fall(0.55),
+        alphaOver: flat ? 1 : fall(0.45),
+        color: ["accent", "primary", "secondary"],
+        glow: 0.42
+      });
+    }
+    fx.light({
+      name: "light",
+      dur: 0.26,
+      color: "primary",
+      radius: 5.5 * R,
+      intensity: calm ? keys([0, 0], [0.2, 1.1], [1, 0]) : keys([0, 2.3], [0.16, 1.2], [1, 0])
+    });
+    fx.feel(calm ? { hitstop: 40 } : { shake: 0.34 * Math.min(1.5, fx.intensity), hitstop: 45, zoom: 0.025 });
+    fx.sound("explosion", { at: 0, pitch: 1.35, volume: 0.78 });
+    fx.sound("pop", { at: 0, pitch: 0.85, volume: 0.55 });
+  }
+  var air_burst_default = defineEffect({
+    id: "explosion.air-burst",
+    title: "Air burst",
+    category: "explosion",
+    use: "A shell, flak round, timed grenade or airborne mine detonates in mid-air with a sharp star flash, straight shrapnel streaks and a hanging ball of dark smoke; play it at the burst point.",
+    find: {
+      en: ["air burst", "flak", "shrapnel", "timed grenade", "airborne mine", "anti-aircraft", "shell burst", "smoke puff", "air explosion"],
+      zh: ["\u7A7A\u7206", "\u9AD8\u5C04\u70AE", "\u9632\u7A7A\u70AE", "\u7834\u7247", "\u7A7A\u7206\u5F39", "\u7A7A\u4E2D\u7206\u70B8", "\u70DF\u56E2"]
+    },
+    events: ["explode.small"],
+    timing: "once",
+    duration: DURATION4,
+    extent: 2.7,
+    extentMax: 7.4,
+    elemental: true,
+    params: {
+      size: { default: 1, min: 0.45, max: 2.2, about: "Overall size of the air burst, its star flash and its compact hanging smoke ball." },
+      shrapnel: { default: 16, min: 0, max: 36, about: "Number of thin shrapnel streaks blasted straight out in every direction; 0 for none." },
+      throw: { default: 9.5, min: 4.5, max: 16, about: "Speed of the straight shrapnel streaks in units per second at size 1: how far they fly." },
+      smoke: { default: 1, min: 0.35, max: 2, about: "Density and fullness of the compact dark smoke ball that hangs in the air." },
+      ring: { default: 1.8, min: 0, max: 3.2, about: "Radius of the faint mid-air pressure ring in units at size 1; 0 for none." },
+      flash: { default: 1, min: 0.4, max: 1.8, about: "Size and reach of the sharp initial star flash." },
+      drift: { default: 1, min: 0, max: 2.2, about: "How much the hanging smoke ball drifts and sways in the air; 0 holds it still." },
+      fragments: { default: 10, min: 0, max: 24, about: "Number of charred shell fragments falling out beneath the cloud under gravity; 0 for none." }
+    },
+    variants: {
+      flak: {
+        about: "Heavy anti-aircraft flak: dark charcoal-amber puff with dense fast shrapnel and a crisp gold detonation star.",
+        colors: ["#ffb84d", "#5c4b51", "#ffe8a3"],
+        params: { size: 1.25, shrapnel: 24, throw: 13, smoke: 1.5, ring: 2.2 }
+      },
+      frag: {
+        about: "A fragmentation grenade pop: compact smoke ball with a dense lethal fan of long shrapnel and heavy falling shards.",
+        params: { size: 0.85, shrapnel: 32, throw: 15, smoke: 0.75, fragments: 20, ring: 1.4 }
+      },
+      smokeShell: {
+        about: "A mid-air smoke canister: thick, wide lingering cloud drifting gently with no shrapnel and a tiny ignition flash.",
+        colors: ["#9fb6cc", "#465466", "#dce8f2"],
+        params: { size: 1.5, smoke: 2, shrapnel: 0, fragments: 0, flash: 0.45, drift: 1.6, ring: 1.1 }
+      },
+      arcMine: {
+        about: "An electric airborne mine: bright cyan-violet star flash, wide pressure ring and crackling streaks with light smoke.",
+        colors: ["#4ce8ff", "#5338ff", "#f08cff"],
+        glow: 1.5,
+        params: { shrapnel: 22, flash: 1.5, ring: 2.7, smoke: 0.45, fragments: 14 }
+      },
+      poisonCloud: {
+        about: "A toxic spore burst: noxious green hanging cloud with drifting spores and no shock ring.",
+        colors: ["#98e82a", "#2e6b1e", "#e8ff78"],
+        shapes: { shard: "disc" },
+        params: { size: 1.2, smoke: 1.6, shrapnel: 8, ring: 0, drift: 1.8 }
+      }
+    },
+    build(fx) {
+      make4(fx, false);
+    },
+    reduced(fx) {
+      make4(fx, true);
+    }
+  });
+
+  // shapes/frost-spread.ts
   var frostWeb = defineShape({
     name: "frost-web",
     about: "Dendritic window-frost creeping outward over a floor (c0 frost body, c1 bright ice veins and tips, c2 deep crystal interior). Set mode 0 for the pale sheen behind the lines and mode 1 for the branching ice veins. Animate spread 0..1 to creep outward, then melt 0..1 to melt back from the edges inward.",
@@ -13617,11 +13995,11 @@ vec4 shape(vec2 uv) {
 }`
   });
 
-  // vfx/effects/ice/frost-spread.js
+  // effects/ice/frost-spread.ts
   var UP4 = Math.PI / 2;
-  var DURATION4 = 2.5;
+  var DURATION5 = 2.5;
   var MELT_END = 2.34;
-  function make4(fx, calm) {
+  function make5(fx, calm) {
     const R = fx.p.radius;
     const n = fx.intensity;
     const k = Math.sqrt(fx.intensity);
@@ -13635,24 +14013,20 @@ vec4 shape(vec2 uv) {
     const branches = Math.round(fx.p.branches);
     const spreadCurve = (u) => {
       const t = u * MELT_END;
-      if (t >= spreadTime)
-        return 1;
+      if (t >= spreadTime) return 1;
       const x = t / Math.max(0.05, spreadTime);
       return 0.35 * x + 0.65 * ease.out(x);
     };
     const meltCurve = (u) => {
       const t = u * MELT_END;
-      if (t <= meltStart)
-        return 0;
+      if (t <= meltStart) return 0;
       const x = Math.min(1, (t - meltStart) / Math.max(0.15, MELT_END - meltStart));
       return 0.45 * x + 0.55 * ease.inOut(x);
     };
     const crackleCurve = (u) => {
-      if (calm)
-        return 0;
+      if (calm) return 0;
       const t = u * MELT_END;
-      if (t >= spreadTime + 0.12)
-        return 0;
+      if (t >= spreadTime + 0.12) return 0;
       return t < spreadTime ? 0.55 + 0.45 * Math.sin(t / Math.max(0.05, spreadTime) * Math.PI) : 1 - (t - spreadTime) / 0.12;
     };
     const webSize = (u) => u >= 0.99 ? 0 : quad2;
@@ -13822,8 +14196,7 @@ vec4 shape(vec2 uv) {
       },
       radius: R * 1.7 + 1
     });
-    if (!calm)
-      fx.feel({ at: 0.02, shake: 0.06 });
+    if (!calm) fx.feel({ at: 0.02, shake: 0.06 });
     fx.sound("charge", { at: 0, pitch: 1.55, volume: 0.42 });
     fx.sound("sparkle", { at: 0.06, pitch: 1.65, volume: 0.52 });
     fx.sound("sparkle", { at: Math.min(1.2, spreadTime * 0.65), pitch: 1.4, volume: 0.38 });
@@ -13840,7 +14213,7 @@ vec4 shape(vec2 uv) {
     },
     events: ["spell.cast"],
     timing: "once",
-    duration: DURATION4,
+    duration: DURATION5,
     extent: 3.4,
     // At radius 5 with crystalSize 2 and mist rising gently at the rim, reaches ~5.9 units.
     extentMax: 6.1,
@@ -13886,14 +14259,561 @@ vec4 shape(vec2 uv) {
       }
     },
     build(fx) {
-      make4(fx, false);
+      make5(fx, false);
     },
     reduced(fx) {
-      make4(fx, true);
+      make5(fx, true);
     }
   });
 
-  // vfx/shapes/ice-shard.js
+  // shapes/ice-ice-comet-ocean-splash.ts
+  var iceCometBall = defineShape({
+    name: "ice-comet-ball",
+    about: "A rough faceted ice comet with a blazing atmospheric-entry bow shock glowing along its leading face.",
+    thin: "",
+    params: {
+      glow: 1,
+      solid: 0
+    },
+    glsl: `vec4 shape(vec2 uv) {
+  float u = clamp(U, 0.0, 1.0);
+  // Crisp entry fade-in and immediate plunge-under cutoff at impact (u = 1).
+  float rise = smoothstep(0.0, 0.1, u);
+  float plunge = (1.0 - smoothstep(0.9, 1.0, u));
+  float env = rise * plunge;
+
+  float scl = p_solid > 0.5 ? (0.28 + 0.72 * env) : 1.0;
+  vec2 p = uv / max(scl, 0.05);
+
+  // Rough craggy ice-comet boulder silhouette using angular multi-frequency facet ridges.
+  float ang = atan(p.y, p.x);
+  float r = length(p);
+  float crag = 0.45 + 0.038 * cos(ang * 4.0 + 0.4) + 0.035 * sin(ang * 5.0 - 0.8) + 0.022 * cos(ang * 7.0 + 1.3);
+  float dIce = r - crag;
+
+  // Blazing bow-shock crescent hugging the leading (+x) entry face of the plunging comet.
+  float g = clamp(p_glow, 0.35, 1.9);
+  float leadDir = smoothstep(-0.15, 0.72, p.x / max(r, 0.05));
+  float bowR = crag + 0.1 + 0.06 * g;
+  float dBow = abs(r - (crag + 0.04)) - (0.075 + 0.045 * g);
+  // Subtle crystal fracture planes across the rough ice core.
+  float facet = 0.5 + 0.5 * cos((p.x * 8.0 + p.y * 5.0) + sin(p.y * 9.0));
+
+  if (p_solid > 0.5) {
+    float cut = step(0.16, env);
+    float mIce = fill(dIce) * cut;
+    float mBow = fill(dBow) * step(0.35, leadDir) * cut;
+    float mAll = clamp(max(mIce, mBow), 0.0, 1.0);
+
+    vec3 col = mix(c1, c0, step(-0.08, p.x + 0.12 * facet));
+    col = mix(col, c2, clamp(max(mBow, step(0.65, leadDir) * smoothstep(crag * 0.55, crag, r) * mIce), 0.0, 1.0));
+    float inkD = min(dIce, dBow) * 1.25;
+    return vec4(inked(col, inkD), mAll);
+  }
+
+  float quadSafe = (1.0 - smoothstep(0.72, 0.98, abs(uv.x))) * (1.0 - smoothstep(0.72, 0.98, abs(uv.y)));
+  float aIce = (1.0 - smoothstep(-0.025, 0.055, dIce));
+  float aBow = (1.0 - smoothstep(-0.02, 0.14, dBow)) * leadDir * (0.68 + 0.28 * g);
+  float halo = exp(-pow(max(r - crag, 0.0) / max(0.18 + 0.1 * g, 0.1), 2.0)) * (0.38 + 0.38 * leadDir) * (0.55 + 0.3 * g);
+
+  vec3 col = mix(c1, c0, clamp(0.45 + 0.55 * leadDir + 0.18 * facet, 0.0, 1.0));
+  col = mix(col, c2, clamp(aBow * 0.95 + halo * 0.72, 0.0, 1.0));
+  float a = clamp((max(aIce * 0.96, aBow) + halo * 0.52) * env * quadSafe, 0.0, 0.98);
+  return vec4(col, a);
+}`
+  });
+  var oceanSplashCrown = defineShape({
+    name: "ocean-splash-crown",
+    about: "A flared scalloped crown of ocean spray rising from sea impact and collapsing back into the water.",
+    thin: "",
+    params: {
+      glow: 1,
+      solid: 0
+    },
+    glsl: `vec4 shape(vec2 uv) {
+  float u = clamp(U, 0.0, 1.0);
+  // Rapid erupting climb (0..0.28), brief dramatic hang (0.28..0.52), graceful collapse into sea (0.52..0.94).
+  float rise = smoothstep(0.0, 0.24, u);
+  float fall = (1.0 - smoothstep(0.44, 0.94, u));
+  float hEnv = pow(max(0.0, rise * fall), 0.72);
+  float clear = (1.0 - smoothstep(0.76, 0.95, u));
+
+  // Crown base rests near uv.y = -0.64; liquid splash spires climb upward and flare outward into an organic water chalice.
+  float yFromBase = (uv.y + 0.64) / max(0.2 + 0.94 * hEnv, 0.05);
+  // Smooth curved trumpet flare: narrow crater throat curving gracefully outward as spray rises.
+  float yClamped = clamp(yFromBase, 0.0, 1.3);
+  float halfW = (0.3 + 0.44 * pow(yClamped, 1.15)) * (0.55 + 0.45 * rise);
+  float xNorm = uv.x / max(halfW, 0.08);
+
+  // Organic irregular liquid splash plumes (varied height & width, smooth rounded crests \u2014 not rigid sawtooth zigzags).
+  float plumeA = cos(xNorm * 9.424778) * 0.14;
+  float plumeB = cos(xNorm * 15.70796 + 0.85) * 0.095;
+  float edgeLift = 0.08 * xNorm * xNorm;
+  float rimHeight = 0.8 + edgeLift + (plumeA + plumeB) * smoothstep(0.05, 0.72, yFromBase);
+  float topEdge = yFromBase - rimHeight;
+  // Gently curved oval bottom base so the splash crown sits seamlessly inside the circular sea shockwave ring.
+  float botEdge = -0.05 - 0.11 * clamp(1.0 - xNorm * xNorm * 1.25, 0.0, 1.0) - yFromBase;
+  float sideEdge = abs(uv.x) - halfW;
+  // Concave translucent hollow in the middle of the water chalice + vertical sheet-curtain streaks.
+  float hollow = (1.0 - smoothstep(0.06, 0.62, abs(xNorm))) * smoothstep(0.16, 0.78, yFromBase);
+  float curtain = 0.5 + 0.5 * cos(xNorm * 18.0);
+  float dCrown = max(max(topEdge, botEdge), sideEdge);
+
+  // Frothy white-blue foam lace crowning the curling upper splash rim.
+  float foamTip = smoothstep(-0.28, -0.02, topEdge) * (1.0 - smoothstep(-0.03, 0.06, topEdge));
+
+  if (p_solid > 0.5) {
+    float cut = step(0.18, clear) * step(0.16, hEnv);
+    float mCrown = fill(dCrown) * cut;
+    float mFoam = step(0.32, foamTip) * mCrown;
+    float mBase = step(yFromBase, 0.24) * mCrown;
+    vec3 col = mix(c0, c1, clamp(max(mBase, step(0.45, hollow) * 0.65), 0.0, 1.0));
+    col = mix(col, c2, mFoam);
+    float inkD = dCrown * 1.25;
+    return vec4(inked(col, inkD), mCrown);
+  }
+
+  float quadSafe = (1.0 - smoothstep(0.74, 0.98, abs(uv.x))) * (1.0 - smoothstep(0.74, 0.98, abs(uv.y)));
+  float aCrown = (1.0 - smoothstep(-0.03, 0.09, dCrown)) * (0.94 - 0.34 * hollow) * (0.86 + 0.14 * curtain);
+  float aFoam = foamTip * (0.78 + 0.25 * clamp(p_glow, 0.4, 1.8));
+  vec3 col = mix(c1, c0, clamp(smoothstep(0.04, 0.68, yFromBase) * (1.0 - 0.36 * hollow), 0.0, 1.0));
+  col = mix(col, c2, clamp(aFoam * 0.96, 0.0, 1.0));
+  float a = clamp((aCrown * 0.9 + aFoam * 0.36) * clear * quadSafe, 0.0, 0.96);
+  return vec4(col, a);
+}`
+  });
+  var oceanImpactRing = defineShape({
+    name: "ocean-impact-ring",
+    about: "Concentric ocean impact wave rings expanding outward across the sea from a comet strike.",
+    thin: "",
+    params: {
+      glow: 1,
+      solid: 0
+    },
+    glsl: `vec4 shape(vec2 uv) {
+  float u = clamp(U, 0.0, 1.0);
+  float clear = (1.0 - smoothstep(0.74, 0.96, u));
+  float expU = 1.0 - pow(1.0 - u, 2.2);
+
+  float r = length(uv);
+  float r1 = 0.2 + 0.62 * expU;
+  float r2 = 0.1 + 0.44 * expU;
+  float w1 = (p_solid > 0.5 ? 0.16 : 0.15) * (1.0 - 0.55 * u);
+  float w2 = (p_solid > 0.5 ? 0.11 : 0.1) * (1.0 - 0.55 * u);
+  float d1 = abs(r - r1) - w1 * 0.5;
+  float d2 = abs(r - r2) - w2 * 0.5;
+  float dMin = min(d1, d2);
+
+  if (p_solid > 0.5) {
+    float cut = step(0.18, clear) * step(0.065, w1);
+    float m1 = fill(d1) * cut;
+    float m2 = fill(d2) * cut;
+    float mAll = clamp(max(m1, m2), 0.0, 1.0);
+    float mCrest = fill(abs(r - (r1 + w1 * 0.15)) - w1 * 0.28) * m1;
+    vec3 col = mix(c0, c1, m1);
+    col = mix(col, c2, clamp(max(mCrest, m2 * 0.72), 0.0, 1.0));
+    float inkD = dMin * max(1.0, 0.14 / max(w1 * 0.5, 0.01));
+    return vec4(inked(col, inkD), mAll);
+  }
+
+  float quadSafe = (1.0 - smoothstep(0.72, 0.98, abs(uv.x))) * (1.0 - smoothstep(0.72, 0.98, abs(uv.y)));
+  float a1 = (1.0 - smoothstep(-0.02, 0.1, d1)) * (1.0 - 0.45 * u);
+  float a2 = (1.0 - smoothstep(-0.02, 0.09, d2)) * 0.72 * (1.0 - 0.55 * u);
+  float a = clamp(max(a1, a2) * clear * quadSafe, 0.0, 0.92);
+  vec3 col = mix(c0, c1, clamp(a1, 0.0, 1.0));
+  col = mix(col, c2, clamp((1.0 - smoothstep(-0.01, 0.06, abs(r - r1))) * (0.65 + 0.25 * clamp(p_glow, 0.4, 1.8)) + a2 * 0.5, 0.0, 1.0));
+  return vec4(col, a);
+}`
+  });
+
+  // effects/ice/ice-comet-ocean-splash.ts
+  var DURATION6 = 1.25;
+  function make6(fx, calm) {
+    const { fallSpeed, iceGlow, tailLength, cometSize, splashHeight, sprayCount, chunkCount, steamCount } = fx.p;
+    const n = fx.intensity;
+    const k = Math.sqrt(n);
+    const soft = fx.look.edge > 0.2;
+    const flat = fx.look.solid > 0;
+    const pixel = fx.look.theme.pixel > 0;
+    const chunk = fx.look.chunk;
+    const onLight = fx.look.backdrop === "light";
+    const hotFor = (part, fallback) => fx.recoloured(part, true) || onLight ? fallback : "core";
+    const impactAt = Math.min(0.58, Math.max(0.26, 0.43 / Math.max(0.55, 0.35 + 0.65 * fallSpeed)));
+    const splashDur = Math.max(0.46, 1.16 - impactAt);
+    const startX = -0.92 * k;
+    const startY = 0.88 * k;
+    const hitX = 0.16 * k;
+    const hitY = -0.44 * k;
+    const dx = hitX - startX;
+    const dy = hitY - startY;
+    const fallAngle = Math.atan2(dy, dx);
+    const len = Math.hypot(dx, dy);
+    const ux = dx / Math.max(len, 1e-3);
+    const uy = dy / Math.max(len, 1e-3);
+    const cometPos = (u) => {
+      const t = lerp(u, ease.out(u), 0.3);
+      return [lerp(startX, hitX, t), lerp(startY, hitY, t)];
+    };
+    const tailSpan = Math.min(0.96, 0.46 * tailLength);
+    const tailDur = Math.min(0.98, impactAt + 0.14 * tailLength);
+    const tailW = (flat ? 0.24 : 0.34) * cometSize * (0.72 + 0.28 * tailLength) * k;
+    const tailHot = hotFor("vapourTail", "accent");
+    const impactFrac = Math.min(0.86, impactAt / tailDur);
+    fx.ribbon({
+      name: "vapourTail",
+      dur: tailDur,
+      path: (s, u) => {
+        const timeNow = u * tailDur;
+        const rawHead = Math.min(1, timeNow / impactAt);
+        const afterImpact = Math.max(0, (timeNow - impactAt) / Math.max(0.08, tailDur - impactAt));
+        const rawTail = Math.max(0, rawHead - tailSpan * (1 - 0.45 * afterImpact));
+        const pFrac = lerp(rawTail, rawHead, s);
+        const [px, py] = cometPos(pFrac);
+        const backExt = (1 - s) * 0.24 * tailLength * k * (1 - afterImpact * 0.6);
+        return [px - ux * backExt, py - uy * backExt];
+      },
+      head: 1,
+      tail: keys([0, 0], [impactFrac, 0], [1, 1]),
+      width: keys([0, tailW * 0.5], [0.16, tailW], [impactFrac, tailW * 0.9], [0.96, 0]),
+      taper: (s) => Math.sin(Math.min(1, s) * Math.PI * 0.92) ** 0.65 * (0.2 + 0.8 * s),
+      color: flat ? "primary" : ["secondary", "primary", tailHot],
+      alpha: flat ? 1 : keys([0, 0], [0.1, 0.88], [impactFrac, 0.82], [1, 0]),
+      glow: soft ? Math.min(0.92, 0.52 + 0.24 * iceGlow) : 0,
+      segments: 18
+    });
+    const cometHalf = 0.45 * cometSize * k;
+    fx.shape(iceCometBall, {
+      name: "cometCore",
+      dur: impactAt + 0.03,
+      pos: cometPos,
+      rot: fallAngle,
+      size: [cometHalf, cometHalf],
+      color: "primary",
+      color2: "secondary",
+      color3: hotFor("cometCore", "accent"),
+      alpha: flat ? 1 : 0.98,
+      glow: soft ? Math.min(0.92, 0.45 + 0.26 * iceGlow) : 0,
+      p: { glow: iceGlow, solid: flat ? 1 : 0 }
+    });
+    fx.signal("impact", impactAt);
+    const ringW = (1.12 + 0.22 * splashHeight) * k;
+    const ringH = (0.36 + 0.1 * splashHeight) * k;
+    fx.shape(oceanImpactRing, {
+      name: "seaRing",
+      at: impactAt,
+      dur: splashDur,
+      pos: [hitX, hitY - 0.04 * k],
+      size: [ringW, ringH],
+      color: "secondary",
+      color2: "primary",
+      color3: "accent",
+      alpha: flat ? 1 : 0.92,
+      glow: soft ? Math.min(0.85, 0.42 + 0.22 * iceGlow) : 0,
+      p: { glow: iceGlow, solid: flat ? 1 : 0 }
+    });
+    const crownW = (0.76 + 0.24 * splashHeight) * k;
+    const crownH = (0.64 + 0.34 * splashHeight) * k;
+    fx.shape(oceanSplashCrown, {
+      name: "splashCrown",
+      at: impactAt,
+      dur: splashDur * 0.94,
+      pos: [hitX, hitY + crownH * 0.56],
+      size: [crownW, crownH],
+      color: "primary",
+      color2: "secondary",
+      color3: "accent",
+      alpha: flat ? 1 : 0.95,
+      glow: soft ? Math.min(0.88, 0.46 + 0.22 * iceGlow) : 0,
+      p: { glow: iceGlow, solid: flat ? 1 : 0 }
+    });
+    const dropHot = hotFor("sprayDrops", "accent");
+    const dropSize = pixel ? [0.052, 0.08] : flat ? [0.058, 0.092] : [0.068, 0.11];
+    const dropOver = flat ? keys([0, 0.5], [0.18, 1], [0.72, 0.7], [0.76, 0]) : bump(0.22);
+    const sprayLift = (0.65 + 0.45 * splashHeight) * (calm ? 0.58 : 1);
+    fx.sprites({
+      name: "sprayDrops",
+      sprite: "drop",
+      at: impactAt + 0.02,
+      count: sprayCount * n,
+      emit: 0.14,
+      life: [Math.min(0.38, splashDur * 0.55), Math.min(0.56, splashDur * 0.8)],
+      from: { shape: "box", w: crownW * 1.15, h: 0.28 * k, at: [hitX, hitY + crownH * 0.42] },
+      dir: Math.PI * 0.5,
+      spread: 1.65,
+      speed: [2.2 * sprayLift, 4.3 * sprayLift],
+      drag: 1.2,
+      gravity: calm ? 5.2 : 9.8,
+      size: dropSize,
+      aspect: pixel ? 1 : [0.72, 1.45],
+      sizeOver: dropOver,
+      alphaOver: flat ? fade(0, 0) : fall(0.45),
+      color: flat ? "accent" : [dropHot, "accent", "primary"],
+      glow: soft ? 0.84 : 0
+    });
+    if (chunkCount >= 1) {
+      const chunkHot = hotFor("iceChunks", "accent");
+      const chunkSize = pixel ? [0.054, 0.082] : flat ? [0.062, 0.098] : [0.072, 0.115];
+      const chunkOver = flat ? keys([0, 0.45], [0.2, 1], [0.72, 0.65], [0.75, 0]) : bump(0.24);
+      const wakeChunks = Math.max(2, Math.round(chunkCount * 0.4));
+      const hitChunks = Math.max(2, chunkCount - wakeChunks);
+      fx.sprites({
+        name: "iceChunks",
+        sprite: "shard",
+        at: 0.04,
+        count: wakeChunks * n,
+        emit: Math.max(0.14, impactAt * 0.72),
+        life: [0.24, 0.4],
+        from: { shape: "line", from: [startX, startY], to: [lerp(startX, hitX, 0.78), lerp(startY, hitY, 0.78)] },
+        dir: fallAngle + Math.PI,
+        spread: 1.1,
+        speed: calm ? [0.35, 0.75] : [0.65, 1.45],
+        drag: 1.8,
+        gravity: calm ? 1.8 : 3.5,
+        rot: pixel ? 0 : [0, TAU],
+        spin: calm || pixel ? 0 : [-5.5, 5.5],
+        size: chunkSize,
+        sizeOver: chunkOver,
+        alphaOver: flat ? fade(0, 0) : fall(0.42),
+        color: flat ? "accent" : [chunkHot, "primary", "accent"],
+        glow: soft ? 0.88 : 0
+      });
+      fx.sprites({
+        name: "iceChunks",
+        sprite: "shard",
+        at: impactAt + 0.02,
+        count: hitChunks * n,
+        emit: 0.12,
+        life: [Math.min(0.36, splashDur * 0.52), Math.min(0.52, splashDur * 0.76)],
+        from: { shape: "box", w: crownW * 0.8, h: 0.2 * k, at: [hitX, hitY + 0.1 * k] },
+        dir: Math.PI * 0.5,
+        spread: 1.75,
+        speed: [1.7 * sprayLift, 3.3 * sprayLift],
+        drag: 1.4,
+        gravity: calm ? 4.4 : 8.2,
+        rot: pixel ? 0 : [0, TAU],
+        spin: calm || pixel ? 0 : [-7, 7],
+        size: chunkSize,
+        sizeOver: chunkOver,
+        alphaOver: flat ? fade(0, 0) : fall(0.45),
+        color: flat ? "accent" : [chunkHot, "accent", "primary"],
+        glow: soft ? 0.88 : 0
+      });
+    }
+    if (steamCount >= 1) {
+      const themePuff = pixel ? 0.56 : soft ? 1.25 : 0.8;
+      const pScale = 0.85 * splashHeight / Math.sqrt(chunk) * themePuff * Math.sqrt(k);
+      const puffOver = flat ? keys([0, 0.35], [0.22, 1.05], [0.66, 0.88], [0.74, 0.48], [0.76, 0]) : keys([0, 0.28], [0.22, 1.15], [0.68, 1.04], [1, 0.28]);
+      const puffAlpha = flat ? fade(0, 0) : keys([0, 0], [0.15, 0.76], [0.64, 0.65], [1, 0]);
+      fx.sprites({
+        name: "impactSteam",
+        sprite: "puff",
+        at: impactAt + 0.04,
+        count: steamCount * n,
+        emit: 0.16,
+        life: [Math.min(0.38, splashDur * 0.52), Math.min(0.54, splashDur * 0.75)],
+        from: { shape: "box", w: crownW * 1.15, h: 0.26 * k, at: [hitX, hitY + 0.16 * k] },
+        dir: Math.PI * 0.5,
+        spread: 1.4,
+        speed: calm ? [0.35, 0.75] : [0.65, 1.35],
+        drag: 2,
+        gravity: calm ? -0.8 : -1.5,
+        wobble: calm ? void 0 : { amp: 0.05, freq: 2 },
+        size: [0.18 * pScale, 0.3 * pScale],
+        sizeOver: puffOver,
+        rot: pixel ? 0 : [0, TAU],
+        spin: calm || pixel ? 0 : [-1, 1],
+        alpha: flat ? 1 : 0.82,
+        alphaOver: puffAlpha,
+        color: flat ? "secondary" : ["primary", "secondary", "secondary"],
+        glow: soft ? 0.4 : 0
+      });
+    }
+    const impactU = Math.min(0.68, impactAt / 1.16);
+    fx.light({
+      name: "impactLight",
+      dur: 1.16,
+      pos: [hitX, hitY + 0.18 * k],
+      color: "primary",
+      intensity: keys(
+        [0, 0],
+        [impactU * 0.5, (calm ? 0.5 : 0.75) * (0.6 + 0.4 * iceGlow)],
+        [impactU, (calm ? 0.95 : 1.55) * (0.6 + 0.4 * iceGlow)],
+        [Math.min(0.92, impactU + 0.22), 0.55],
+        [1, 0]
+      ),
+      radius: (2.4 + 0.8 * splashHeight) * k
+    });
+    fx.feel(calm ? { at: impactAt, hitstop: 20 } : { at: impactAt, shake: 0.2, hitstop: 28, zoom: 0.025 });
+    fx.sound("whoosh", { at: 0.02, pitch: 0.72, volume: 0.56 });
+    fx.sound("explosion", { at: impactAt, pitch: 0.86, volume: 0.72 });
+    fx.sound("heavy", { at: impactAt + 0.03, pitch: 0.78, volume: 0.62 });
+  }
+  var ice_comet_ocean_splash_default = defineEffect({
+    id: "ice.ice-comet-ocean-splash",
+    title: "Ice Comet Ocean Splash",
+    category: "ice",
+    kind: "spray",
+    objects: ["cometCore"],
+    use: "A blazing rough ice comet drops through high air with a pale vapour trail and strikes a dark sea in a towering foaming crown of spray and expanding ocean rings. Place at the ocean impact point.",
+    find: {
+      en: [
+        "ice comet",
+        "ocean splash",
+        "comet impact",
+        "falling ice ball",
+        "water crown",
+        "meteor splash",
+        "hydrogen snowball",
+        "vapour trail",
+        "sea impact",
+        "frost meteor"
+      ],
+      zh: ["\u51B0\u5F57\u661F\u5165\u6D77", "\u51B0\u9668\u77F3\u6E85\u6D6A", "\u6D77\u9762\u6C34\u51A0", "\u5BD2\u51B0\u5760\u843D", "\u84B8\u6C7D\u5C3E\u8FF9", "\u51B0\u7403\u649E\u6D77"]
+    },
+    events: ["water.splash", "explode.large", "hit.heavy"],
+    timing: "once",
+    duration: DURATION6,
+    extent: 1.75,
+    center: [-0.08, 0.12],
+    // At max splashHeight 1.6, cometSize 1.45, tailLength 1.75, all layers stay comfortably inside 2.85.
+    extentMax: 2.85,
+    elemental: true,
+    params: {
+      fallSpeed: {
+        default: 1,
+        min: 0.55,
+        max: 1.85,
+        about: "How swiftly the rough ice comet plunges through the high air before striking the sea below."
+      },
+      iceGlow: {
+        default: 1,
+        min: 0.4,
+        max: 1.85,
+        about: "Brilliance of the blazing atmospheric-entry glow on the comet leading face and impact splash."
+      },
+      tailLength: {
+        default: 1,
+        min: 0.45,
+        max: 1.75,
+        about: "Length and fullness of the pale vapour trail streaming behind the falling ice ball."
+      },
+      cometSize: {
+        default: 1,
+        min: 0.6,
+        max: 1.45,
+        about: "Scale of the craggy ice comet boulder and its glowing atmospheric bow shock."
+      },
+      splashHeight: {
+        default: 1,
+        min: 0.55,
+        max: 1.6,
+        about: "Height and spread of the erupting ocean splash crown and expanding sea shockwave ring."
+      },
+      sprayCount: {
+        default: 20,
+        min: 4,
+        max: 42,
+        about: "Number of arcing ocean spray droplets flung high out of the splash crown and falling back into the sea."
+      },
+      chunkCount: {
+        default: 14,
+        min: 0,
+        max: 32,
+        about: "Number of peeling ablation frost flakes and shattered ice chunks scattered from the comet; 0 for none."
+      },
+      steamCount: {
+        default: 10,
+        min: 0,
+        max: 24,
+        about: "Number of pale vapour mist puffs rising off the sea impact crater after contact; 0 for none."
+      }
+    },
+    variants: {
+      glacialImpact: {
+        about: "Blazing cyan-white hydrogen ice comet plunging into a midnight ocean with a tall foaming crown of spray.",
+        colors: ["#63e6ff", "#1c4480", "#e8fbff"],
+        params: { iceGlow: 1.45, tailLength: 1.35, splashHeight: 1.3, sprayCount: 30 }
+      },
+      emberAblation: {
+        about: "High-friction atmospheric entry: fiery amber bow heat, long streaking vapour tail and dense flying ice shards.",
+        colors: ["#ff8a3d", "#472a4f", "#fff0a8"],
+        speed: 1.18,
+        params: { fallSpeed: 1.55, iceGlow: 1.75, tailLength: 1.6, chunkCount: 28, steamCount: 0 },
+        parts: { impactSteam: { off: true } }
+      },
+      deepSeaPlunge: {
+        about: "Slow monumental mountain-sized icefall: oversized rough core, deep teal swell and billowing crater steam.",
+        colors: ["#38d9b8", "#15394a", "#c9fff2"],
+        speed: 0.84,
+        params: { fallSpeed: 0.65, cometSize: 1.38, splashHeight: 1.45, steamCount: 22, chunkCount: 0 },
+        parts: { iceChunks: { off: true } }
+      },
+      highAirGlaze: {
+        about: "Compact brisk frost-meteor drop: slender pale silver vapour trail and a crisp small splash ring.",
+        colors: ["#b5d4f0", "#485d78", "#ffffff"],
+        params: { cometSize: 0.72, tailLength: 0.68, splashHeight: 0.7, sprayCount: 10, chunkCount: 6, steamCount: 4 }
+      },
+      iceChunkTumble: {
+        about: "Craggy pale ice chunks tumbling down without a blazing comet tail and splashing into cold dark water.",
+        colors: ["#9be3f5", "#174869", "#eefbff"],
+        speed: 0.88,
+        glow: 0.1,
+        density: 1.25,
+        params: {
+          fallSpeed: 0.72,
+          iceGlow: 0.4,
+          cometSize: 0.78,
+          splashHeight: 0.92,
+          sprayCount: 24,
+          chunkCount: 32,
+          steamCount: 0
+        },
+        parts: {
+          vapourTail: { off: true },
+          impactSteam: { off: true },
+          cometCore: { colors: ["#bcecff", "#3f84ad", "#f0fbff"], size: 0.92, brightness: 0.92 },
+          iceChunks: { colors: ["#dcf6ff", "#6cb6d9", "#ffffff"], size: 2.1 },
+          seaRing: { colors: ["#5cb7d6", "#164563", "#d9f5ff"] },
+          splashCrown: { colors: ["#7ad0eb", "#1d587a", "#e8faff"] },
+          sprayDrops: { colors: ["#b8ecfc", "#3c8ab0", "#f5fdff"] }
+        }
+      },
+      dustyYellowTrail: {
+        about: "A wide dusty ochre-yellow trail and golden pollen motes plunging into a clear blue water splash.",
+        colors: ["#dec04b", "#1d5878", "#f2e085"],
+        speed: 0.92,
+        glow: 0.08,
+        params: {
+          fallSpeed: 0.85,
+          iceGlow: 0.4,
+          tailLength: 1.7,
+          cometSize: 0.95,
+          splashHeight: 0.95,
+          sprayCount: 22,
+          chunkCount: 30,
+          steamCount: 22
+        },
+        parts: {
+          vapourTail: { colors: ["#dec04b", "#8f7224", "#f2e085"], size: 1.25 },
+          cometCore: { colors: ["#c9a838", "#80641a", "#ebd673"], size: 0.48 },
+          iceChunks: { colors: ["#e6ca53", "#9e8026", "#fae996"], size: 1.25 },
+          impactSteam: { colors: ["#dec354", "#947829", "#f0df8d"], size: 1.2 },
+          seaRing: { colors: ["#4fa8c9", "#194e6e", "#d6f4ff"] },
+          splashCrown: { colors: ["#6cc4e3", "#1f5e80", "#e6f8ff"] },
+          sprayDrops: { colors: ["#a6e2f7", "#3782a8", "#f0fbff"] }
+        }
+      }
+    },
+    source: "ice-comet-ocean-splash/odrin-hydrogen-snowball-descent",
+    build(fx) {
+      make6(fx, false);
+    },
+    reduced(fx) {
+      make6(fx, true);
+    }
+  });
+
+  // shapes/ice-shard.ts
   var iceShard = defineShape({
     name: "ice-shard",
     about: "A slim, faceted crystal dart pointing along +x with spinning bevel shading and a frosty glint.",
@@ -13960,9 +14880,9 @@ vec4 shape(vec2 uv) {
 }`
   });
 
-  // vfx/effects/ice/shard-volley.js
-  var DURATION5 = 1.1;
-  function make5(fx, calm) {
+  // effects/ice/shard-volley.ts
+  var DURATION7 = 1.1;
+  function make7(fx, calm) {
     const N = Math.max(3, Math.min(7, Math.round(fx.p.count)));
     const fanWidth = fx.p.fanWidth;
     const speed = fx.p.speed;
@@ -14068,8 +14988,7 @@ vec4 shape(vec2 uv) {
       each(p) {
         const idx = Math.min(N - 1, Math.floor(p.i / Math.max(1, p.n) * N));
         const target = byArrival[idx];
-        if (!target)
-          return;
+        if (!target) return;
         p.x += target.end[0];
         p.y += target.end[1];
       }
@@ -14116,8 +15035,7 @@ vec4 shape(vec2 uv) {
     const placeFrost = (p) => {
       const shardIdx = p.i % N;
       const s = shards[shardIdx];
-      if (!s)
-        return;
+      if (!s) return;
       const frac = (p.i + 0.5) / Math.max(1, p.n);
       const birthT = formTime + frac * frostEmit;
       const clampedT = Math.min(s.arriveAt, Math.max(s.launchAt, birthT));
@@ -14190,8 +15108,7 @@ vec4 shape(vec2 uv) {
       each(p) {
         const idx = Math.min(N - 1, Math.floor(p.i / Math.max(1, p.n) * N));
         const target = byArrival[idx];
-        if (!target)
-          return;
+        if (!target) return;
         p.x += target.end[0];
         p.y += target.end[1];
       }
@@ -14221,8 +15138,7 @@ vec4 shape(vec2 uv) {
         each(p) {
           const idx = Math.min(N - 1, Math.floor(p.i / Math.max(1, p.n) * N));
           const target = byArrival[idx];
-          if (!target)
-            return;
+          if (!target) return;
           p.x += target.end[0];
           p.y += target.end[1];
         }
@@ -14266,7 +15182,7 @@ vec4 shape(vec2 uv) {
     },
     events: ["projectile.fire", "spell.cast"],
     timing: "once",
-    duration: DURATION5,
+    duration: DURATION7,
     center: [2.1, 0],
     extent: 2.8,
     // At max reach (7.2), fanWidth (1.25) and shardSize (0.82), shards and shatter splinters stay within 6.4 units of center.
@@ -14315,14 +15231,14 @@ vec4 shape(vec2 uv) {
       }
     },
     build(fx) {
-      make5(fx, false);
+      make7(fx, false);
     },
     reduced(fx) {
-      make5(fx, true);
+      make7(fx, true);
     }
   });
 
-  // vfx/shapes/ground-slam.js
+  // shapes/ground-slam.ts
   var groundCracks = defineShape({
     name: "ground-slam-ground-cracks",
     about: "Jagged radial floor cracks with secondary fork branches and a shattered centre: glows bright c1/c0 when hot and cools to dark c2 seams as heat drops. Animate progress 0..1 to race cracks outward and width down to close.",
@@ -14446,11 +15362,11 @@ vec4 shape(vec2 uv) {
 }`
   });
 
-  // vfx/effects/impact/ground-slam.js
-  var DURATION6 = 1.05;
+  // effects/impact/ground-slam.ts
+  var DURATION8 = 1.05;
   var ROOM = 1.25;
   var REACH = 0.84;
-  function make6(fx, calm) {
+  function make8(fx, calm) {
     const R = fx.p.radius;
     const k = Math.sqrt(fx.intensity);
     const n = fx.intensity;
@@ -14497,8 +15413,7 @@ vec4 shape(vec2 uv) {
     const crackPhase = fx.rand.next();
     const baseCrackW = (pixelTheme ? 0.06 : flat ? 0.052 * Math.sqrt(chunk) : 0.048) * fx.p.crackWidth;
     const crackW = (u) => {
-      if (u >= 0.92)
-        return 0;
+      if (u >= 0.92) return 0;
       const grow = ease.outCubic(clamp01(u / 0.08));
       const shrink = u > 0.66 ? 1 - ease.in(clamp01((u - 0.66) / 0.26)) : 1;
       return baseCrackW * grow * shrink;
@@ -14722,7 +15637,7 @@ vec4 shape(vec2 uv) {
     },
     events: ["attack.heavy", "land.heavy"],
     timing: "once",
-    duration: DURATION6,
+    duration: DURATION8,
     extent: 3.1,
     center: [0, 0.25],
     // At radius 3.4 and shock 2.0 the shock ring quad reaches 3.4 * 2.0 * 1.25 = 8.5 units.
@@ -14779,14 +15694,14 @@ vec4 shape(vec2 uv) {
       }
     },
     build(fx) {
-      make6(fx, false);
+      make8(fx, false);
     },
     reduced(fx) {
-      make6(fx, true);
+      make8(fx, true);
     }
   });
 
-  // vfx/shapes/rift.js
+  // shapes/rift.ts
   var RIFT_PARAMS = {
     /** Vertical half-length of the slit in uv units (leave margin for tips and glow). */
     len: 0.82,
@@ -14931,27 +15846,23 @@ vec4 shape(vec2 uv) {
 }`
   });
 
-  // vfx/effects/portal/rift.js
+  // effects/portal/rift.ts
   var PERIOD3 = 2;
   var OPEN2 = 0.3;
   var RELEASE4 = 0.55;
   var LEN = 0.82;
   var pinchLen = (e) => {
-    if (e < 0.08)
-      return 1 + 0.03 * ease.out(e / 0.08);
-    if (e >= 0.58)
-      return 0;
+    if (e < 0.08) return 1 + 0.03 * ease.out(e / 0.08);
+    if (e >= 0.58) return 0;
     return 1.03 * (1 - ease.in(clamp01((e - 0.08) / 0.5)));
   };
   var pinchOpen = (e) => {
-    if (e < 0.12)
-      return 1 + 0.08 * ease.out(e / 0.12);
-    if (e >= 0.56)
-      return 0;
+    if (e < 0.12) return 1 + 0.08 * ease.out(e / 0.12);
+    if (e >= 0.56) return 0;
     return 1.08 * (1 - ease.in(clamp01((e - 0.12) / 0.44)));
   };
   var pinchQuad = keys([0, 1], [0.58, 1], [0.64, 0]);
-  function make7(fx, calm) {
+  function make9(fx, calm) {
     const { height: H, width: W, crackle, jaggedness: jag, rim, motes, fragments, burst: burstCount } = fx.p;
     const recess = Math.min(0.1 * W, 0.045 * H);
     const scatter2 = (calm ? 0.45 : 1) * Math.min(H * 0.5, W * 1.3);
@@ -15148,10 +16059,8 @@ vec4 shape(vec2 uv) {
       const kinkB = fx.rand.range(-1, 1) * 0.15 * H * 0.5 * Math.min(1.4, jag);
       const arcEnv = (u) => {
         const t = (u + ph) % 1;
-        if (calm)
-          return 0.55 + 0.25 * pulse(1)(t);
-        if (t > 0.32)
-          return 0;
+        if (calm) return 0.55 + 0.25 * pulse(1)(t);
+        if (t > 0.32) return 0;
         return keys([0, 0], [0.05, 1], [0.2, 0.88], [0.32, 0])(t);
       };
       fx.ribbon({
@@ -15332,14 +16241,14 @@ vec4 shape(vec2 uv) {
       }
     },
     build(fx) {
-      make7(fx, false);
+      make9(fx, false);
     },
     reduced(fx) {
-      make7(fx, true);
+      make9(fx, true);
     }
   });
 
-  // vfx/shapes/void-orb.js
+  // shapes/void-orb.ts
   var voidSphere = defineShape({
     name: "void-sphere",
     about: "A dark turbulent sphere of nothingness shading deeply into its centre, drawn without glow.",
@@ -15402,14 +16311,14 @@ vec4 shape(vec2 uv) {
 }`
   });
 
-  // vfx/effects/shadow/void-orb.js
+  // effects/shadow/void-orb.ts
   var SWELL = 0.4;
   var HOLD_END = 1;
   var COLLAPSE = 1.12;
-  var DURATION7 = 1.5;
+  var DURATION9 = 1.5;
   var ROOM2 = 1.24;
   var lum2 = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  function make8(fx, calm) {
+  function make10(fx, calm) {
     const S = fx.p.size;
     const pullR = Math.max(fx.p.pullRadius, S * 1.35);
     const kS = S / 0.9;
@@ -15499,16 +16408,14 @@ vec4 shape(vec2 uv) {
     };
     const orbThrob = (u) => {
       const t = u * COLLAPSE;
-      if (t < SWELL || t >= HOLD_END)
-        return t >= HOLD_END ? 1 : 0;
+      if (t < SWELL || t >= HOLD_END) return t >= HOLD_END ? 1 : 0;
       const h = (t - SWELL) / (HOLD_END - SWELL);
       return 0.5 + 0.5 * Math.sin(h * TAU * 2) * Math.min(1, pulseAmp);
     };
     const rimW = (u) => {
       const t = u * COLLAPSE;
       const base = flat ? 0.068 * Math.sqrt(chunk) : 0.048;
-      if (t < SWELL)
-        return base * (0.55 + 0.45 * ease.out(t / SWELL));
+      if (t < SWELL) return base * (0.55 + 0.45 * ease.out(t / SWELL));
       if (t < HOLD_END) {
         const h = (t - SWELL) / (HOLD_END - SWELL);
         return base * (1 + 0.26 * pulseAmp * (0.5 + 0.5 * Math.sin(h * TAU * 2)));
@@ -15668,7 +16575,7 @@ vec4 shape(vec2 uv) {
     },
     events: ["spell.cast", "explode.small"],
     timing: "once",
-    duration: DURATION7,
+    duration: DURATION9,
     extent: 2.6,
     extentMax: 5,
     elemental: true,
@@ -15760,14 +16667,14 @@ vec4 shape(vec2 uv) {
       }
     },
     build(fx) {
-      make8(fx, false);
+      make10(fx, false);
     },
     reduced(fx) {
-      make8(fx, true);
+      make10(fx, true);
     }
   });
 
-  // vfx/shapes/ward.js
+  // shapes/ward.ts
   var wardRing = defineShape({
     name: "ward-ring",
     about: "A protective floor circle whose geometric ward glyphs ignite one by one around the rim and extinguish in reverse order.",
@@ -15966,7 +16873,7 @@ vec4 shape(vec2 uv) {
 }`
   });
 
-  // vfx/effects/shield/ward.js
+  // effects/shield/ward.ts
   var PERIOD4 = 2;
   var RELEASE5 = 0.65;
   var OPEN3 = 0.45;
@@ -16329,7 +17236,7 @@ vec4 shape(vec2 uv) {
     }
   });
 
-  // vfx/shapes/crescent-blade.js
+  // shapes/crescent-blade.ts
   function crescentBladeExtrude(thick, sweep = 0.05, opts) {
     const s = 0.86;
     const edgeOnly = opts?.edgeOnly === true;
@@ -16416,10 +17323,10 @@ vec4 shape(vec2 uv) {
 }`
   });
 
-  // vfx/effects/slash/crescent-wave.js
-  var DURATION8 = 0.92;
+  // effects/slash/crescent-wave.ts
+  var DURATION10 = 0.92;
   var BLADE_QUAD_SCALE = 1.38;
-  function make9(fx, calm) {
+  function make11(fx, calm) {
     const n = fx.intensity;
     const size = fx.p.size;
     const range = fx.p.range;
@@ -16441,8 +17348,8 @@ vec4 shape(vec2 uv) {
     const heading = Math.atan2(dy, dx);
     const cosH = Math.cos(heading);
     const sinH = Math.sin(heading);
-    const flight = Math.min(DURATION8 - 0.3, Math.max(0.16, Math.max(dist, 0.5) / speed));
-    const shatterDur = Math.min(0.28, DURATION8 - flight - 0.06);
+    const flight = Math.min(DURATION10 - 0.3, Math.max(0.16, Math.max(dist, 0.5) / speed));
+    const shatterDur = Math.min(0.28, DURATION10 - flight - 0.06);
     const motionAt = (age) => {
       const t = Math.min(1, age / flight);
       const k = 0.18 * ease.out(t) + 0.82 * t;
@@ -16532,7 +17439,7 @@ vec4 shape(vec2 uv) {
         sprite: "puff",
         rate: dustRate,
         depthOffset: (p) => (p.r[3] - 0.5) * size * 1.25 * (0.35 + 0.65 * p.u),
-        life: [0.2, Math.min(0.36, DURATION8 - flight - 0.06)],
+        life: [0.2, Math.min(0.36, DURATION10 - flight - 0.06)],
         from: { shape: "box", w: size * 0.55, h: 0.14, at: [-size * 0.12 * cosH, -size * 0.84] },
         dir: heading + Math.PI * 0.74,
         spread: 0.56,
@@ -16598,16 +17505,13 @@ vec4 shape(vec2 uv) {
       return size * (0.86 + (growth + 0.14) * ease.out(t)) * BLADE_QUAD_SCALE;
     };
     const bladeScale = (u) => {
-      if (u < 0.08)
-        return 0.55 + 0.31 * ease.out(u / 0.08);
-      if (u <= flyShare)
-        return 0.86;
+      if (u < 0.08) return 0.55 + 0.31 * ease.out(u / 0.08);
+      if (u <= flyShare) return 0.86;
       return 0.86 * Math.max(0, 1 - (u - flyShare) / (1 - flyShare));
     };
     const bladeThick = (u) => {
       const baseT = Math.min(0.52, thick * (1 + 0.14 * (chunk - 1)));
-      if (u <= flyShare)
-        return baseT;
+      if (u <= flyShare) return baseT;
       return baseT * Math.max(0, 1 - (u - flyShare) / (1 - flyShare));
     };
     const baseThick = Math.min(0.52, thick * (1 + 0.14 * (chunk - 1)));
@@ -16791,7 +17695,7 @@ vec4 shape(vec2 uv) {
     },
     events: ["attack.slash", "projectile.fire"],
     timing: "once",
-    duration: DURATION8,
+    duration: DURATION10,
     extent: 4.1,
     extentMax: 6.4,
     elemental: true,
@@ -16834,14 +17738,14 @@ vec4 shape(vec2 uv) {
       }
     },
     build(fx) {
-      make9(fx, false);
+      make11(fx, false);
     },
     reduced(fx) {
-      make9(fx, true);
+      make11(fx, true);
     }
   });
 
-  // vfx/shapes/summon.js
+  // shapes/summon.ts
   var SUMMON_HELPERS = `
 const float SUMMON_TAU = 6.2831853;
 const float SUMMON_PI = 3.14159265;
@@ -17227,11 +18131,11 @@ vec4 shape(vec2 uv) {
 }`
   });
 
-  // vfx/effects/summon/magic-circle.js
-  var DURATION9 = 1.8;
+  // effects/summon/magic-circle.ts
+  var DURATION11 = 1.8;
   var ARRIVED = 1;
   var UP5 = Math.PI / 2;
-  function make10(fx, calm) {
+  function make12(fx, calm) {
     const R = fx.p.radius;
     const k = Math.sqrt(fx.intensity);
     const soft = fx.look.edge > 0.2;
@@ -17246,15 +18150,13 @@ vec4 shape(vec2 uv) {
     const sigilDur = 1.72;
     const circleRot = (u) => {
       const t = u * sigilDur;
-      if (spinTurns === 0)
-        return startAngle;
+      if (spinTurns === 0) return startAngle;
       const accel = t < ARRIVED ? 0.45 * ease.in(t / ARRIVED) : 0.45 + 0.55 * ease.out((t - ARRIVED) / (sigilDur - ARRIVED));
       return startAngle + spinTurns * TAU * accel;
     };
     const chargePulse = (u) => {
       const t = u * sigilDur;
-      if (t < 0.48)
-        return 0;
+      if (t < 0.48) return 0;
       if (t < ARRIVED) {
         const p = (t - 0.48) / (ARRIVED - 0.48);
         const beat = calm ? 0.5 * p : 0.35 * (0.5 - 0.5 * Math.cos(p * TAU * 2));
@@ -17264,20 +18166,16 @@ vec4 shape(vec2 uv) {
     };
     const outwardWipe = (u) => {
       const t = u * sigilDur;
-      if (t <= 1.1)
-        return 0;
+      if (t <= 1.1) return 0;
       return Math.min(1, ease.inOut((t - 1.1) / 0.58));
     };
     const drawRings = (u) => ease.outCubic(Math.min(1, u * sigilDur / 0.46));
     const poolCurve = (u) => {
-      if (!soft)
-        return 0;
+      if (!soft) return 0;
       const t = u * sigilDur;
       const peak = 0.24;
-      if (t < 0.34)
-        return 0;
-      if (t < ARRIVED)
-        return peak * ease.in((t - 0.34) / (ARRIVED - 0.34));
+      if (t < 0.34) return 0;
+      if (t < ARRIVED) return peak * ease.in((t - 0.34) / (ARRIVED - 0.34));
       return peak * Math.max(0, 1 - ease.out((t - ARRIVED) / 0.42));
     };
     fx.shape(summonRings, {
@@ -17302,8 +18200,7 @@ vec4 shape(vec2 uv) {
     });
     const drawStar = (u) => {
       const t = u * sigilDur;
-      if (t < 0.22)
-        return 0;
+      if (t < 0.22) return 0;
       return ease.out(Math.min(1, (t - 0.22) / 0.4));
     };
     fx.shape(summonStar, {
@@ -17328,8 +18225,7 @@ vec4 shape(vec2 uv) {
     });
     const drawRunes = (u) => {
       const t = u * sigilDur;
-      if (t < 0.34)
-        return 0;
+      if (t < 0.34) return 0;
       return ease.out(Math.min(1, (t - 0.34) / 0.38));
     };
     fx.shape(summonRunes, {
@@ -17511,7 +18407,7 @@ vec4 shape(vec2 uv) {
     },
     events: ["spawn", "spell.cast"],
     timing: "once",
-    duration: DURATION9,
+    duration: DURATION11,
     extent: 2.9,
     center: [0, 0.75],
     // At radius 2.5, pillarHeight 5.0, pillarWidth 1.7 and motes 64, the column and rising motes reach ~5.3 above y=0
@@ -17568,17 +18464,56 @@ vec4 shape(vec2 uv) {
       }
     },
     build(fx) {
-      make10(fx, false);
+      make12(fx, false);
     },
     reduced(fx) {
-      make10(fx, true);
+      make12(fx, true);
     }
   });
 
-  // vfx/effects/index.js
-  var EFFECTS = [sky_beam_default, meteor_default, star_trails_default, rockfall_default, burning_ground_default, flamethrower_default, frost_spread_default, shard_volley_default, ground_slam_default, rift_default, void_orb_default, ward_default, crescent_wave_default, magic_circle_default];
+  // themes/neon.ts
+  var neon = {
+    id: "neon",
+    title: "Neon",
+    about: "Soft additive light, streak sparks and smooth motion. Suits dark, glowing, arcade and sci-fi games.",
+    roles: {
+      core: "#fff6e0",
+      primary: "#3fd8ff",
+      secondary: "#7a5cff",
+      accent: "#ff4fd8",
+      dark: "#182446",
+      light: "#e8fbff",
+      good: "#58f59a",
+      bad: "#ff4d5e",
+      gold: "#ffd54a",
+      ink: "#0a0f24"
+    },
+    // Over a light background the light is drawn as colour, so the palette turns deep and saturated; the hot centre
+    // becomes the darkest part, as ink on paper.
+    onLight: {
+      core: "#123a8a",
+      primary: "#0a9fd6",
+      secondary: "#5a3df0",
+      accent: "#d4189a",
+      light: "#3f7fb0",
+      good: "#0e9a4c",
+      bad: "#dc2238",
+      gold: "#d18f00"
+    },
+    sprites: { spark: "streak", mote: "glow", puff: "smoke", shard: "diamond", flare: "star" },
+    edge: 0.9,
+    outline: 0,
+    glow: 0.8,
+    fps: 0,
+    pixel: 0,
+    chunk: 1,
+    motion: { speed: 1, snap: 0.2 },
+    sound: { pitch: 1.05, bright: 0.8 },
+    font: { family: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif', weight: 800, outline: 0.1 },
+    styles: ["neon", "synthwave", "cyberpunk", "vector", "sci-fi", "arcade", "minimal-glow"]
+  };
 
-  // vfx/elements/index.js
+  // elements/index.ts
   var fire = {
     id: "fire",
     title: "Fire",
@@ -17712,49 +18647,7 @@ vec4 shape(vec2 uv) {
   };
   var ELEMENTS = [fire, ice, lightning, water, earth, wind, poison, holy, shadow, arcane, nature, blood];
 
-  // vfx/themes/neon.js
-  var neon = {
-    id: "neon",
-    title: "Neon",
-    about: "Soft additive light, streak sparks and smooth motion. Suits dark, glowing, arcade and sci-fi games.",
-    roles: {
-      core: "#fff6e0",
-      primary: "#3fd8ff",
-      secondary: "#7a5cff",
-      accent: "#ff4fd8",
-      dark: "#182446",
-      light: "#e8fbff",
-      good: "#58f59a",
-      bad: "#ff4d5e",
-      gold: "#ffd54a",
-      ink: "#0a0f24"
-    },
-    // Over a light background the light is drawn as colour, so the palette turns deep and saturated; the hot centre
-    // becomes the darkest part, as ink on paper.
-    onLight: {
-      core: "#123a8a",
-      primary: "#0a9fd6",
-      secondary: "#5a3df0",
-      accent: "#d4189a",
-      light: "#3f7fb0",
-      good: "#0e9a4c",
-      bad: "#dc2238",
-      gold: "#d18f00"
-    },
-    sprites: { spark: "streak", mote: "glow", puff: "smoke", shard: "diamond", flare: "star" },
-    edge: 0.9,
-    outline: 0,
-    glow: 0.8,
-    fps: 0,
-    pixel: 0,
-    chunk: 1,
-    motion: { speed: 1, snap: 0.2 },
-    sound: { pitch: 1.05, bright: 0.8 },
-    font: { family: '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif', weight: 800, outline: 0.1 },
-    styles: ["neon", "synthwave", "cyberpunk", "vector", "sci-fi", "arcade", "minimal-glow"]
-  };
-
-  // vfx/hosts/lib/backdrop-probe.js
+  // hosts/lib/backdrop-probe.ts
   var WIDTH = 64;
   var HEIGHT = 40;
   var unavailable = () => null;
@@ -17773,8 +18666,7 @@ vec4 shape(vec2 uv) {
         for (let col = left; col < right; col += 1) {
           const i = (row * width + col) * 4;
           const a = data[i + 3] ?? 0;
-          if (!a)
-            continue;
+          if (!a) continue;
           total += luma(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0) * (premultiplied ? 255 : a);
           weight += a;
         }
@@ -17783,7 +18675,12 @@ vec4 shape(vec2 uv) {
     };
   }
   function through(probe, m, width = 1, height2 = 1) {
-    return (x, y, rx, ry) => probe((m.a * x + m.c * y + m.e) / width, (m.b * x + m.d * y + m.f) / height2, (Math.abs(m.a) * rx + Math.abs(m.c) * ry) / width, (Math.abs(m.b) * rx + Math.abs(m.d) * ry) / height2);
+    return (x, y, rx, ry) => probe(
+      (m.a * x + m.c * y + m.e) / width,
+      (m.b * x + m.d * y + m.f) / height2,
+      (Math.abs(m.a) * rx + Math.abs(m.c) * ry) / width,
+      (Math.abs(m.b) * rx + Math.abs(m.d) * ry) / height2
+    );
   }
   function inView(probe, view, bottomUp = false, sx = 1, sy = 1) {
     const k = bottomUp ? 1 : -1;
@@ -17837,8 +18734,7 @@ vec4 shape(vec2 uv) {
           this.ctx = canvas.getContext("2d", { willReadFrequently: cpu });
         }
         const ctx = this.ctx;
-        if (!ctx)
-          return null;
+        if (!ctx) return null;
         ctx.imageSmoothingQuality = "medium";
         ctx.clearRect(0, 0, WIDTH, HEIGHT);
         ctx.drawImage(source, 0, 0, WIDTH, HEIGHT);
@@ -17849,8 +18745,7 @@ vec4 shape(vec2 uv) {
       }
     }
     read(source) {
-      if (!source)
-        return unavailable;
+      if (!source) return unavailable;
       try {
         if (typeof ImageData !== "undefined" && source instanceof ImageData) {
           const small = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
@@ -17882,8 +18777,7 @@ vec4 shape(vec2 uv) {
           return pixelsProbe(small, WIDTH, HEIGHT, true);
         }
         const ctx = this.shrink(source, true);
-        if (!ctx)
-          return unavailable;
+        if (!ctx) return unavailable;
         return pixelsProbe(ctx.getImageData(0, 0, WIDTH, HEIGHT).data, WIDTH, HEIGHT);
       } catch {
         this.reset();
@@ -17892,7 +18786,7 @@ vec4 shape(vec2 uv) {
     }
   };
 
-  // vfx/core/glsl-mesh.js
+  // core/glsl-mesh.ts
   var SAFE_NORM = `vec3 safeNorm(vec3 v, vec3 fb) { float l = dot(v, v); return l > 1e-12 ? v * inversesqrt(l) : fb; }`;
   var meshAttributes = ["aPoint", "aSmooth", "aX", "aY", "aZ"];
   function meshVertex(target) {
@@ -17978,8 +18872,7 @@ void main() {
     data[15] = item.geometry === "cracks" ? 0 : 1;
     for (let i = 0; i < Math.min(4, item.lightCount); i++) {
       const l = frame.lights[item.firstLight + i];
-      if (!l)
-        break;
+      if (!l) break;
       const o = 16 + i * 8;
       data[o] = l.x;
       data[o + 1] = l.y;
@@ -17991,7 +18884,7 @@ void main() {
     }
   }
 
-  // vfx/render/gl2/mesh.js
+  // render/gl2/mesh.ts
   function meshBuffers(gl) {
     const buffers = /* @__PURE__ */ new Map();
     let uploaded;
@@ -17999,29 +18892,24 @@ void main() {
     const data = new Float32Array(48);
     const zero = new Float32Array(12);
     function bind(kind, instances) {
-      if (gl.isContextLost())
-        return 0;
+      if (gl.isContextLost()) return 0;
       transforms ??= gl.createBuffer();
-      if (!transforms)
-        return 0;
+      if (!transforms) return 0;
       const key = typeof kind === "string" ? kind : "silhouette";
       const vertices = meshGeometry(kind, true);
       const cached = buffers.get(key);
       if (!cached) {
         const vao = gl.createVertexArray(), points = gl.createBuffer();
         if (!vao || !points) {
-          if (vao)
-            gl.deleteVertexArray(vao);
-          if (points)
-            gl.deleteBuffer(points);
+          if (vao) gl.deleteVertexArray(vao);
+          if (points) gl.deleteBuffer(points);
           return 0;
         }
         buffers.set(key, { vao, points });
         gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, points);
         gl.bufferData(gl.ARRAY_BUFFER, vertices, key === "silhouette" ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
-        if (key === "silhouette")
-          uploaded = vertices;
+        if (key === "silhouette") uploaded = vertices;
         for (let i = 0; i < 2; i++) {
           gl.enableVertexAttribArray(i);
           gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12);
@@ -18047,15 +18935,13 @@ void main() {
     return {
       draw(frame, item, location) {
         const count2 = bind(item.geometry, item.instances);
-        if (!count2)
-          return;
+        if (!count2) return;
         meshUniforms(frame, item, data);
         gl.uniform4fv(location, data);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, count2, item.count);
       },
       prime() {
-        if (!bind("shards", zero))
-          return;
+        if (!bind("shards", zero)) return;
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1);
       },
       dispose() {
@@ -18064,15 +18950,14 @@ void main() {
           gl.deleteBuffer(points);
         }
         buffers.clear();
-        if (transforms)
-          gl.deleteBuffer(transforms);
+        if (transforms) gl.deleteBuffer(transforms);
         transforms = null;
         uploaded = void 0;
       }
     };
   }
 
-  // vfx/core/sheet-uniforms.js
+  // core/sheet-uniforms.ts
   var SHEET_FLOATS = (5 + 2 * MAX_SHEET_LIGHTS) * 4;
   var NO_PANEL = { sheetLightLimit: 0 };
   function asSheet(pic) {
@@ -18081,13 +18966,11 @@ void main() {
   function sheetUniforms(out, pic, lights, frame) {
     out.fill(0);
     const sheet = asSheet(pic);
-    if (!sheet)
-      return null;
+    if (!sheet) return null;
     out[0] = sheet.columns;
     out[1] = sheet.rows;
     out[2] = sheet.loop ? sheet.frames : -sheet.frames;
-    if (!sheet.matter)
-      return null;
+    if (!sheet.matter) return null;
     out[3] = 1;
     const { secondary, primary, accent, core } = sheet.palette;
     out.set(secondary, 4);
@@ -18101,15 +18984,11 @@ void main() {
     let i = 20;
     for (let j = 0; j < lights.length + (scene?.length ?? 0); j++) {
       const l = j < lights.length ? lights[j] : scene[j - lights.length];
-      if (reducedLights.has(l) || !(l.radius > 0 && l.intensity > 0))
-        continue;
+      if (reducedLights.has(l) || !(l.radius > 0 && l.intensity > 0)) continue;
       if (i === end) {
         let slot = 20;
-        for (let k = 28; k < end; k += 8)
-          if (out[k + 7] <= out[slot + 7])
-            slot = k;
-        if (Math.fround(l.intensity) <= out[slot + 7])
-          continue;
+        for (let k = 28; k < end; k += 8) if (out[k + 7] <= out[slot + 7]) slot = k;
+        if (Math.fround(l.intensity) <= out[slot + 7]) continue;
         out.copyWithin(slot, slot + 8, end);
         i -= 8;
       }
@@ -18126,7 +19005,7 @@ void main() {
     return i > 20 && panel ? panel : null;
   }
 
-  // vfx/render/gl2/renderer.js
+  // render/gl2/renderer.ts
   var LIGHT_PROGRAMS = 4;
   var LIGHT_LEVELS = 6;
   var LIGHT_GAIN = 3;
@@ -18151,19 +19030,14 @@ void main() {
   }
   function recipe(use) {
     if (use.kind === "shape" && use.shape) {
-      if (use.shape.warp)
-        return [quadVertex("gl2"), warpFragment(use.shape), NO_ATTRIBS];
+      if (use.shape.warp) return [quadVertex("gl2"), warpFragment(use.shape), NO_ATTRIBS];
       return [quadVertex("gl2"), withDefine(shapeFragment("gl2", use.shape), blendDefine(use.blend)), NO_ATTRIBS];
     }
     const d = blendDefine(use.blend);
-    if (use.kind === "mesh")
-      return [meshVertex("gl2"), withDefine(meshFragment("gl2"), d), meshAttributes];
-    if (use.kind === "ribbon")
-      return [ribbonVertex("gl2"), withDefine(ribbonFragment("gl2"), d), RIBBON_ATTRIBS];
-    if (use.kind === "text")
-      return [quadVertex("gl2"), withDefine(textFragment("gl2"), d), NO_ATTRIBS];
-    if (use.kind === "field")
-      return [fieldVertex("gl2", false, use.spatial), withDefine(marksFragment("gl2"), d), NO_ATTRIBS];
+    if (use.kind === "mesh") return [meshVertex("gl2"), withDefine(meshFragment("gl2"), d), meshAttributes];
+    if (use.kind === "ribbon") return [ribbonVertex("gl2"), withDefine(ribbonFragment("gl2"), d), RIBBON_ATTRIBS];
+    if (use.kind === "text") return [quadVertex("gl2"), withDefine(textFragment("gl2"), d), NO_ATTRIBS];
+    if (use.kind === "field") return [fieldVertex("gl2", false, use.spatial), withDefine(marksFragment("gl2"), d), NO_ATTRIBS];
     return [marksVertex("gl2"), withDefine(marksFragment("gl2"), d), MARK_ATTRIBS];
   }
   var now = () => typeof performance === "object" ? performance.now() : Date.now();
@@ -18184,16 +19058,11 @@ void main() {
     try {
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, opts.flip ?? false);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, opts.premul ?? false);
-      if (buffer)
-        gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
-      if (rowLength)
-        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-      if (skipRows)
-        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-      if (skipPixels)
-        gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
-      if (typeof alignment === "number" && alignment !== 4)
-        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      if (buffer) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+      if (rowLength) gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+      if (skipRows) gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      if (skipPixels) gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+      if (typeof alignment === "number" && alignment !== 4) gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       if (typeof conversion === "number" && conversion !== targetConversion) {
         gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, targetConversion);
       }
@@ -18201,16 +19070,11 @@ void main() {
     } finally {
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premul);
-      if (buffer)
-        gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer);
-      if (rowLength)
-        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, rowLength);
-      if (skipRows)
-        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, skipRows);
-      if (skipPixels)
-        gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, skipPixels);
-      if (typeof alignment === "number" && alignment !== 4)
-        gl.pixelStorei(gl.UNPACK_ALIGNMENT, alignment);
+      if (buffer) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer);
+      if (rowLength) gl.pixelStorei(gl.UNPACK_ROW_LENGTH, rowLength);
+      if (skipRows) gl.pixelStorei(gl.UNPACK_SKIP_ROWS, skipRows);
+      if (skipPixels) gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, skipPixels);
+      if (typeof alignment === "number" && alignment !== 4) gl.pixelStorei(gl.UNPACK_ALIGNMENT, alignment);
       if (typeof conversion === "number" && conversion !== targetConversion) {
         gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, conversion);
       }
@@ -18224,8 +19088,7 @@ void main() {
     let disposed = false;
     const compileShader = (type, source) => {
       const shader = gl.createShader(type);
-      if (!shader)
-        return null;
+      if (!shader) return null;
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       return shader;
@@ -18243,12 +19106,9 @@ void main() {
       return { program, v, f };
     };
     const deletePending = (p) => {
-      if (p.v)
-        gl.deleteShader(p.v);
-      if (p.f)
-        gl.deleteShader(p.f);
-      if (p.program)
-        gl.deleteProgram(p.program);
+      if (p.v) gl.deleteShader(p.v);
+      if (p.f) gl.deleteShader(p.f);
+      if (p.program) gl.deleteProgram(p.program);
     };
     const begin = (key, use) => {
       const [vs, fs, attribs] = recipe(use);
@@ -18274,29 +19134,22 @@ void main() {
           };
         } else if (!gl.isContextLost()) {
           const stage = !gl.getShaderParameter(p.v, gl.COMPILE_STATUS) ? p.v : !gl.getShaderParameter(p.f, gl.COMPILE_STATUS) ? p.f : null;
-          if (stage)
-            console.error(`OpenVFX: shader "${p.key}" failed to compile:
+          if (stage) console.error(`OpenVFX: shader "${p.key}" failed to compile:
 ${gl.getShaderInfoLog(stage) ?? ""}`);
-          else
-            console.error(`OpenVFX: program "${p.key}" failed to link:
+          else console.error(`OpenVFX: program "${p.key}" failed to link:
 ${gl.getProgramInfoLog(p.program) ?? ""}`);
         }
       }
-      if (p.v)
-        gl.deleteShader(p.v);
-      if (p.f)
-        gl.deleteShader(p.f);
-      if (!result && p.program)
-        gl.deleteProgram(p.program);
-      if (result || !gl.isContextLost())
-        programs.set(p.key, result);
+      if (p.v) gl.deleteShader(p.v);
+      if (p.f) gl.deleteShader(p.f);
+      if (!result && p.program) gl.deleteProgram(p.program);
+      if (result || !gl.isContextLost()) programs.set(p.key, result);
       return result;
     };
     const compile = (use) => {
       const key = programKey(use);
       const cached = programs.get(key);
-      if (cached !== void 0)
-        return cached;
+      if (cached !== void 0) return cached;
       return finish(pending2.get(key) ?? begin(key, use));
     };
     let meshes;
@@ -18329,26 +19182,20 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
           }
           for (let i = 0; i < mine.length; i += 1) {
             const p = mine[i];
-            if (!p)
-              continue;
+            if (!p) continue;
             const taken = pending2.get(p.key) !== p;
-            if (!taken && parallel && p.program && !gl.getProgramParameter(p.program, COMPLETION_STATUS))
-              continue;
+            if (!taken && parallel && p.program && !gl.getProgramParameter(p.program, COMPLETION_STATUS)) continue;
             const result = taken ? programs.get(p.key) : finish(p);
             if (result) {
               report.built += 1;
-              if (!result.drawn)
-                unprimed.push({ use: p.use, program: result });
-            } else
-              report.failed.push(p.key);
+              if (!result.drawn) unprimed.push({ use: p.use, program: result });
+            } else report.failed.push(p.key);
             mine.splice(i, 1);
             i -= 1;
           }
           for (const key of shared) {
-            if (pending2.has(key))
-              continue;
-            if (!programs.get(key))
-              report.failed.push(key);
+            if (pending2.has(key)) continue;
+            if (!programs.get(key)) report.failed.push(key);
             shared.delete(key);
           }
           const until = now() + WARM_SLICE;
@@ -18369,13 +19216,11 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
               break;
             }
             const key = programKey(next.value);
-            if (asked.has(key))
-              continue;
+            if (asked.has(key)) continue;
             asked.add(key);
             report.asked += 1;
             if (programs.has(key)) {
-              if (!programs.get(key))
-                report.failed.push(key);
+              if (!programs.get(key)) report.failed.push(key);
               continue;
             }
             if (pending2.has(key)) {
@@ -18383,13 +19228,10 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
               continue;
             }
             mine.push(begin(key, next.value));
-            if (!parallel)
-              break;
+            if (!parallel) break;
           }
-          if (listed && mine.length === 0 && shared.size === 0)
-            done();
-          else
-            setTimeout(step, parallel && (listed || pending2.size >= limit3) ? WARM_POLL : 0);
+          if (listed && mine.length === 0 && shared.size === 0) done();
+          else setTimeout(step, parallel && (listed || pending2.size >= limit3) ? WARM_POLL : 0);
         };
         setTimeout(step, 0);
       });
@@ -18432,8 +19274,7 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
       }
       const canvas = textCanvas;
       const ctx = textCtx;
-      if (!ctx)
-        return null;
+      if (!ctx) return null;
       const font = `${item.weight} ${TEXT_PX}px ${item.family}`;
       ctx.font = font;
       const pad = Math.ceil(TEXT_PX * (0.2 + item.outline));
@@ -18457,8 +19298,7 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
       ctx.fillStyle = "#fff";
       ctx.fillText(item.text, tw / 2, th / 2);
       const texture = gl.createTexture();
-      if (!texture)
-        return null;
+      if (!texture) return null;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       withUnpack(gl, { flip: false, premul: false }, () => {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
@@ -18480,8 +19320,7 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
     const refused = /* @__PURE__ */ new WeakSet();
     const pictureTexture = (picture) => {
       const image = picture.image;
-      if (typeof image !== "object" || image === null || refused.has(image))
-        return null;
+      if (typeof image !== "object" || image === null || refused.has(image)) return null;
       const hit = pictures.get(image);
       if (hit) {
         pictures.delete(image);
@@ -18490,8 +19329,7 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
       }
       const size = pictureSize(image);
       const texture = size ? gl.createTexture() : null;
-      if (!size || !texture)
-        return null;
+      if (!size || !texture) return null;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       let ok = true;
       try {
@@ -18569,23 +19407,18 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, path.samples, path.particles * path.takes, 0, gl.RGBA, gl.UNSIGNED_BYTE, path.bytes);
         });
         paths.set(path, texture);
-      } else
-        gl.bindTexture(gl.TEXTURE_2D, texture);
+      } else gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.activeTexture(gl.TEXTURE0);
     };
     const useExtras = (p, item, o, warp) => {
       const clip = item.clip ?? null;
       const mask = clip?.mask ? pictureTexture(clip.mask) : null;
-      if (clip?.mask && !mask)
-        return false;
+      if (clip?.mask && !mask) return false;
       const blend = warp ? 0 : blendOf(item);
       if (blend !== blendNow) {
-        if (blend === 1)
-          gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        else if (blend === 2)
-          gl.blendFuncSeparate(gl.ONE_MINUS_DST_COLOR, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        else
-          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        if (blend === 1) gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        else if (blend === 2) gl.blendFuncSeparate(gl.ONE_MINUS_DST_COLOR, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         blendNow = blend;
       }
       if (p.clip !== clip || clip !== null && p.clipPass !== pass) {
@@ -18603,14 +19436,12 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
       }
       if (clip && item.kind === "shape" && item.screen) {
         screenToPlane(o.viewProj, item.pos[2], planeValues);
-        if (p.uClipM === void 0)
-          p.uClipM = loc(p, "uClipM");
+        if (p.uClipM === void 0) p.uClipM = loc(p, "uClipM");
         gl.uniformMatrix3fv(p.uClipM, false, planeValues);
       }
       if (mask) {
         if (!p.maskUnit) {
-          if (p.uClipMask === void 0)
-            p.uClipMask = loc(p, "uClipMask");
+          if (p.uClipMask === void 0) p.uClipMask = loc(p, "uClipMask");
           gl.uniform1i(p.uClipMask, 1);
           p.maskUnit = true;
         }
@@ -18623,8 +19454,7 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
     const useProgram = (p, frame, o, art) => {
       gl.useProgram(p.program);
       if (p.pass !== pass) {
-        if (p.uViewProj === void 0)
-          p.uViewProj = loc(p, "uViewProj");
+        if (p.uViewProj === void 0) p.uViewProj = loc(p, "uViewProj");
         gl.uniformMatrix4fv(p.uViewProj, false, o.viewProj);
         p.pass = pass;
       }
@@ -18637,8 +19467,7 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
         s[1] = y;
         s[2] = z;
         s[3] = o.height;
-        if (p.uStyle === void 0)
-          p.uStyle = loc(p, "uStyle");
+        if (p.uStyle === void 0) p.uStyle = loc(p, "uStyle");
         gl.uniform4f(p.uStyle, x, y, z, o.height);
       }
       const ink = art ? art.ink : frame.ink;
@@ -18647,16 +19476,14 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
         k[0] = ink[0];
         k[1] = ink[1];
         k[2] = ink[2];
-        if (p.uInk === void 0)
-          p.uInk = loc(p, "uInk");
+        if (p.uInk === void 0) p.uInk = loc(p, "uInk");
         gl.uniform4f(p.uInk, ink[0], ink[1], ink[2], 1);
       }
       const l = p.light;
       if (l[0] !== lightPass || l[1] !== lightGain) {
         l[0] = lightPass;
         l[1] = lightGain;
-        if (p.uLight === void 0)
-          p.uLight = loc(p, "uLight");
+        if (p.uLight === void 0) p.uLight = loc(p, "uLight");
         gl.uniform4f(p.uLight, lightPass, lightGain, 0, 0);
       }
     };
@@ -18669,14 +19496,11 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
     };
     const drawShape = (item, frame, o) => {
       const warp = item.def.warp === true;
-      if (warp && (!o.scene || lightPass === 2))
-        return;
+      if (warp && (!o.scene || lightPass === 2)) return;
       const p = compile({ kind: "shape", shape: item.def, blend: item.blend });
-      if (!p)
-        return;
+      if (!p) return;
       useProgram(p, frame, o, item.art);
-      if (!useExtras(p, item, o, warp))
-        return;
+      if (!useExtras(p, item, o, warp)) return;
       if (p.uPos === void 0) {
         p.uPos = loc(p, "uPos");
         p.uU = loc(p, "uU");
@@ -18741,11 +19565,9 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
     const drawText = (item, frame, o) => {
       const tex = textTexture(item);
       const p = compile({ kind: "text", blend: item.blend });
-      if (!tex || !p)
-        return;
+      if (!tex || !p) return;
       useProgram(p, frame, o, item.art);
-      if (!useExtras(p, item, o, false))
-        return;
+      if (!useExtras(p, item, o, false)) return;
       if (p.uPos === void 0) {
         p.uPos = loc(p, "uPos");
         p.uU = loc(p, "uU");
@@ -18768,30 +19590,24 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
     };
     const prime = (marks, verts) => {
       let next = unprimed.shift();
-      while (next && next.program.drawn)
-        next = unprimed.shift();
-      if (!next)
-        return;
+      while (next && next.program.drawn) next = unprimed.shift();
+      if (!next) return;
       const { use, program: p } = next;
       p.drawn = true;
       gl.useProgram(p.program);
       const warp = use.kind === "shape" && use.shape?.warp === true;
       const blend = warp ? 0 : use.blend === "multiply" ? 1 : use.blend === "screen" ? 2 : 0;
-      if (blend === 1)
-        gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      else if (blend === 2)
-        gl.blendFuncSeparate(gl.ONE_MINUS_DST_COLOR, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (blend === 1) gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      else if (blend === 2) gl.blendFuncSeparate(gl.ONE_MINUS_DST_COLOR, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       if (use.kind === "field") {
         gl.bindVertexArray(quadVao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, 1);
       } else if (use.kind === "marks") {
         gl.bindVertexArray(marksVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, marksBuffer);
-        if (marks < 1)
-          gl.bufferData(gl.ARRAY_BUFFER, zeros, gl.DYNAMIC_DRAW, 0, MARK_FLOATS);
+        if (marks < 1) gl.bufferData(gl.ARRAY_BUFFER, zeros, gl.DYNAMIC_DRAW, 0, MARK_FLOATS);
         if (lastMarksFirst !== 0) {
-          for (let i = 0; i < 5; i += 1)
-            gl.vertexAttribPointer(i, 4, gl.FLOAT, false, MARK_FLOATS * 4, i * 16);
+          for (let i = 0; i < 5; i += 1) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, MARK_FLOATS * 4, i * 16);
           lastMarksFirst = 0;
         }
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, 1);
@@ -18811,8 +19627,7 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
         gl.bindVertexArray(quadVao);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       }
-      if (blend !== 0)
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (blend !== 0) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     };
     let light;
     let lit = false;
@@ -18830,13 +19645,10 @@ ${gl.getProgramInfoLog(p.program) ?? ""}`);
         console.warn(`OpenVFX: the light path is off, one of its programs did not build:
 ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       }
-      if (p.v)
-        gl.deleteShader(p.v);
-      if (p.f)
-        gl.deleteShader(p.f);
+      if (p.v) gl.deleteShader(p.v);
+      if (p.f) gl.deleteShader(p.f);
       if (!p.program || !ok) {
-        if (p.program)
-          gl.deleteProgram(p.program);
+        if (p.program) gl.deleteProgram(p.program);
         return null;
       }
       return {
@@ -18853,31 +19665,22 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       const built = items.map(finishLightProgram);
       const [bright, down, up2, out] = built;
       if (!bright || !down || !up2 || !out) {
-        for (const p of built)
-          if (p)
-            gl.deleteProgram(p.program);
+        for (const p of built) if (p) gl.deleteProgram(p.program);
         return gl.isContextLost() ? null : light = null;
       }
       return light = { bright, down, up: up2, out, vao: gl.createVertexArray(), layer: null, chain: [], drawn: false };
     };
     const lightOf2 = () => {
-      if (light !== void 0)
-        return light;
-      if (gl.isContextLost())
-        return null;
-      if (pendingLight)
-        return finalizeLight(pendingLight);
-      if (!canFloatTarget())
-        return light = null;
+      if (light !== void 0) return light;
+      if (gl.isContextLost()) return null;
+      if (pendingLight) return finalizeLight(pendingLight);
+      if (!canFloatTarget()) return light = null;
       return finalizeLight(beginLightPrograms());
     };
     const warmHdr = () => {
-      if (disposed)
-        return Promise.resolve(false);
-      if (light !== void 0)
-        return Promise.resolve(light !== null);
-      if (lightWarmPromise)
-        return lightWarmPromise;
+      if (disposed) return Promise.resolve(false);
+      if (light !== void 0) return Promise.resolve(light !== null);
+      if (lightWarmPromise) return lightWarmPromise;
       lightWarmPromise = new Promise((resolve) => {
         const done = (ok) => {
           lightWarmPromise = null;
@@ -18939,18 +19742,14 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
         setLinearClamp(gl);
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE)
-          return { fbo, texture, width, height: height2 };
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) return { fbo, texture, width, height: height2 };
       }
-      if (texture)
-        gl.deleteTexture(texture);
-      if (fbo)
-        gl.deleteFramebuffer(fbo);
+      if (texture) gl.deleteTexture(texture);
+      if (fbo) gl.deleteFramebuffer(fbo);
       return null;
     };
     const fitTargets = (l, width, height2) => {
-      if (l.layer && l.layer.width === width && l.layer.height === height2)
-        return true;
+      if (l.layer && l.layer.width === width && l.layer.height === height2) return true;
       freeTargets(l);
       l.layer = lightTarget(width, height2);
       for (let i = 0, w = width, h = height2; l.layer && i < LIGHT_LEVELS; i += 1) {
@@ -18962,11 +19761,9 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
           break;
         }
         l.chain.push(t);
-        if (Math.min(w, h) <= 2)
-          break;
+        if (Math.min(w, h) <= 2) break;
       }
-      if (l.layer)
-        return true;
+      if (l.layer) return true;
       if (!gl.isContextLost()) {
         console.warn("OpenVFX: the light path is off, this context would not draw to a half-float target.");
         disposeLight();
@@ -18975,19 +19772,15 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       return false;
     };
     const disposeLight = () => {
-      if (!light)
-        return;
+      if (!light) return;
       freeTargets(light);
-      for (const p of [light.bright, light.down, light.up, light.out])
-        gl.deleteProgram(p.program);
+      for (const p of [light.bright, light.down, light.up, light.out]) gl.deleteProgram(p.program);
       gl.deleteVertexArray(light.vao);
     };
     const hasLight = (frame) => {
       for (const item of frame.items) {
-        if (blendOf(item) !== 0 || item.kind === "text")
-          continue;
-        if (item.kind !== "shape" || !item.screen && item.def.warp !== true)
-          return true;
+        if (blendOf(item) !== 0 || item.kind === "text") continue;
+        if (item.kind !== "shape" || !item.screen && item.def.warp !== true) return true;
       }
       return false;
     };
@@ -19013,16 +19806,14 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
         for (let i = 1; i < chain.length; i += 1) {
           const a = chain[i - 1];
           const b = chain[i];
-          if (a && b)
-            run(l.down, b, a, 0, 0);
+          if (a && b) run(l.down, b, a, 0, 0);
         }
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
         for (let i = chain.length - 1; i > 0; i -= 1) {
           const a = chain[i];
           const b = chain[i - 1];
-          if (a && b)
-            run(l.up, b, a, 0.85, 0);
+          if (a && b) run(l.up, b, a, 0.85, 0);
         }
       }
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.draw);
@@ -19051,12 +19842,10 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     const draw = (frame, o) => {
       calls = 0;
       lit = false;
-      if (disposed || gl.isContextLost())
-        return;
+      if (disposed || gl.isContextLost()) return;
       pass += 1;
       const unlit = light !== void 0 && light !== null && !light.drawn;
-      if (frame.items.length === 0 && unprimed.length === 0 && !unlit)
-        return;
+      if (frame.items.length === 0 && unprimed.length === 0 && !unlit) return;
       const saved = o.isolate ? {
         program: gl.getParameter(gl.CURRENT_PROGRAM),
         vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING),
@@ -19093,8 +19882,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
             viewport: gl.getParameter(gl.VIEWPORT)
           };
           gl.activeTexture(gl.TEXTURE0);
-          if (!fitTargets(l, Math.max(1, Math.round(o.width)), Math.max(1, Math.round(o.height))))
-            l = null;
+          if (!fitTargets(l, Math.max(1, Math.round(o.width)), Math.max(1, Math.round(o.height)))) l = null;
           gl.bindTexture(gl.TEXTURE_2D, null);
           gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.draw);
           gl.bindFramebuffer(gl.READ_FRAMEBUFFER, to.read);
@@ -19132,8 +19920,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
         }
         lightPass = 0;
         lightGain = 0;
-        if (!drewUnprimed && unprimed.length > 0)
-          prime(frame.markCount, frame.vertCount);
+        if (!drewUnprimed && unprimed.length > 0) prime(frame.markCount, frame.vertCount);
       } finally {
         lightPass = 0;
         lightGain = 0;
@@ -19149,33 +19936,25 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
           gl.bindSampler(0, savedTextureSampler);
           gl.activeTexture(saved.unit);
           gl.blendFuncSeparate(saved.src, saved.dst, saved.srcA, saved.dstA);
-          if (!saved.blend)
-            gl.disable(gl.BLEND);
-          if (saved.depth)
-            gl.enable(gl.DEPTH_TEST);
-          if (saved.cull)
-            gl.enable(gl.CULL_FACE);
-          if (saved.scissor)
-            gl.enable(gl.SCISSOR_TEST);
+          if (!saved.blend) gl.disable(gl.BLEND);
+          if (saved.depth) gl.enable(gl.DEPTH_TEST);
+          if (saved.cull) gl.enable(gl.CULL_FACE);
+          if (saved.scissor) gl.enable(gl.SCISSOR_TEST);
         }
       }
     };
     const drawItems = (frame, o) => {
       for (const packet of frame.items) {
         const item = packet.kind === "volume" && packet.sheet ? packet.sheet : packet;
-        if (lightPass === 2 && blendOf(item) !== 0)
-          continue;
+        if (lightPass === 2 && blendOf(item) !== 0) continue;
         if (item.kind === "marks" || item.kind === "field") {
           const spatial = item.kind === "field" && !!item.data[90];
           const p = compile({ kind: item.kind, blend: item.blend, spatial });
-          if (!p)
-            continue;
+          if (!p) continue;
           const picture = item.tex ? pictureTexture(item.tex) : null;
-          if (item.tex && !picture)
-            continue;
+          if (item.tex && !picture) continue;
           useProgram(p, frame, o, item.art);
-          if (!useExtras(p, item, o, false))
-            continue;
+          if (!useExtras(p, item, o, false)) continue;
           if (item.tex && picture) {
             if (p.uTexUv === void 0) {
               p.uTexUv = loc(p, "uTexUv");
@@ -19190,8 +19969,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
                 gl.bindTexture(gl.TEXTURE_2D, six.texture);
                 gl.uniform1i(p.uSixWay, 2);
                 sheet[3] = 2;
-              } else
-                sheetUniforms(sheet, item.tex, frame.lights, NO_PANEL);
+              } else sheetUniforms(sheet, item.tex, frame.lights, NO_PANEL);
             }
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, picture.texture);
@@ -19205,17 +19983,14 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
               p.uPath = loc(p, "uPath");
             }
             if (spatial) {
-              if (item.path)
-                bindPath(item.path, o.isolate);
+              if (item.path) bindPath(item.path, o.isolate);
               gl.uniform1i(p.uPath, item.path ? 3 : 0);
             }
             gl.uniform4fv(p.uField, item.data);
             gl.bindVertexArray(quadVao);
             gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, item.count);
-            if (item.path)
-              gl.uniform1i(p.uPath, 0);
-            if (item.tex && sheet[3] === 2)
-              gl.uniform1i(p.uSixWay, 0);
+            if (item.path) gl.uniform1i(p.uPath, 0);
+            if (item.tex && sheet[3] === 2) gl.uniform1i(p.uSixWay, 0);
             markDrawn(p);
             calls += 1;
             continue;
@@ -19225,22 +20000,18 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
             gl.bindBuffer(gl.ARRAY_BUFFER, marksBuffer);
             const stride = MARK_FLOATS * 4;
             const base = item.first * stride;
-            for (let i = 0; i < 5; i += 1)
-              gl.vertexAttribPointer(i, 4, gl.FLOAT, false, stride, base + i * 16);
+            for (let i = 0; i < 5; i += 1) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, stride, base + i * 16);
             lastMarksFirst = item.first;
           }
           gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, item.count);
-          if (item.tex && sheet[3] === 2)
-            gl.uniform1i(p.uSixWay, 0);
+          if (item.tex && sheet[3] === 2) gl.uniform1i(p.uSixWay, 0);
           markDrawn(p);
           calls += 1;
         } else if (item.kind === "ribbon") {
           const p = compile({ kind: "ribbon", blend: item.blend });
-          if (!p)
-            continue;
+          if (!p) continue;
           useProgram(p, frame, o, item.art);
-          if (!useExtras(p, item, o, false))
-            continue;
+          if (!useExtras(p, item, o, false)) continue;
           gl.bindVertexArray(ribbonVao);
           gl.drawArrays(gl.TRIANGLES, item.first, item.count);
           markDrawn(p);
@@ -19251,22 +20022,16 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
             continue;
           }
           const p = compile({ kind: "mesh", blend: item.blend });
-          if (!p)
-            continue;
+          if (!p) continue;
           useProgram(p, frame, o, item.art);
-          if (!useExtras(p, item, o, false))
-            continue;
-          if (p.uMesh === void 0)
-            p.uMesh = loc(p, "uMesh[0]");
+          if (!useExtras(p, item, o, false)) continue;
+          if (p.uMesh === void 0) p.uMesh = loc(p, "uMesh[0]");
           (meshes ??= meshBuffers(gl)).draw(frame, item, p.uMesh);
           markDrawn(p);
           calls += 1;
-        } else if (item.kind === "volume")
-          drawShape(item.fallback, frame, o);
-        else if (item.kind === "shape")
-          drawShape(item, frame, o);
-        else
-          drawText(item, frame, o);
+        } else if (item.kind === "volume") drawShape(item.fallback, frame, o);
+        else if (item.kind === "shape") drawShape(item, frame, o);
+        else drawText(item, frame, o);
       }
       if (blendNow !== 0) {
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -19280,16 +20045,12 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       warmHdr,
       get programs() {
         let n = light ? LIGHT_PROGRAMS : 0;
-        for (const p of programs.values())
-          if (p)
-            n += 1;
+        for (const p of programs.values()) if (p) n += 1;
         return n;
       },
       get unprimed() {
         let n = light && !light.drawn ? LIGHT_PROGRAMS : 0;
-        for (const u of unprimed)
-          if (!u.program.drawn)
-            n += 1;
+        for (const u of unprimed) if (!u.program.drawn) n += 1;
         return n;
       },
       get calls() {
@@ -19299,15 +20060,13 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
         return lit;
       },
       dispose() {
-        if (disposed)
-          return;
+        if (disposed) return;
         disposed = true;
         unprimed.length = 0;
         savedUnitTex.fill(void 0);
         savedUnitSampler.fill(null);
         if (pendingLight) {
-          for (const p of pendingLight)
-            deletePending(p);
+          for (const p of pendingLight) deletePending(p);
           pendingLight = null;
         }
         disposeLight();
@@ -19318,19 +20077,13 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
           textCanvas = null;
           textCtx = null;
         }
-        for (const p of pending2.values())
-          deletePending(p);
+        for (const p of pending2.values()) deletePending(p);
         pending2.clear();
-        for (const p of programs.values())
-          if (p)
-            gl.deleteProgram(p.program);
-        for (const t of texts.values())
-          gl.deleteTexture(t.texture);
-        for (const texture of paths.values())
-          gl.deleteTexture(texture);
+        for (const p of programs.values()) if (p) gl.deleteProgram(p.program);
+        for (const t of texts.values()) gl.deleteTexture(t.texture);
+        for (const texture of paths.values()) gl.deleteTexture(texture);
         paths.clear();
-        for (const t of pictures.values())
-          gl.deleteTexture(t.texture);
+        for (const t of pictures.values()) gl.deleteTexture(t.texture);
         pictures.clear();
         programs.clear();
         texts.clear();
@@ -19344,14 +20097,13 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     };
   }
 
-  // vfx/hosts/lib/backdrop-texture.js
+  // hosts/lib/backdrop-texture.ts
   function textureProbe(gl) {
     let src = null;
     const levels = /* @__PURE__ */ new Map();
     function level(scale) {
       const existing = levels.get(scale);
-      if (existing)
-        return existing.fb;
+      if (existing) return existing.fb;
       const fb = gl.createFramebuffer();
       const color = gl.createRenderbuffer();
       if (!fb || !color) {
@@ -19377,19 +20129,15 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     let pending2;
     let syncOnly = false;
     function cancel() {
-      if (pending2)
-        gl.deleteSync(pending2.fence);
+      if (pending2) gl.deleteSync(pending2.fence);
       pending2 = void 0;
     }
     function cached(clock) {
-      if (snapshot.cold(clock))
-        cancel();
+      if (snapshot.cold(clock)) cancel();
       if (pending2 && bytes) {
         const status = gl.clientWaitSync(pending2.fence, 0, 0);
-        if (status === gl.TIMEOUT_EXPIRED)
-          return snapshot.current;
-        if (status === gl.WAIT_FAILED)
-          syncOnly = true;
+        if (status === gl.TIMEOUT_EXPIRED) return snapshot.current;
+        if (status === gl.WAIT_FAILED) syncOnly = true;
         else {
           const pack = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING);
           try {
@@ -19405,8 +20153,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       return snapshot.due(clock) ? void 0 : snapshot.current;
     }
     function read(scene, width, height2, view, defer = false) {
-      if (!scene || width <= 0 || height2 <= 0 || gl.isContextLost())
-        return unavailable;
+      if (!scene || width <= 0 || height2 <= 0 || gl.isContextLost()) return unavailable;
       const read2 = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
       const draw = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
       const buffer = gl.getParameter(gl.RENDERBUFFER_BINDING);
@@ -19417,21 +20164,16 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       const pixels = gl.getParameter(gl.PACK_SKIP_PIXELS);
       try {
         src ??= gl.createFramebuffer();
-        if (!src)
-          return unavailable;
+        if (!src) return unavailable;
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, src);
         gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, scene, 0);
-        if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
-          return unavailable;
-        if (scissor)
-          gl.disable(gl.SCISSOR_TEST);
+        if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return unavailable;
+        if (scissor) gl.disable(gl.SCISSOR_TEST);
         let scale = scene === thumbnail ? 0 : 1;
-        while (scale && scale < 8 && width >= 2 * scale * WIDTH && height2 >= 2 * scale * HEIGHT)
-          scale *= 2;
+        while (scale && scale < 8 && width >= 2 * scale * WIDTH && height2 >= 2 * scale * HEIGHT) scale *= 2;
         for (; scale >= 1; scale /= 2) {
           const dst = level(scale);
-          if (!dst)
-            return unavailable;
+          if (!dst) return unavailable;
           gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, dst);
           gl.blitFramebuffer(0, 0, width, height2, 0, 0, WIDTH * scale, HEIGHT * scale, gl.COLOR_BUFFER_BIT, gl.LINEAR);
           gl.bindFramebuffer(gl.READ_FRAMEBUFFER, dst);
@@ -19439,12 +20181,9 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
           height2 = HEIGHT * scale;
         }
         bytes ??= new Uint8Array(WIDTH * HEIGHT * 4);
-        if (stride)
-          gl.pixelStorei(gl.PACK_ROW_LENGTH, 0);
-        if (rows)
-          gl.pixelStorei(gl.PACK_SKIP_ROWS, 0);
-        if (pixels)
-          gl.pixelStorei(gl.PACK_SKIP_PIXELS, 0);
+        if (stride) gl.pixelStorei(gl.PACK_ROW_LENGTH, 0);
+        if (rows) gl.pixelStorei(gl.PACK_SKIP_ROWS, 0);
+        if (pixels) gl.pixelStorei(gl.PACK_SKIP_PIXELS, 0);
         const pixelsAt = pixelsProbe(bytes, WIDTH, HEIGHT, true);
         const probe = view ? inView(pixelsAt, view, true) : (x, y, rx, ry) => pixelsAt(x, 1 - y, rx, ry);
         if (defer && !syncOnly && typeof gl.fenceSync === "function" && typeof gl.clientWaitSync === "function" && typeof gl.getBufferSubData === "function") {
@@ -19452,8 +20191,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
           pbo ??= gl.createBuffer();
           if (pbo) {
             gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
-            if (allocate)
-              gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes.byteLength, gl.STREAM_READ);
+            if (allocate) gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes.byteLength, gl.STREAM_READ);
             gl.readPixels(0, 0, WIDTH, HEIGHT, gl.RGBA, gl.UNSIGNED_BYTE, 0);
             const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
             if (fence) {
@@ -19476,14 +20214,10 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
           gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
         }
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
-        if (stride)
-          gl.pixelStorei(gl.PACK_ROW_LENGTH, stride);
-        if (rows)
-          gl.pixelStorei(gl.PACK_SKIP_ROWS, rows);
-        if (pixels)
-          gl.pixelStorei(gl.PACK_SKIP_PIXELS, pixels);
-        if (scissor)
-          gl.enable(gl.SCISSOR_TEST);
+        if (stride) gl.pixelStorei(gl.PACK_ROW_LENGTH, stride);
+        if (rows) gl.pixelStorei(gl.PACK_SKIP_ROWS, rows);
+        if (pixels) gl.pixelStorei(gl.PACK_SKIP_PIXELS, pixels);
+        if (scissor) gl.enable(gl.SCISSOR_TEST);
         gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read2);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw);
@@ -19492,16 +20226,12 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     const cpu = new SceneProbe();
     let thumbnail = null;
     function picture(source, defer) {
-      if (!source || gl.isContextLost())
-        return unavailable;
-      if (typeof ImageData !== "undefined" && source instanceof ImageData)
-        return cpu.read(source);
+      if (!source || gl.isContextLost()) return unavailable;
+      if (typeof ImageData !== "undefined" && source instanceof ImageData) return cpu.read(source);
       const small = cpu.shrink(source);
-      if (!small)
-        return unavailable;
+      if (!small) return unavailable;
       thumbnail ??= gl.createTexture();
-      if (!thumbnail)
-        return cpu.read(source);
+      if (!thumbnail) return cpu.read(source);
       const bound = gl.getParameter(gl.TEXTURE_BINDING_2D);
       try {
         gl.bindTexture(gl.TEXTURE_2D, thumbnail);
@@ -19521,8 +20251,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       cached,
       sample(clock, source, texture) {
         const cachedProbe = cached(clock);
-        if (cachedProbe)
-          return cachedProbe;
+        if (cachedProbe) return cachedProbe;
         const defer = !snapshot.cold(clock);
         return snapshot.sample(clock, () => {
           const image = typeof source === "function" ? source() : source;
@@ -19558,11 +20287,10 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     };
   }
 
-  // vfx/hosts/lib/warm.js
+  // hosts/lib/warm.ts
   function warmAdded(vfx, warm) {
     const add = vfx.add;
-    if (!add)
-      return vfx;
+    if (!add) return vfx;
     vfx.add = (effects) => {
       const added = add(effects);
       if (added.length > 0) {
@@ -19576,7 +20304,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     return vfx;
   }
 
-  // vfx/hosts/lib/canvas-util.js
+  // hosts/lib/canvas-util.ts
   function acquireWebgl2(canvas, preserveDrawingBuffer) {
     const gl = canvas.getContext("webgl2", {
       alpha: true,
@@ -19584,16 +20312,14 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       antialias: false,
       preserveDrawingBuffer
     });
-    if (!gl)
-      throw new Error("OpenVFX needs WebGL2, which this browser or device does not provide.");
+    if (!gl) throw new Error("OpenVFX needs WebGL2, which this browser or device does not provide.");
     return gl;
   }
   function releaseWebgl2(gl) {
-    if (!gl.isContextLost())
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
-  // vfx/hosts/lib/clock.js
+  // hosts/lib/clock.ts
   var callbacks = /* @__PURE__ */ new Set();
   var pending;
   var paint;
@@ -19602,8 +20328,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     paint = now2;
     try {
       for (const callback of [...callbacks]) {
-        if (!callbacks.delete(callback))
-          continue;
+        if (!callbacks.delete(callback)) continue;
         try {
           callback(now2);
         } catch (error) {
@@ -19635,41 +20360,31 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
         return disposed;
       },
       start() {
-        if (disposed)
-          return () => {
-          };
-        if (active)
-          return active;
+        if (disposed) return () => {
+        };
+        if (active) return active;
         let last = performance.now();
         const stop = () => {
-          if (active !== stop)
-            return;
+          if (active !== stop) return;
           active = void 0;
-          if (shared)
-            unschedule(loop);
-          else
-            cancelAnimationFrame(raf);
+          if (shared) unschedule(loop);
+          else cancelAnimationFrame(raf);
         };
         const loop = (now2) => {
-          if (active !== stop)
-            return;
+          if (active !== stop) return;
           try {
             tick(Math.max(0, Math.min(0.1, (now2 - last) / 1e3)));
           } catch (error) {
-            if (active === stop)
-              active = void 0;
+            if (active === stop) active = void 0;
             throw error;
           }
           last = now2;
-          if (active === stop)
-            request();
+          if (active === stop) request();
         };
         let raf = 0;
         const request = () => {
-          if (shared)
-            schedule(loop);
-          else
-            raf = requestAnimationFrame(loop);
+          if (shared) schedule(loop);
+          else raf = requestAnimationFrame(loop);
         };
         request();
         active = stop;
@@ -19685,7 +20400,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     };
   }
 
-  // vfx/hosts/overlay.js
+  // hosts/overlay.ts
   function cameraMatrix(camera, width, height2, out) {
     const z = camera.zoom ?? 1;
     const r = camera.rotation ?? 0;
@@ -19736,7 +20451,10 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       throw error;
     }
     const renderer = createGl2Renderer(gl);
-    const vfx = warmAdded(createVfx({ unit: 48, ...vfxOptions, yDown: true, sceneImage: false }), (added) => renderer.warm(warmList({ ...vfxOptions, effects: added, sceneImage: false }, warm)));
+    const vfx = warmAdded(
+      createVfx({ unit: 48, ...vfxOptions, yDown: true, sceneImage: false }),
+      (added) => renderer.warm(warmList({ ...vfxOptions, effects: added, sceneImage: false }, warm))
+    );
     const warmed = renderer.warm(warmList({ ...vfxOptions, sceneImage: false }, warm));
     const matrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     let camera = null;
@@ -19749,8 +20467,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     let laidOut = "";
     let drewLast = false;
     const clock = frameClock((dt) => {
-      if (!host.paused)
-        host.update(dt);
+      if (!host.paused) host.update(dt);
       host.render();
     });
     const host = {
@@ -19803,10 +20520,8 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
         }
         const bw = Math.max(1, Math.round(cssW * ratio));
         const bh = Math.max(1, Math.round(cssH * ratio));
-        if (canvas.width !== bw)
-          canvas.width = bw;
-        if (canvas.height !== bh)
-          canvas.height = bh;
+        if (canvas.width !== bw) canvas.width = bw;
+        if (canvas.height !== bh) canvas.height = bh;
         const scr = screen?.() ?? { width: cssW, height: cssH };
         box.width = cssW;
         box.height = cssH;
@@ -19836,28 +20551,22 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
         host.sync();
       },
       update(dt) {
-        if (clock.disposed || host.paused)
-          return;
+        if (clock.disposed || host.paused) return;
         vfx.update(dt);
       },
       render() {
-        if (clock.disposed)
-          return;
+        if (clock.disposed) return;
         host.sync();
-        if (box.width < 1 || box.height < 1)
-          return;
+        if (box.width < 1 || box.height < 1) return;
         const measure = vfx.needsBackdrop && (target instanceof HTMLCanvasElement || target instanceof HTMLImageElement || target instanceof HTMLVideoElement);
-        if (measure && camera)
-          cameraMatrix(camera, box.screenWidth, box.screenHeight, matrix);
+        if (measure && camera) cameraMatrix(camera, box.screenWidth, box.screenHeight, matrix);
         const frame = measure ? vfx.frame(void 0, false, { probe: through(backdrop.sample(vfx, target), matrix, box.screenWidth, box.screenHeight) }) : vfx.frame();
-        if (frame.items.length === 0 && !drewLast && renderer.unprimed === 0)
-          return;
+        if (frame.items.length === 0 && !drewLast && renderer.unprimed === 0) return;
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, box.bufferWidth, box.bufferHeight);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
-        if (!measure && camera)
-          cameraMatrix(camera, box.screenWidth, box.screenHeight, matrix);
+        if (!measure && camera) cameraMatrix(camera, box.screenWidth, box.screenHeight, matrix);
         screenViewProj(matrix, box.screenWidth, box.screenHeight, viewProj);
         renderer.draw(frame, { viewProj, width: box.bufferWidth, height: box.bufferHeight, pixelRatio: box.pixelRatio });
         drewLast = frame.items.length > 0;
@@ -19865,8 +20574,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
       start: clock.start,
       stop: clock.stop,
       dispose() {
-        if (clock.disposed)
-          return;
+        if (clock.disposed) return;
         clock.dispose();
         vfx.clear();
         backdrop.dispose();
@@ -19878,16 +20586,14 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     host.sync();
     const seen = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     vfx.measureScreen?.(() => {
-      if (box.width < 1 || box.height < 1)
-        return 0;
-      if (camera)
-        cameraMatrix(camera, box.screenWidth, box.screenHeight, seen);
+      if (box.width < 1 || box.height < 1) return 0;
+      if (camera) cameraMatrix(camera, box.screenWidth, box.screenHeight, seen);
       return Math.min(box.screenWidth, box.screenHeight) / mean(camera ? seen : matrix);
     });
     return host;
   }
 
-  // vfx/hosts/phaser.js
+  // hosts/phaser.ts
   function phaserCameraMatrix(camera, out = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) {
     const combined = camera.matrixCombined;
     if (combined) {
@@ -19929,13 +20635,11 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     const overlay = mountGameOverlay(game.canvas, { ...rest, screen: () => ({ width: game.scale.width, height: game.scale.height }) });
     const worldToScreen = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     const onStep = (_time, delta) => {
-      if (autoUpdate !== false && !host.paused)
-        overlay.update(Math.min(0.1, Math.max(0, delta) / 1e3));
+      if (autoUpdate !== false && !host.paused) overlay.update(Math.min(0.1, Math.max(0, delta) / 1e3));
     };
     const onRender = () => {
       const cam = camera();
-      if (cam)
-        phaserCameraMatrix(cam, worldToScreen);
+      if (cam) phaserCameraMatrix(cam, worldToScreen);
       overlay.setMatrix(worldToScreen);
       overlay.render();
     };
@@ -19953,6 +20657,7 @@ ${p.f && gl.getShaderInfoLog(p.f) || gl.getProgramInfoLog(p.program) || ""}`);
     return host;
   }
 
-  // entry.js
+  // entry-deviland.ts
+  var EFFECTS = [sky_beam_default, meteor_default, star_trails_default, rockfall_default, burning_ground_default, flamethrower_default, ember_water_flare_default, flame_orb_default, air_burst_default, frost_spread_default, ice_comet_ocean_splash_default, shard_volley_default, ground_slam_default, rift_default, void_orb_default, ward_default, crescent_wave_default, magic_circle_default];
   window.OpenVFX = { EFFECTS, ELEMENTS, neon, toon: neon, mountPhaser, phaserCameraMatrix };
 })();

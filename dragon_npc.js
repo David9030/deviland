@@ -63,6 +63,7 @@ const CONFIG_DRAGON = {
     // Efectos extra por elemento al impactar cada dardo de la lluvia
     LANZA_CONGELAR_MS: 3000, // agua: granizo que congela al enemigo
     LANZA_EMPUJE: 200,       // tierra: rocas de montaña que empujan al enemigo
+    HABILIDAD_EMPUJE: 160,   // tierra: empujón de las habilidades (nockear)
     // ═══ CONO DE FUEGO: aliento de dragón en cono continuo (nivel 40) ═══
     NIVEL_CONO: 35,
     CONO_COOLDOWN: 14000,
@@ -192,8 +193,12 @@ function actualizarStatsDragon(d) {
     d.hp = Math.min(d.hp, d.maxHp);
 }
 
-// ═══ EXP del dragón: recibe la misma EXP que el jugador ═══
-function expNecesariaDragon(d) { return (d.nivel || 1) * 100; }
+// ═══ EXP del dragón: misma curva estilo Diablo que el jugador ═══
+function expNecesariaDragon(d) {
+    const lv = Math.max(1, (d.nivel || 1) | 0);
+    if (lv <= 15) return lv * 100;
+    return Math.floor(1500 * Math.pow(lv / 15, 2.2));
+}
 
 function nivelSubioDragon(d) {
     actualizarStatsDragon(d);
@@ -668,7 +673,7 @@ function zonaBloqueaDragon(d, x, y) {
 
 // ── Daño del dragón a enemigos ──
 function aplicarDanioDragonAEnemigo(d, objetivo, elemento, esFuego, multDano = 1) {
-    if (!objetivo || objetivo.isAlive === false) return;
+    if (!objetivo || objetivo.isAlive === false) return 0;
     let dano;
     if (esFuego) {
         dano = Math.max(1, Math.floor((d.stats.ataqueMagico || 10) * 1.6 * multDano));
@@ -711,6 +716,49 @@ function aplicarDanioDragonAEnemigo(d, objetivo, elemento, esFuego, multDano = 1
     if (estabaVivo && objetivo.isAlive === false) {
         sumarExpDragon(d, expBajaDragon(objetivo));
         _ctx.io.emit('dragonExpGain', { id: d.id, ownerId: d.ownerId, x: Math.round(d.x), y: Math.round(d.y) - 140, mapa: d.mapa, exp: expBajaDragon(objetivo), nivel: d.nivel });
+    }
+    return dano;
+}
+
+// ── Efectos de estado de las habilidades del dragón según su elemento ──
+// Fuego → quemadura · Agua → congelamiento · Tierra → empujón (nockear).
+// La probabilidad crece con el daño que causó el golpe: a más daño, más chance.
+function probEstadoDragonHabilidad(dano) {
+    return Math.min(0.8, 0.15 + Math.max(0, dano || 0) * 0.0005);
+}
+// Empujón de habilidad de tierra: aleja al enemigo del punto de origen del golpe.
+function empujarPorHabilidadTierra(d, e, desdeX, desdeY) {
+    if (!e || e.isAlive === false) return;
+    if (e.id === 'demonlord' && ((d.nivel || 1) < CONFIG_DRAGON.KNOCKBACK_MIN_NIVEL || escalaDragonPorNivel(d.nivel) < CONFIG_DRAGON.KNOCKBACK_MIN_ESCALA)) return;
+    const p = posicionEnemigoDragon(e);
+    if (!p) return;
+    const dx = p.x - desdeX, dy = p.y - desdeY;
+    const dd = Math.hypot(dx, dy) || 1;
+    const push = CONFIG_DRAGON.HABILIDAD_EMPUJE;
+    const nx = Math.min(Math.max(p.x + (dx / dd) * push, 45), 2955);
+    const maxY = d.mapa === 'nevado' ? (_ctx.CONFIG && _ctx.CONFIG.MAPAS && _ctx.CONFIG.MAPAS.NEVADO ? _ctx.CONFIG.MAPAS.NEVADO.height : 2955) - 45 : 2955;
+    const ny = Math.min(Math.max(p.y + (dy / dd) * push, 45), maxY);
+    if (getEsqueletos().includes(e)) {
+        e.empuje = { tx: nx, ty: ny, hasta: Date.now() + 1200 };
+    } else {
+        e.x = nx; e.y = ny;
+    }
+    _ctx.io.emit('dragonEmpuje', { id: d.id, x: Math.round(nx), y: Math.round(ny), dirX: dx / dd, dirY: dy / dd, mapa: d.mapa, targetId: e.id });
+}
+// Aplica el efecto elemental de la habilidad al enemigo golpeado.
+// dano = daño real que acaba de recibir (define la probabilidad).
+// desdeX/desdeY = origen del empujón para tierra (por defecto, el dragón).
+function aplicarEstadoDragonHabilidad(d, e, dano, desdeX, desdeY) {
+    if (!d || !e || e.isAlive === false) return;
+    const el = elementoDragon(d);
+    if (el !== 'fuego' && el !== 'agua' && el !== 'tierra') return;
+    if (Math.random() >= probEstadoDragonHabilidad(dano)) return;
+    if (el === 'fuego' && _ctx.aplicarQuemadura) {
+        _ctx.aplicarQuemadura(e.id, Math.max(80, Math.floor((dano || 100) * 0.6)), 4, d.ownerId);
+    } else if (el === 'agua' && _ctx.aplicarCongelamiento) {
+        _ctx.aplicarCongelamiento(e.id, CONFIG_DRAGON.LANZA_CONGELAR_MS, d.ownerId, 'dragon_hielo');
+    } else if (el === 'tierra') {
+        empujarPorHabilidadTierra(d, e, desdeX != null ? desdeX : d.x, desdeY != null ? desdeY : d.y);
     }
 }
 
@@ -931,7 +979,8 @@ function respirarFuegoDragon(d, objetivo) {
             const p = posicionEnemigoDragon(e);
             if (!p) continue;
             if (dist(tx, ty, p.x, p.y) <= CONFIG_DRAGON.RADIO_FUEGO) {
-                aplicarDanioDragonAEnemigo(d, e, elemDanioDragon(d), true);
+                const danoAliento = aplicarDanioDragonAEnemigo(d, e, elemDanioDragon(d), true);
+                aplicarEstadoDragonHabilidad(d, e, danoAliento, tx, ty);
                 impactos++;
             }
         }
@@ -975,15 +1024,13 @@ function lanzarFireballDragon(d, objetivo, extra = {}) {
                 const p = posicionEnemigoDragon(e);
                 if (!p) continue;
                 if (dist(posActual.x, posActual.y, p.x, p.y) <= CONFIG_DRAGON.GRANDFIREBALL_RADIO) {
-                    aplicarDanioDragonAEnemigo(d, e, elemDanioDragon(d), true, 2);
-                    // Freeze (agua): los picos de hielo también congelan
-                    if (elementoDragon(d) === 'agua' && _ctx.aplicarCongelamiento) _ctx.aplicarCongelamiento(e.id, CONFIG_DRAGON.LANZA_CONGELAR_MS, d.ownerId, 'dragon_hielo');
+                    const danoGrand = aplicarDanioDragonAEnemigo(d, e, elemDanioDragon(d), true, 2);
+                    aplicarEstadoDragonHabilidad(d, e, danoGrand, d.x, d.y);
                 }
             }
         } else {
-            aplicarDanioDragonAEnemigo(d, objetivoActual, elemDanioDragon(d), true);
-            // Freeze (agua): el impacto del fireball también congela
-            if (elementoDragon(d) === 'agua' && _ctx.aplicarCongelamiento) _ctx.aplicarCongelamiento(objetivoActual.id, CONFIG_DRAGON.LANZA_CONGELAR_MS, d.ownerId, 'dragon_hielo');
+            const danoBola = aplicarDanioDragonAEnemigo(d, objetivoActual, elemDanioDragon(d), true);
+            aplicarEstadoDragonHabilidad(d, objetivoActual, danoBola, d.x, d.y);
             _ctx.io.emit('dragonFireballHit', { id: d.id, targetId: objetivoId, x: Math.round(posActual.x), y: Math.round(posActual.y), mapa: d.mapa, elemento: elementoDragon(d) });
         }
         // FLAMA en impacto (25% chance, solo dragón de fuego): explosion area + 50% quemar
@@ -1052,14 +1099,12 @@ function lanzarLlamasDragon(d, objetivo) {
                 const p = posicionEnemigoDragon(e);
                 if (!p) continue;
                 if (dist(pt.x, pt.y, p.x, p.y) <= CONFIG_DRAGON.LANZA_DARDO_RADIO) {
-                    const elDardo = elementoDragon(d);
-                    aplicarDanioDragonAEnemigo(d, e, elemDanioDragon(d), true, CONFIG_DRAGON.LANZA_DARDO_MULT);
-                    if (elDardo === 'agua') {
-                        // Granizo: el impacto congela al enemigo unos segundos
-                        if (_ctx.aplicarCongelamiento) _ctx.aplicarCongelamiento(e.id, CONFIG_DRAGON.LANZA_CONGELAR_MS, d.ownerId, 'dragon_hielo');
-                    } else if (elDardo === 'tierra') {
-                        // Rocas de montaña: el impacto empuja al enemigo
+                    const danoDardo = aplicarDanioDragonAEnemigo(d, e, elemDanioDragon(d), true, CONFIG_DRAGON.LANZA_DARDO_MULT);
+                    // Efecto elemental del dardo: fuego=quemar, agua=congelar, tierra=empujar
+                    if (elementoDragon(d) === 'tierra') {
                         empujarPorImpactoRoca(d, e, pt);
+                    } else {
+                        aplicarEstadoDragonHabilidad(d, e, danoDardo, pt.x, pt.y);
                     }
                 }
             }
@@ -1173,7 +1218,8 @@ function lanzarConoFuegoDragon(d, objetivo) {
             // Re-apuntar el chorro visual al punto cardinal actual del cono con el offset de Y
             _ctx.io.emit('dragonConoAim', { id: d.id, x: Math.round(pAim.x), y: Math.round(pAim.y + offsetConoY), mapa: d.mapa });
             for (const e of enemigosEnConoFuegoDragon(d, pAim.x, pAim.y)) {
-                aplicarDanioDragonAEnemigo(d, e, elemDanioDragon(d), true, C.CONO_DANO_MULT);
+                const danoTick = aplicarDanioDragonAEnemigo(d, e, elemDanioDragon(d), true, C.CONO_DANO_MULT);
+                aplicarEstadoDragonHabilidad(d, e, danoTick, d.x, d.y);
             }
         }, i * 250);
     }

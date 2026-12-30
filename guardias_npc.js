@@ -787,7 +787,7 @@ function danarGuardia(g, dano, atacanteId){
   }
   if (g.hp <= 0) {
     g.estado = 'DEAD';
-    if (_ctx && _ctx.io) _ctx.io.emit('guardiaDeath', { id: g.id, x: g.x, y: g.y, tipo: g.tipo });
+    if (_ctx && _ctx.io) _ctx.io.emit('guardiaDeath', { id: g.id, x: g.x, y: g.y, tipo: g.tipo, esExplosion: Math.random() < 0.35 });
     setTimeout(function(){
       g.hp = g.maxHp;
       g.estado = 'IDLE';

@@ -54,7 +54,25 @@
     "regalosAbiertos": 0
   },
   "Arathor": {
-    "caramelos": 625,
+    "caramelos": 922,
+    "piezas": {
+      "gorro": 0,
+      "guante": 0,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 0
+  },
+  "Cless": {
+    "caramelos": 0,
+    "piezas": {
+      "gorro": 0,
+      "guante": 0,
+      "calcetin": 0
+    },
+    "regalosAbiertos": 0
+  },
+  "Auriel": {
+    "caramelos": 155,
     "piezas": {
       "gorro": 0,
       "guante": 0,
