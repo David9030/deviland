@@ -6,7 +6,7 @@
     <title>DEVILAND</title>
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-    <script src="vfx/flamethrower.bundle.js"></script>
+    <script src="vfx/openvfx.bundle.js"></script>
     <style>
         * { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation; }
 img { -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none; }
@@ -643,7 +643,7 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
 <!-- ===============================================================
      PASO 18: Modal de eleccion de camino magico
      =============================================================== -->
-<div id="elegir-magia-ui" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#000; border:3px solid #888; padding:25px; z-index:2147483647; width:500px; max-width:95vw;">
+<div id="elegir-magia-ui" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#000; border:3px solid #888; padding:25px; z-index:2147483647; width:680px; max-width:95vw;">
     <h2 style="color:#eee; text-align:center; margin:0 0 15px 0; font-family:monospace;">ELEGI TU CAMINO</h2>
     <p style="color:#bbb; text-align:center; font-size:12px; margin-bottom:20px;">Esta eleccion es <strong style="color:#fff;">permanente</strong>. Elegi con cuidado.</p>
 
@@ -669,6 +669,18 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
                 - Congelamiento total<br>
                 - 5s congelado post-golpe<br>
                 - Knockback en area
+            </div>
+        </div>
+
+        <!-- Camino de OSCURIDAD -->
+        <div id="camino-oscuridad-card" onclick="elegirCaminoMagia('oscuridad')" style="flex:1; background:#1a1a1a; border:2px solid #555; border-radius:8px; padding:15px; cursor:pointer; text-align:center; transition:all 0.2s;" onmouseover="this.style.background='#262626'; this.style.borderColor='#b18cff';" onmouseout="this.style.background='#1a1a1a'; this.style.borderColor='#555';">
+            <div style="font-size:40px; color:#b18cff; font-weight:bold;">O</div>
+            <div style="color:#fff; font-size:16px; font-weight:bold; margin:8px 0;">CAMINO DE OSCURIDAD</div>
+            <div style="color:#aaa; font-size:11px; margin-bottom:10px;">Desbloquea: <strong style="color:#eee;">Bola de Sombra</strong></div>
+            <div style="color:#999; font-size:10px; text-align:left;">
+                - Proyectil de sombra<br>
+                - Agujero negro en area<br>
+                - Escala con Nv. Oscuridad
             </div>
         </div>
     </div>
@@ -1066,6 +1078,18 @@ const COOLDOWNS_SKILLS = {
     estaca_hielo:         1000,
     picosdetierra:        1000,
     trueno:               1500,
+    bola_sombra:          1000,
+    agujero_negro:        15000,
+    cometa:               18000,
+    rayo_orbital:         15000,
+    granizada:            14000,
+    lluvia_rocas:         14000,
+    terreno_igneo:        16000,
+    grieta:               20000,
+    golpe_al_suelo:       18000,
+    ola_espadas:          12000,
+    clerigo_barrera:      25000,
+    circulo_invocacion:   30000,
     sacrificio:           20000,
     filo_penetrante:      8000,
     golpe_brutal:         20000,
@@ -2388,6 +2412,19 @@ const SKILLS_DATA = {
     estaca_hielo: { id: 'estaca_hielo', nombre: 'Estaca de Hielo', descripcion: 'Lanza una estaca de hielo a distancia. Daño de agua.', costo: '10 mana', icono: 'skills/estacadehielo.png', soloMago: true, clase: 'MAGO' },
     picosdetierra: { id: 'picosdetierra', nombre: 'Picos de Tierra', descripcion: 'Invoca picos de tierra que brotan del suelo. Golpean 3 veces y paralizan al enemigo. Daño de tierra.', costo: '10 mana', icono: 'skills/picosdetierra.png', soloMago: true, clase: 'MAGO' },
     trueno: { id: 'trueno', nombre: 'Trueno', descripcion: 'Rayo eléctrico sobre el enemigo más cercano', costo: '15 mana', icono: 'skills/trueno.png', soloMago: true, clase: 'MAGO' },
+    bola_sombra: { id: 'bola_sombra', nombre: 'Bola de Sombra', descripcion: 'Dispara un proyectil de oscuridad a distancia. Daño de oscuridad.', costo: '10 mana', icono: 'skills/ataque_distancia.png', soloMago: true, clase: 'MAGO' },
+    agujero_negro: { id: 'agujero_negro', nombre: 'Agujero Negro', descripcion: 'Abre un vórtice de oscuridad en el suelo: arrastra enemigos al centro y los hiere con daño oscuro e implosión final. Solo Camino de Oscuridad.', costo: '150 mana', icono: 'skills/maldicion.png', soloMago: true, clase: 'MAGO' },
+    // ═══ HECHIZOS OPENVFX (nuevos, daño real en área) ═══
+    cometa: { id: 'cometa', nombre: 'Cometa', descripcion: 'Un cometa cae del cielo sobre el objetivo. Daño de fuego en área.', costo: '200 mana', icono: 'skills/meteoro.png', soloMago: true, clase: 'MAGO' },
+    rayo_orbital: { id: 'rayo_orbital', nombre: 'Rayo Orbital', descripcion: 'Un rayo orbital se estrella contra el suelo. Daño de luz en área.', costo: '180 mana', icono: 'skills/trueno.png', soloMago: true, clase: 'MAGO' },
+    granizada: { id: 'granizada', nombre: 'Granizada', descripcion: 'Una lluvia de fragmentos de hielo y escarcha cubre la zona. Daño de agua.', costo: '160 mana', icono: 'skills/estacadehielo.png', soloMago: true, clase: 'MAGO' },
+    lluvia_rocas: { id: 'lluvia_rocas', nombre: 'Lluvia de Rocas', descripcion: 'Cae una lluvia de rocas sobre el objetivo. Daño de tierra en área.', costo: '160 mana', icono: 'skills/picosdetierra.png', soloMago: true, clase: 'MAGO' },
+    terreno_igneo: { id: 'terreno_igneo', nombre: 'Terreno Ígneo', descripcion: 'El suelo arde bajo los enemigos. Daño de fuego persistente en área.', costo: '180 mana', icono: 'skills/explosion.png', soloMago: true, clase: 'MAGO' },
+    grieta: { id: 'grieta', nombre: 'Grieta', descripcion: 'Una herida en el espacio se abre sobre el objetivo. Daño de oscuridad en área. Solo Camino de Oscuridad.', costo: '200 mana', icono: 'skills/maldicion.png', soloMago: true, clase: 'MAGO' },
+    golpe_al_suelo: { id: 'golpe_al_suelo', nombre: 'Golpe al Suelo', descripcion: 'Golpea el suelo con violencia: onda de choque en área. Cooldown 18 segundos.', costo: '35 aguante', icono: 'skills/hacha_impacto.png', soloBarbaro: true, clase: 'BARBARO' },
+    ola_espadas: { id: 'ola_espadas', nombre: 'Ola de Espadas', descripcion: 'Un arco de espadas recorre el frente en onda. Daño físico en área.', costo: '20 aguante', icono: 'skills/filopenetrante.png', soloCaballero: true, clase: 'CABALLERO' },
+    clerigo_barrera: { id: 'clerigo_barrera', nombre: 'Barrera', descripcion: 'Un círculo de protección envuelve al clérigo y aliados cercanos: +30% defensa mágica y física por 8s. Cooldown 25s.', costo: '50 mana', icono: 'skills/buff_def_magica.png', soloClerigo: true, clase: 'CLERIGO' },
+    circulo_invocacion: { id: 'circulo_invocacion', nombre: 'Círculo de Invocación', descripcion: 'Un círculo rúnico invoca un esqueleto aliado sin necesitar cadáver.', costo: '60 mana', icono: 'skills/levantar_muerto.png', soloNecromancer: true, clase: 'NECROMANCER' },
     sacrificio: { id: 'sacrificio', nombre: 'Sacrificio', descripcion: 'Absorbe daño de aliados cercanos', costo: '30 mana', icono: 'skills/especialidades/SACRIFICIO.png', soloCaballero: true, clase: 'CABALLERO' },
     filo_penetrante: { id: 'filo_penetrante', nombre: 'Filo Penetrante', descripcion: 'Onda cortante que atraviesa enemigos', costo: '15 aguante', icono: 'skills/filopenetrante.png', soloCaballero: true, soloWarrior: true },
     golpe_brutal: { id: 'golpe_brutal', nombre: 'Golpe Brutal', descripcion: 'Salto y golpe de área con daño x3. Cooldown 20 segundos.', costo: '40 aguante', icono: 'skills/hacha_impacto.png', soloBarbaro: true, clase: 'BARBARO' },
@@ -3582,9 +3619,10 @@ function destruirVisualElementalInvocado(data) {
     if (!data) return;
     const visual = data._visual;
     if (visual) {
-        for (const objeto of [visual.aura, visual.nombre, visual.hpFondo, visual.hp, visual.manaFondo, visual.mana, visual.sprite]) {
+        for (const objeto of [visual.aura, visual.nombre, visual.hpFondo, visual.hp, visual.manaFondo, visual.mana, visual.cargaFondo, visual.carga, visual.sprite]) {
             if (objeto?.active) objeto.destroy();
         }
+        if (visual._auraPulse) { visual.aura?.scene?.tweens?.killTweensOf(visual.aura); visual._auraPulse = null; }
         data._visual = null;
     }
     if (data._textoCooldown?.active) data._textoCooldown.destroy();
@@ -3664,12 +3702,31 @@ function actualizarVisualElementalInvocado(data) {
         const hp = escena.add.rectangle(data.x, data.y - 53, 50, 5, 0x55dd77, 1).setOrigin(0, 0.5).setDepth(200003);
         const manaFondo = escena.add.rectangle(data.x, data.y - 46, 50, 3, 0x000000, 0.65).setOrigin(0, 0.5).setDepth(200002);
         const mana = escena.add.rectangle(data.x, data.y - 46, 50, 3, 0x5599ff, 1).setOrigin(0, 0.5).setDepth(200003);
-        visual = { sprite, aura, nombre, hpFondo, hp, manaFondo, mana };
+        const cargaFondo = escena.add.rectangle(data.x, data.y - 40, 50, 3, 0x000000, 0.65).setOrigin(0, 0.5).setDepth(200002);
+        const carga = escena.add.rectangle(data.x, data.y - 40, 50, 3, 0x9b30ff, 1).setOrigin(0, 0.5).setDepth(200003);
+        visual = { sprite, aura, nombre, hpFondo, hp, manaFondo, mana, cargaFondo, carga };
         data._visual = visual;
     }
-    const { sprite, aura, nombre, hpFondo, hp, manaFondo, mana } = visual;
+    const { sprite, aura, nombre, hpFondo, hp, manaFondo, mana, cargaFondo, carga } = visual;
     sprite.setPosition(data.x, data.y).setDepth(data.y).setTint(color);
-    aura.setPosition(data.x, data.y + 4).setDepth(data.y - 1).setFillStyle(color, 0.24);
+    // Aura de sombra: disco oscuro grande que pulsa bajo el elemental.
+    // Queda plana y centrada a la altura de las patas.
+    const esSombra = (data.tipo || data.affinity) === 'oscuridad';
+    aura.setPosition(data.x, data.y + (esSombra ? 22 : 4)).setDepth(data.y - 1);
+    if (esSombra) {
+        if (!visual._esSombra) {
+            visual._esSombra = true;
+            aura.setScale(6.4, 3.4).setFillStyle(0x150826, 0.3);
+            visual._auraPulse = escena.tweens.add({ targets: aura, scaleX: '+=0.5', scaleY: '+=0.3', duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        }
+    } else {
+        if (visual._esSombra) {
+            visual._esSombra = false;
+            if (visual._auraPulse) { escena.tweens.killTweensOf(aura); visual._auraPulse = null; }
+            aura.setScale(1, 1);
+        }
+        aura.setFillStyle(color, 0.24);
+    }
     nombre.setPosition(data.x, data.y - 64).setText(data.nombre || 'Elemental');
     hpFondo.setPosition(data.x - 25, data.y - 53);
     hp.setPosition(data.x - 25, data.y - 53);
@@ -3677,6 +3734,11 @@ function actualizarVisualElementalInvocado(data) {
     manaFondo.setPosition(data.x - 25, data.y - 46);
     mana.setPosition(data.x - 25, data.y - 46);
     mana.width = 50 * Math.max(0, Math.min(1, (data.mana || 0) / Math.max(1, data.maxMana || 1)));
+    const cargaPct = Math.max(0, Math.min(1, (data.cargaSombra || 0) / 100));
+    cargaFondo.setPosition(data.x - 25, data.y - 40).setVisible(cargaPct > 0);
+    carga.setPosition(data.x - 25, data.y - 40);
+    carga.width = 50 * cargaPct;
+    carga.setVisible(cargaPct > 0);
     if (!sprite.estaAtacando) {
         const animKey = `ele_${data.isMoving ? 'walk' : 'idle'}_${letra}`;
         if (escena.anims.exists(animKey) && sprite.anims.currentAnim?.key !== animKey) sprite.play(animKey, true);
@@ -3706,6 +3768,7 @@ function animarElementalInvocado(datos, tipo) {
 }
 
 function crearProyectilElementalInvocado(datos) {
+    if (pestanaOculta) return;
     const escena = resolverEscenaEfecto(datos.mapa);
     if (!escena) return;
     if (datos.elemento === 'oscuridad' || datos.elemento === 'fuego') {
@@ -3851,16 +3914,55 @@ function reproducirUltimateElementalInvocado(datos) {
     }
 }
 
+// ═══ AGUJERO NEGRO del elemental de sombra ═══
+const agujerosNegrosVisuales = new Map();
+
+function reproducirAgujeroNegroSombra(datos) {
+    if (pestanaOculta) return; // pestaña oculta: no acumular el vórtice
+    if (!window._openVfxHost || !window.OpenVFX) return;
+    try {
+        const handle = window._openVfxHost.vfx.play('shadow.void-orb', {
+            x: Number(datos.x) || 0,
+            y: (Number(datos.y) || 0) - 12,
+            colors: ['#000000'],
+            speed: 0.6 // más lento: ~2.5s para que dure lo que el vórtice del server (~2.4s)
+        });
+        const escena = resolverEscenaEfecto(datos.mapa);
+        if (escena) {
+            agujerosNegrosVisuales.set(datos.id, { escena, vfx: handle });
+            const durVfx = Number(datos.duracion) || 2400;
+            escena.time.delayedCall(durVfx + 1500, () => {
+                if (agujerosNegrosVisuales.get(datos.id)?.vfx === handle) {
+                    destruirVisualAgujeroNegro(datos.id);
+                }
+            });
+        }
+    } catch (errVfx) {
+        console.warn('[OpenVFX] void-orb:', errVfx);
+    }
+}
+
+function destruirVisualAgujeroNegro(id) {
+    const visual = agujerosNegrosVisuales.get(id);
+    if (!visual) return;
+    agujerosNegrosVisuales.delete(id);
+    if (visual.vfx) { try { visual.vfx.stop(); } catch (e) {} }
+}
+
+function impactoAgujeroNegroSombra(datos) {
+    // El void-orb de OpenVFX ya hace su propio colapso y esquirlas: aquí solo
+    // se libera el handle y se limpia el registro visual.
+    destruirVisualAgujeroNegro(datos.id);
+}
+
 function mostrarImpactoElementalInvocado(datos, acierto) {
+    if (pestanaOculta) return;
     const escena = resolverEscenaEfecto(datos.mapa);
     if (!escena) return;
     const posPropio = posicionCombateActual();
     const esObjetivoPropio = datos.targetId === socket.id;
     const x = esObjetivoPropio ? posPropio.x : datos.x;
     const y = esObjetivoPropio ? posPropio.y : datos.y;
-    const color = acierto ? colorElementalInvocado(datos.elemento) : 0xffff88;
-    const impacto = escena.add.circle(x, y - 12, acierto ? 16 : 10, color, 0.55).setDepth(900001);
-    escena.tweens.add({ targets: impacto, alpha: 0, scale: 1.9, duration: 280, onComplete: () => { if (impacto?.active) impacto.destroy(); } });
     crearTextoDmg(escena, x, y - 35, acierto ? `${Math.floor(datos.damage || 0)}` : 'FALLO', acierto ? '#ffffff' : '#ffff88', acierto ? '17px' : '13px');
 }
 
@@ -3913,8 +4015,10 @@ function registrarEventosElementalesInvocados() {
     socket.on('elementalInvocadoProjectile', crearProyectilElementalInvocado);
     socket.on('elementalInvocadoRay', crearProyectilElementalInvocado);
     socket.on('elementalInvocadoPhoton', crearProyectilElementalInvocado);
-    socket.on('elementalInvocadoUltimate', reproducirUltimateElementalInvocado);
-    socket.on('elementalInvocadoHeal', (datos) => {
+    socketOnFx('elementalInvocadoUltimate', reproducirUltimateElementalInvocado);
+    socket.on('elementalInvocadoAgujeroNegro', reproducirAgujeroNegroSombra);
+    socketOnFx('elementalInvocadoAgujeroNegroFin', impactoAgujeroNegroSombra);
+    socketOnFx('elementalInvocadoHeal', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena) return;
         crearEfectoCura(datos.x, datos.y, datos.cantidad, escena);
@@ -4303,6 +4407,7 @@ function moverGlowConSprite(sprite) {
 }
 // Pulso de luz en el impacto: más grande que el del proyectil pero se apaga rápido
 function pulsoLuzImpactoFuego(escena, x, y, escala = 1, alpha = 0.7, tint = null) {
+    if (pestanaOculta) return;
     asegurarTexturaResplandorFuego(escena);
     const g = escena.add.sprite(x, y, 'dragon_fuego_glow').setDepth(8997)
         .setBlendMode(Phaser.BlendModes.ADD).setAlpha(alpha).setScale(escala * 0.35);
@@ -5313,8 +5418,8 @@ function animarAtaqueDragon(datos) {
     if (!data || !data.isAlive) return;
     data.anim = datos.variante === 2 ? 'attack2' : 'attack';
     if (datos.dir) data.dir = datos.dir;
-    if (Math.random() < 0.45) sonidoDragon('dragonattack', data, 0.9, rateDragon(data, 1) * (0.9 + Math.random() * 0.2));
-    if (datos.parabola) {
+    if (!pestanaOculta && Math.random() < 0.45) sonidoDragon('dragonattack', data, 0.9, rateDragon(data, 1) * (0.9 + Math.random() * 0.2));
+    if (datos.parabola && !pestanaOculta) {
         // Impacto del remate de la parabola: pequeño estallido de polvo
         const escenaP = resolverEscenaEfecto(data.mapa);
         if (escenaP) {
@@ -5434,7 +5539,7 @@ function animarFuegoDragon(datos) {
     const x1 = boca.x, y1 = boca.y, x2 = datos.targetX, y2 = datos.targetY - 20;
     const distF = Phaser.Math.Distance.Between(x1, y1, x2, y2);
     const pasos = Math.max(3, Math.min(8, Math.floor(distF / 45)));
-    for (let i = 1; i <= pasos; i++) {
+    if (!pestanaOculta) for (let i = 1; i <= pasos; i++) {
         const t = i / (pasos + 1);
         const fx = Phaser.Math.Linear(x1, x2, t) + (Math.random() - 0.5) * 24;
         const fy = Phaser.Math.Linear(y1, y2, t) + (Math.random() - 0.5) * 24 - 10;
@@ -5489,7 +5594,7 @@ function registrarEventosDragon() {
     socket.on('dragonLevanteDrop', (data) => {
         // El sprite ya cae por el updater; el server aplica el golpe letal al tocar suelo
     });
-    socket.on('dragonParabola', (datos) => {
+    socketOnFx('dragonParabola', (datos) => {
         const d = dragonesCliente.get(datos.id);
         const dd = d || datos;
         sonidoDragon('aleteodragon', dd, 1.4, rateDragon(dd, 1.4));
@@ -5503,7 +5608,7 @@ function registrarEventosDragon() {
         }
         crearTextoDmg(escena, datos.x, datos.y - 110, '¡Parábola!', '#ffcc66', '12px');
     });
-    socket.on('dragonDash', (datos) => {
+    socketOnFx('dragonDash', (datos) => {
         const d = dragonesCliente.get(datos.id);
         sonidoDragon('aleteodragon', d || datos, 1.3, rateDragon(d || datos, 1.5));
         const escena = resolverEscenaEfecto(datos.mapa);
@@ -5516,7 +5621,7 @@ function registrarEventosDragon() {
     });
     // FREEZE (dragón de agua): el dragón se planta y una línea de picos de
     // hielo crece de a uno desde él hacia el objetivo; el último estalla.
-    socket.on('dragonFreeze', (datos) => {
+    socketOnFx('dragonFreeze', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         const dFr = dragonesCliente.get(datos.id);
@@ -5562,13 +5667,13 @@ function registrarEventosDragon() {
             });
         }
     });
-    socket.on('dragonFreezeHit', (datos) => {
+    socketOnFx('dragonFreezeHit', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         efectoImpactoHielo(escena, datos.x, datos.y - 20);
         crearTextoDmg(escena, datos.x, datos.y - 70, '¡Hielo!', '#55bbff', '14px');
     });
-    socket.on('dragonFreezeFin', (datos) => {
+    socketOnFx('dragonFreezeFin', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         const tier = datos.tier || 0;
@@ -5650,7 +5755,7 @@ function registrarEventosDragon() {
             if (escena) pulsoLuzImpactoFuego(escena, datos.x, datos.y, 0.5, 0.3, 0xa08050);
         }
     });
-    socket.on('dragonPicado', (datos) => {
+    socketOnFx('dragonPicado', (datos) => {
         // Estela de picada del dragón de tierra (meteoro → terremoto)
         const dPic = dragonesCliente.get(datos.id);
         sonidoDragon('sonidoPicosHit', dPic || datos, 1.0, 1.4);
@@ -5661,7 +5766,7 @@ function registrarEventosDragon() {
             escena.tweens.add({ targets: p, alpha: 0, scale: 0.2, duration: 400, delay: i * 50, onComplete: () => p.destroy() });
         }
     });
-    socket.on('dragonTerremoto', (datos) => {
+    socketOnFx('dragonTerremoto', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena) return;
         const dT = dragonesCliente.get(datos.id);
@@ -5704,7 +5809,7 @@ function registrarEventosDragon() {
         // Si yo soy el dragón, también tiembla un poco la pantalla
         if (dT && dT.ownerId === socket?.id && cam && cam.shake) cam.shake(600, 0.006);
     });
-    socket.on('dragonTerremotoFin', (datos) => {
+    socketOnFx('dragonTerremotoFin', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena) return;
         const cam = escena.cameras && escena.cameras.main;
@@ -5718,13 +5823,13 @@ function registrarEventosDragon() {
             escena.tweens.add({ targets: p, x: p.x + Math.cos(a) * (60 + Math.random() * 120), y: p.y - 40 - Math.random() * 80, alpha: 0, scale: 0.3, duration: 600 + Math.random() * 400, onComplete: () => p.destroy() });
         }
     });
-    socket.on('terremotoTick', (datos) => {
+    socketOnFx('terremotoTick', (datos) => {
         // Sacudida extra en cada tick del servidor
         const escena = resolverEscenaEfecto(datos.mapa);
         const cam = escena && escena.cameras && escena.cameras.main;
         if (cam && cam.shake) cam.shake(120, 0.003);
     });
-    socket.on('dragonEmpuje', (datos) => {
+    socketOnFx('dragonEmpuje', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         // Polvo del empujón
@@ -5734,7 +5839,7 @@ function registrarEventosDragon() {
         }
         crearTextoDmg(escena, datos.x, datos.y - 60, '¡Empujón!', '#ffaa55', '13px');
     });
-    socket.on('dragonFireball', (datos) => {
+    socketOnFx('dragonFireball', (datos) => {
         const dFb = dragonesCliente.get(datos.id);
         const elFb = elementoDeDragon(dFb || datos);
         const visFb = DRAGON_ELEMENTO_INFO[elFb] || DRAGON_ELEMENTO_INFO.fuego;
@@ -5812,7 +5917,7 @@ function registrarEventosDragon() {
             }
         });
     });
-    socket.on('dragonLanzaImpact', (datos) => {
+    socketOnFx('dragonLanzaImpact', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         const elLzi = DRAGON_ELEMENTO_INFO[datos.elemento] ? datos.elemento : 'fuego';
@@ -5835,7 +5940,7 @@ function registrarEventosDragon() {
             escena.tweens.add({ targets: p, alpha: 0, scale: 0.1, y: p.y - 25, duration: 550 + Math.random() * 350, delay: Math.random() * 200, onComplete: () => p.destroy() });
         }
     });
-    socket.on('dragonLanza', (datos) => {
+    socketOnFx('dragonLanza', (datos) => {
         // Fuerza animacion fire en el sprite (el server ya la manda por dragonMoved)
         const dLz = dragonesCliente.get(datos.id);
         const elLz = elementoDeDragon(dLz || datos);
@@ -5882,21 +5987,19 @@ function registrarEventosDragon() {
             escena.time.delayedCall(i * (4200 / n), () => {
                 // Grandes arriba (como el dragón en el cielo) → se achican al llegar al suelo
                 let dardo;
-                if (elLz === 'agua' && escena.textures.exists('estaca_down_1')) {
-                    // Chuzos de hielo que caen
-                    dardo = escena.add.sprite(sx, sy, 'estaca_down_1').setScale(_escBase * 1.4).setDepth(8999).setAlpha(0.95);
-                    if (escena.anims.exists('estaca_down')) dardo.play('estaca_down');
-                } else if (elLz === 'tierra') {
+                if (elLz === 'tierra') {
                     // Rocas que caen girando
                     dardo = escena.add.sprite(sx, sy, 'roca').setScale(_escBase * 1.1).setDepth(8999).setAlpha(0.95).setRotation(Math.random() * Math.PI * 2);
                     dardo._gira = true;
                 } else {
                     dardo = escena.add.sprite(sx, sy, 'flame_sprite').setScale(_escBase * (1.7 + Math.random() * 0.5)).setDepth(8999).setAlpha(0.95);
                     dardo.play('fireball_anim');
+                    // Agua: misma lluvia de fuego pero con llamas de hielo
+                    if (tintLz != null) dardo.setTint(tintLz);
                 }
                 agregarGlowProyectil(escena, dardo, _escBase * 0.9, 0.28, tintLz);
                 escena.tweens.add({
-                    targets: dardo, x: tx, y: ty, scale: elLz === 'agua' ? _escBase * 0.9 : _escBase * 0.35, duration: dur, ease: 'Linear',
+                    targets: dardo, x: tx, y: ty, scale: _escBase * 0.35, duration: dur, ease: 'Linear',
                     onUpdate: function () {
                         moverGlowConSprite(dardo);
                         if (dardo._gira) dardo.angle += 12;
@@ -5914,7 +6017,8 @@ function registrarEventosDragon() {
                         if (dardo._glowFuego?.active) dardo._glowFuego.destroy();
                         dardo.destroy();
                         pulsoLuzImpactoFuego(escena, tx, ty, 0.6, 0.4, tintLz);
-                        if (elLz === 'agua') efectoImpactoHielo(escena, tx, ty);
+                        // Sin sonido por dardo: 14+ impactos de hielo seguidos hacían demasiado ruido.
+                        if (elLz === 'agua') efectoImpactoHielo(escena, tx, ty, { sonido: false });
                         if (elLz === 'tierra' && Math.random() < 0.5) reproducirPicosDeTierra(tx, ty, 45, 0, false, { escena });
                         for (let j = 0; j < 4; j++) {
                             const p = escena.add.sprite(tx + (Math.random() - 0.5) * 34, ty + (Math.random() - 0.5) * 24, 'flame_sprite').setScale(0.3).setDepth(8998).setAlpha(0.95);
@@ -5928,7 +6032,7 @@ function registrarEventosDragon() {
         }
     });
     // ═══ CONO DE FUEGO: aliento de dragón — sheet OpenVFX apuntado a la boca ═══
-    socket.on('dragonConoFuego', (datos) => {
+    socketOnFx('dragonConoFuego', (datos) => {
         const d = dragonesCliente.get(datos.id);
         const elCono = elementoDeDragon(d || datos);
         const visCono = DRAGON_ELEMENTO_INFO[elCono] || DRAGON_ELEMENTO_INFO.fuego;
@@ -6058,12 +6162,12 @@ function registrarEventosDragon() {
         _checkFireCono();
     });
     // Re-apuntar el aliento OpenVFX al cardinal actual (el server lo snap-ea a 4 direcciones)
-    socket.on('dragonConoAim', (datos) => {
+    socketOnFx('dragonConoAim', (datos) => {
         const d = dragonesCliente.get(datos.id);
         const h = d && d._conoHandle;
         if (h && h.aim) { try { h.aim(datos.x, datos.y); } catch (e) {} }
     });
-    socket.on('dragonFireballHit', (datos) => {
+    socketOnFx('dragonFireballHit', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         const elHit = DRAGON_ELEMENTO_INFO[datos.elemento] ? datos.elemento : 'fuego';
@@ -6094,11 +6198,11 @@ function registrarEventosDragon() {
         if (elHit === 'agua') efectoImpactoHielo(escena, datos.x, datos.y - 10);
         if (elHit === 'tierra' && Math.random() < 0.6) reproducirPicosDeTierra(datos.x, datos.y - 10, 50, 0, false, { escena });
     });
-    socket.on('dragonFireballMiss', (datos) => {
+    socketOnFx('dragonFireballMiss', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (escena && datos.x !== undefined) crearTextoDmg(escena, datos.x, datos.y - 30, 'FALLO', '#ffff88', '12px');
     });
-    socket.on('dragonFireImpact', (datos) => {
+    socketOnFx('dragonFireImpact', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         const elImp = DRAGON_ELEMENTO_INFO[datos.elemento] ? datos.elemento : 'fuego';
@@ -6111,7 +6215,7 @@ function registrarEventosDragon() {
         }
         if (elImp === 'agua') efectoImpactoHielo(escena, datos.x, datos.y);
     });
-    socket.on('dragonCriticoFuego', (datos) => {
+    socketOnFx('dragonCriticoFuego', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (!escena || datos.x === undefined) return;
         const elCrit = DRAGON_ELEMENTO_INFO[datos.elemento] ? datos.elemento : 'fuego';
@@ -6124,11 +6228,11 @@ function registrarEventosDragon() {
             escena.tweens.add({ targets: chisp, alpha: 0, scale: 0.08, duration: 300, delay: Math.random() * 60, onComplete: () => chisp.destroy() });
         }
     });
-    socket.on('dragonMiss', (datos) => {
+    socketOnFx('dragonMiss', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (escena && datos.x !== undefined) crearTextoDmg(escena, datos.x, datos.y - 30, 'FALLO', '#ffff88', '12px');
     });
-    socket.on('dragonHit', (datos) => {
+    socketOnFx('dragonHit', (datos) => {
         const escena = resolverEscenaEfecto(datos.mapa);
         if (escena && datos.x !== undefined) crearTextoDmg(escena, datos.x, datos.y - 40, datos.parabola ? '¡Doble golpe!' : '¡Golpe!', '#ffcc55', '12px');
     });
@@ -6752,7 +6856,7 @@ class NevadoScene extends Phaser.Scene {
             if (!modoApuntarActivo) return;
             const mundo = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
             if (modoApuntarTipo === 'posicion') {
-                if (skillApuntarPendiente === 'absoluto') moverCirculoApuntarAbsoluto(mundo.x, mundo.y);
+                if (skillApuntarPendiente === 'absoluto' || skillApuntarPendiente === 'agujero_negro') moverCirculoApuntarAbsoluto(mundo.x, mundo.y);
                 else moverCirculoApuntarMeteoro(mundo.x, mundo.y);
                 return;
             }
@@ -6793,6 +6897,10 @@ class NevadoScene extends Phaser.Scene {
                 iniciarCasteoMago('absoluto', () => lanzarAbsolutoEnPosicion(x, y));
             } else if (skill === 'explosion') {
                 iniciarCasteoMago('explosion', () => lanzarExplosionEnPosicion(x, y));
+            } else if (skill === 'agujero_negro') {
+                iniciarCasteoMago('agujero_negro', () => lanzarAgujeroNegroEnPosicion(x, y));
+            } else if (HECHIZOS_OPENVFX[skill]) {
+                iniciarCasteoMago(skill, () => lanzarHechizoVfxEnPosicion(skill, x, y));
             } else iniciarCasteoMago('meteoro', () => lanzarMeteoroEnPosicion(x, y));
         });
         this.avatarMuertoNevado = false;
@@ -9880,7 +9988,8 @@ setInterval(() => {
     if (pClassName === 'MAGO' && !magiaElegida && juegoIniciado && _statsServidorListos && !window._magiaModalBucle) {
         const nFuego = playerStats.atqFuego || 0;
         const nAgua  = playerStats.atqAgua  || 0;
-        if (nFuego >= 30 || nAgua >= 30) {
+        const nOsc   = playerStats.atqOscuridad || 0;
+        if (nFuego >= 30 || nAgua >= 30 || nOsc >= 30) {
             const ui = document.getElementById('elegir-magia-ui');
             if (ui && ui.style.display === 'none') {
                 mostrarElegirMagia();
@@ -10080,6 +10189,18 @@ const CAST_TIMES_MAGO = {
     estaca_hielo: 800,
     picosdetierra: 800,
     trueno:   800,
+    bola_sombra: 800,
+    agujero_negro: 1200,
+    cometa: 1500,
+    rayo_orbital: 1500,
+    granizada: 1200,
+    lluvia_rocas: 1200,
+    terreno_igneo: 1200,
+    grieta: 1500,
+    golpe_al_suelo: 600,
+    ola_espadas: 500,
+    clerigo_barrera: 800,
+    circulo_invocacion: 1500,
     absoluto: 3000,
     meteoro:  3000,
     explosion: 1000,
@@ -10091,6 +10212,7 @@ const COSTOS_MAGO = {
     absoluto: 500,
     meteoro:  500,
     explosion: 350,
+    agujero_negro: 150,
     flama:    400,
     hellintheearth: 700
 };
@@ -10123,6 +10245,18 @@ function puedeUsarSkillMago(skillId) {
     }
     if (skillId === 'explosion' && magiaElegida !== 'fuego') {
         mostrarMensaje('Necesitas el Camino del Fuego', 'error');
+        return false;
+    }
+    if ((skillId === 'bola_sombra' || skillId === 'agujero_negro' || skillId === 'grieta') && magiaElegida !== 'oscuridad') {
+        mostrarMensaje('Necesitas el Camino de Oscuridad', 'error');
+        return false;
+    }
+    if ((skillId === 'terreno_igneo' && magiaElegida !== 'fuego') || (skillId === 'granizada' && magiaElegida !== 'agua')) {
+        mostrarMensaje('Este hechizo pertenece a otro camino de magia', 'error');
+        return false;
+    }
+    if (skillId === 'cometa' && magiaElegida !== 'fuego' && magiaElegida !== 'agua') {
+        mostrarMensaje('El Cometa solo lo lanzan los Caminos de Fuego y de Agua', 'error');
         return false;
     }
 
@@ -10680,7 +10814,15 @@ const REQ_ESP_MAGO = {
     hellintheearth: { stat: 'atqFuego', nivel: 75 },
     absoluto:       { stat: 'atqAgua',  nivel: 50 },
     picosdetierra:  { stat: 'atqTierra', nivel: 0 },
-    trueno:         { stat: 'atqRayo',  nivel: 0 }
+    trueno:         { stat: 'atqRayo',  nivel: 0 },
+    bola_sombra:    { stat: 'atqOscuridad', nivel: 0 },
+    agujero_negro:  { stat: 'atqOscuridad', nivel: 20 },
+    cometa:         { stat: 'atqFuego', nivel: 20 },
+    rayo_orbital:   { stat: 'atqRayo',  nivel: 20 },
+    granizada:      { stat: 'atqAgua',  nivel: 20 },
+    lluvia_rocas:   { stat: 'atqTierra', nivel: 20 },
+    terreno_igneo:  { stat: 'atqFuego', nivel: 20 },
+    grieta:         { stat: 'atqOscuridad', nivel: 20 }
 };
 
 // Requisito de especialidad de una skill segun la clase activa.
@@ -10777,11 +10919,42 @@ function estadoBloqueoSkill(skill) {
             motivoBloqueoMagia = 'Requiere Nv.30 de ' + nombreElemento + ' y elegir ese camino (tenes Nv.' + nivelActual + ')';
         } else if (magiaElegida !== caminoRequerido) {
             bloqueoMagia = true;
-            motivoBloqueoMagia = 'Elegiste el Camino del ' + (magiaElegida === 'agua' ? 'Agua' : 'Fuego') + '. Este camino te queda bloqueado.';
+            const nombresCamino = { fuego: 'Fuego', agua: 'Agua', oscuridad: 'Oscuridad' };
+            motivoBloqueoMagia = 'Elegiste el Camino de ' + (nombresCamino[magiaElegida] || magiaElegida) + '. Este camino te queda bloqueado.';
         } else if (nivelActual < 30) {
             bloqueoMagia = true;
             motivoBloqueoMagia = 'Requiere Nv.30 de ' + nombreElemento + ' (tenes Nv.' + nivelActual + ')';
         }
+    }
+    // Skills del Camino de Oscuridad: bloqueadas hasta elegir ese camino.
+    if (skill.id === 'bola_sombra' || skill.id === 'agujero_negro' || skill.id === 'grieta') {
+        const nivelActual = playerStats.atqOscuridad || 0;
+        if (!magiaElegida) {
+            bloqueoMagia = true;
+            motivoBloqueoMagia = 'Requiere Nv.30 de Oscuridad y elegir ese camino (tenes Nv.' + nivelActual + ')';
+        } else if (magiaElegida !== 'oscuridad') {
+            bloqueoMagia = true;
+            motivoBloqueoMagia = 'Elegiste otro camino. Este camino te queda bloqueado.';
+        } else if (nivelActual < 30) {
+            bloqueoMagia = true;
+            motivoBloqueoMagia = 'Requiere Nv.30 de Oscuridad (tenes Nv.' + nivelActual + ')';
+        }
+    }
+    // Hechizos OpenVFX atados a un camino de elemento.
+    const caminoHechizoVfx = { terreno_igneo: 'fuego', granizada: 'agua' }[skill.id];
+    if (caminoHechizoVfx && magiaElegida !== caminoHechizoVfx) {
+        bloqueoMagia = true;
+        const nombresCam = { fuego: 'Fuego', agua: 'Agua' };
+        motivoBloqueoMagia = magiaElegida
+            ? 'Este hechizo pertenece al Camino de ' + nombresCam[caminoHechizoVfx] + '.'
+            : 'Requiere elegir un camino de magia (Nv.30)';
+    }
+    // Cometa: disponible en los caminos de Fuego y de Agua.
+    if (skill.id === 'cometa' && magiaElegida !== 'fuego' && magiaElegida !== 'agua') {
+        bloqueoMagia = true;
+        motivoBloqueoMagia = magiaElegida
+            ? 'El Cometa solo lo lanzan los Caminos de Fuego y de Agua.'
+            : 'Requiere elegir un camino de magia (Nv.30)';
     }
     let bloqueoNivel = false;
     let motivoBloqueoNivel = '';
@@ -11032,13 +11205,13 @@ const CAMINOS_FUTUROS_ILUSIONISTA = [
 // camino y sus skills ★ brotan en línea desde ahí. Las skills de libro (flama,
 // hellintheearth) solo aparecen cuando ya fueron aprendidas.
 const CAMINOS_MAGO = {
-    atqFuego:     { color: '#ff8a4a', orden: ['fireball', 'explosion', 'meteoro', 'flama', 'hellintheearth'] },
-    atqAgua:      { color: '#7fd2ff', orden: ['estaca_hielo', 'absoluto'] },
-    atqTierra:    { color: '#d8b06a', orden: ['picosdetierra'] },
+    atqFuego:     { color: '#ff8a4a', orden: ['fireball', 'cometa', 'terreno_igneo', 'explosion', 'meteoro', 'flama', 'hellintheearth'] },
+    atqAgua:      { color: '#7fd2ff', orden: ['estaca_hielo', 'granizada', 'cometa', 'absoluto'] },
+    atqTierra:    { color: '#d8b06a', orden: ['picosdetierra', 'lluvia_rocas'] },
     atqViento:    { color: '#b6f0c2', orden: [] },
     atqLuz:       { color: '#fff3b0', orden: [] },
-    atqRayo:      { color: '#ffe066', orden: ['trueno'] },
-    atqOscuridad: { color: '#b18cff', orden: [] }
+    atqRayo:      { color: '#ffe066', orden: ['trueno', 'rayo_orbital'] },
+    atqOscuridad: { color: '#b18cff', orden: ['bola_sombra', 'agujero_negro', 'grieta'] }
 };
 
 function htmlSeguroPanel(txt) {
@@ -11391,7 +11564,7 @@ function renderizarPanelSkillsFull() {
         // skills ★ brotan en línea desde ahí. Las skills de libro solo aparecen aprendidas.
         const nEsp = especialidades.length;
         const xRoot = 12;
-        const xSkills = [26, 40, 54, 68, 82];
+        const xSkills = [20, 30, 40, 50, 60, 70, 80, 90];
         especialidades.forEach((esp, i) => {
             const cfg = CAMINOS_MAGO[esp.stat] || { color: '#9fc6ff', orden: [] };
             const color = cfg.color;
@@ -11610,10 +11783,11 @@ function detenerEstelaHieloProyectil(p) {
     }
 }
 
-function efectoImpactoHielo(escena, x, y) {
-    if (!escena) return;
+function efectoImpactoHielo(escena, x, y, opciones = {}) {
+    if (!escena || pestanaOculta) return;
     asegurarTexturaParticulaHielo(escena);
-    if (escena.sound) escena.sound.play('sonidoImpactoHielo', { volume: window.volumenFX, allowMultiple: true });
+    const conSonido = opciones.sonido !== false;
+    if (conSonido && escena.sound) escena.sound.play('sonidoImpactoHielo', { volume: window.volumenFX, allowMultiple: true });
     const destello = escena.add.circle(x, y, 4, 0xbfe8ff, 0.35).setDepth(900001);
     escena.tweens.add({ targets: destello, alpha: 0, scale: 1.8, duration: 200, onComplete: () => { if (destello && destello.active) destello.destroy(); } });
     const emisor = escena.add.particles(x, y, 'particula_hielo', {
@@ -11646,6 +11820,7 @@ function aplicarAlturaProyectil(p, alt) {
 }
 
 function crearProyectil(origenX, origenY, targetX, targetY, damage, esLocal = true, opciones = {}) {
+    if (pestanaOculta) return; // pestaña oculta: no acumular proyectiles visuales
     const escena = opciones.escena || (opciones.mapa ? resolverEscenaEfecto(opciones.mapa) : escenaCombateActual());
     if (!escena) return;
     const enNevado = !!escena.avatar;
@@ -11675,6 +11850,8 @@ function crearProyectil(origenX, origenY, targetX, targetY, damage, esLocal = tr
     const velocityY = Math.sin(angle) * velInicial;
     // Estaca de Hielo (MAGO): mismo comportamiento que Fireball pero con sprite/anim de estaca y dano de agua.
     const esEstacaHielo = opciones.skill === 'estaca_hielo';
+    // Bola de Sombra del Mago: proyectil oscuro (violeta) con daño de oscuridad.
+    const esBolaSombra = opciones.skill === 'bola_sombra';
     const dirBase = (Math.abs(angle) <= Math.PI / 4) ? 'right'
         : (Math.abs(angle) >= 3 * Math.PI / 4) ? 'left'
         : (angle > 0 ? 'down' : 'up');
@@ -11694,6 +11871,7 @@ function crearProyectil(origenX, origenY, targetX, targetY, damage, esLocal = tr
     proyectil._sueloY = origenY;
     if (esEstacaHielo) { /* la estaca ya tiene su propio color de hielo */ }
     else if (esNecromancer) proyectil.setTint(0x444444);
+    else if (esBolaSombra) proyectil.setTint(0x8844cc);
     else if (clase === 'MAGO') proyectil.setTint(0xff6600);
     escena.physics.add.existing(proyectil);
     if (esEstacaHielo) {
@@ -11708,13 +11886,13 @@ function crearProyectil(origenX, origenY, targetX, targetY, damage, esLocal = tr
     proyectil.body.setCollideWorldBounds(false);
     proyectil.damage = danoProyectil;
     proyectil.esCritico = criticoProyectil;
-    proyectil.elemento = esEstacaHielo ? 'hielo' : (esNecromancer ? 'oscuridad' : 'fuego');
+    proyectil.elemento = esEstacaHielo ? 'hielo' : ((esNecromancer || esBolaSombra) ? 'oscuridad' : 'fuego');
     proyectil.ownerId = esLocal && socket ? socket.id : (opciones.ownerId || null);
     proyectil.puedeDanar = esLocal && proyectil.ownerId === socket.id;
     proyectil.startX = origenX;
     proyectil.startY = origenY;
     // Fireball y Estaca de Hielo recorren lo mismo que la flecha básica del cazador (600px)
-    if (opciones.skill === 'fireball' || opciones.skill === 'estaca_hielo') proyectil.distMax = 600;
+    if (opciones.skill === 'fireball' || opciones.skill === 'estaca_hielo' || opciones.skill === 'bola_sombra') proyectil.distMax = 600;
     proyectil.esTeledirigido = esNecromancer;
     proyectil.velocidadActual = velInicial;
     proyectil.creadoEn = Date.now();
@@ -11739,7 +11917,7 @@ function crearProyectil(origenX, origenY, targetX, targetY, damage, esLocal = tr
                 if (p.puedeDanar && socket && socket.connected) {
                     aplicarDanioAreaElemental(el.x, el.y, 42, p.damage, p.elemento || (clase === 'MAGO' ? 'fuego' : 'oscuridad'), !!p.esCritico);
                 }
-                const impacto = escena.add.circle(el.x, el.y - 10, 28, p.elemento === 'hielo' ? 0x66ccff : (clase === 'MAGO' ? 0xff7722 : 0x8844aa), 0.55).setDepth(900001);
+                const impacto = escena.add.circle(el.x, el.y - 10, 28, p.elemento === 'hielo' ? 0x66ccff : (p.elemento === 'oscuridad' ? 0x8844aa : (clase === 'MAGO' ? 0xff7722 : 0x8844aa)), 0.55).setDepth(900001);
                 escena.tweens.add({ targets: impacto, alpha: 0, scale: 1.8, duration: 300, onComplete: () => { if (impacto && impacto.active) impacto.destroy(); } });
                 if (p.elemento === 'hielo') efectoImpactoHielo(escena, el.x, el.y - 10);
                 detenerEstelaHieloProyectil(p);
@@ -12262,7 +12440,7 @@ function reproducirSonidoPosicional(key, x, y, volumenBase = null, extra = null)
     } catch(e) { return null; }
 }
 function crearTextoDmg(esc, x, y, txt, col, sz, esCritico, prioritario) {
-    if (!esc) return;
+    if (!esc || pestanaOculta) return; // pestaña oculta: no acumular textos de daño
     // Limitar a 30 textos flotantes activos... pero el daño que RECIBE el jugador se muestra SIEMPRE
     if (!window._textosActivos) window._textosActivos = 0;
     if (!prioritario && window._textosActivos > 30) return;
@@ -12789,13 +12967,15 @@ function mostrarElegirMagia() {
 
     const nivelFuego = playerStats.atqFuego || 0;
     const nivelAgua  = playerStats.atqAgua  || 0;
+    const nivelOsc   = playerStats.atqOscuridad || 0;
 
-    if (nivelFuego < 30 && nivelAgua < 30) return;
+    if (nivelFuego < 30 && nivelAgua < 30 && nivelOsc < 30) return;
 
     document.getElementById('elegir-magia-ui').style.display = 'block';
 
     const cardFuego = document.getElementById('camino-fuego-card');
     const cardAgua  = document.getElementById('camino-agua-card');
+    const cardOsc   = document.getElementById('camino-oscuridad-card');
 
     if (nivelFuego < 30) {
         cardFuego.style.opacity = '0.4';
@@ -12806,6 +12986,11 @@ function mostrarElegirMagia() {
         cardAgua.style.opacity = '0.4';
         cardAgua.style.pointerEvents = 'none';
         cardAgua.style.cursor = 'not-allowed';
+    }
+    if (cardOsc && nivelOsc < 30) {
+        cardOsc.style.opacity = '0.4';
+        cardOsc.style.pointerEvents = 'none';
+        cardOsc.style.cursor = 'not-allowed';
     }
 }
 
@@ -12818,14 +13003,16 @@ function elegirCaminoMagia(camino) {
     if (magiaElegida) { mostrarMensaje('Ya elegiste tu camino', 'error'); return; }
     if (pClassName !== 'MAGO') { mostrarMensaje('Solo Mago', 'error'); return; }
 
-    const nivelActual = camino === 'fuego' ? (playerStats.atqFuego || 0) : (playerStats.atqAgua || 0);
+    const statsCamino = { fuego: 'atqFuego', agua: 'atqAgua', oscuridad: 'atqOscuridad' };
+    const nombresCamino = { fuego: 'FUEGO', agua: 'AGUA', oscuridad: 'OSCURIDAD' };
+    const desbloqueosCamino = { fuego: 'Meteoro', agua: 'Absoluto', oscuridad: 'Bola de Sombra' };
+    const nivelActual = playerStats[statsCamino[camino]] || 0;
     if (nivelActual < 30) {
-        mostrarMensaje('Necesitas Nv.30 de ' + (camino === 'fuego' ? 'Fuego' : 'Agua'), 'error');
+        mostrarMensaje('Necesitas Nv.30 de ' + nombresCamino[camino], 'error');
         return;
     }
 
-    const nombreCamino = camino === 'fuego' ? 'FUEGO' : 'AGUA';
-    if (!confirm('Confirmas elegir el CAMINO DEL ' + nombreCamino + '?\n\nEsta eleccion es PERMANENTE.\nDesbloqueas: ' + (camino === 'fuego' ? 'Meteoro' : 'Absoluto') + '\nY perdes acceso al otro.')) return;
+    if (!confirm('Confirmas elegir el CAMINO DE ' + nombresCamino[camino] + '?\n\nEsta eleccion es PERMANENTE.\nDesbloqueas: ' + desbloqueosCamino[camino] + '\nY perdes acceso a los hechizos fuertes de los otros caminos.')) return;
 
     // ═══ FIX: marcar como elegido ANTES de esperar al server
     magiaElegida = camino;
@@ -14110,6 +14297,7 @@ function reproducirEfectoAbsoluto(x, y, escala, duracionMs, onGolpe, escenaEfect
 // PASO 12: Efecto "Meteoro" (cae desde el espacio)
 // ===============================================================
 function reproducirEfectoMeteoro(targetX, targetY, opts) {
+    if (pestanaOculta) return;
     opts = opts || {};
     const currentScene = opts.escena || escenaCombateActual();
     if (!currentScene || !currentScene.anims.exists('meteoro_caer_anim')) return;
@@ -17036,7 +17224,7 @@ socket.on('impactoInmune', (data) => {
 });
 
 // Flechas del Cazador de otros jugadores (solo visual)
-socket.on('flechaCazadorCreada', (data) => {
+socketOnFx('flechaCazadorCreada', (data) => {
     if (!data) return;
     // Cada mapa dibuja SOLO sus propias flechas: no se filtra lo del otro mapa.
     if ((data.mapa || 'principal') !== (enMapaNevado ? 'nevado' : 'principal')) return;
@@ -17268,7 +17456,7 @@ socket.on('jardinInocenteFin', (data) => {
 });
 
 // ═══ Efecto visual de Plegaria para TODOS ═══
-socket.on('plegariaEfecto', (data) => {
+socketOnFx('plegariaEfecto', (data) => {
     if (!data) return;
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escena) return;
@@ -17291,7 +17479,7 @@ socket.on('plegariaEfecto', (data) => {
 });
 
 // ─── Curación: verde suave, aura + cruces ───
-socket.on('clerigoCuraEffect', (data) => {
+socketOnFx('clerigoCuraEffect', (data) => {
     if (!data) return;
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escena) return;
@@ -17366,7 +17554,7 @@ function crearEfectoCura(x, y, curacion, escenaEfecto) {
 }
 
 // ─── Oración: dorado, anillos suaves + auras sobre aliados ───
-socket.on('clerigoOracionEffect', (data) => {
+socketOnFx('clerigoOracionEffect', (data) => {
     if (!data) return;
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escena) return;
@@ -17449,7 +17637,7 @@ function crearEfectoOracion(x, y, afectados, escenaEfecto) {
 }
 
 // ─── Purificar: blanco limpio, aspas cortas ───
-socket.on('clerigoPurificarEffect', (data) => {
+socketOnFx('clerigoPurificarEffect', (data) => {
     if (!data) return;
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escena) return;
@@ -17459,13 +17647,13 @@ socket.on('clerigoPurificarEffect', (data) => {
 });
 
 // ─── Resurrección: pluma dorada + sonido ───
-socket.on('clerigoResurreccionExito', (data) => {
+socketOnFx('clerigoResurreccionExito', (data) => {
     const cdVisual = COOLDOWNS_SKILLS['clerigo_resurreccion'] || COOLDOWNS_CLERIGO['clerigo_resurreccion'];
     if (cdVisual) iniciarCooldownSkill('clerigo_resurreccion', cdVisual);
     marcarCooldownSkillClerigo('clerigo_resurreccion');
     mostrarMensaje('Resurrección confirmada por el servidor', 'exito');
 });
-socket.on('clerigoResurreccionEffect', (data) => {
+socketOnFx('clerigoResurreccionEffect', (data) => {
     if (!data) return;
     const escenaEfectoRes = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escenaEfectoRes) return;
@@ -17742,7 +17930,7 @@ socket.on('congelamientoTerminado', (data) => {
 
 
 // ═══ NUEVO: ver el meteoro de otros jugadores ═══
-socket.on('meteoroVisualRemoto', (data) => {
+socketOnFx('meteoroVisualRemoto', (data) => {
     if (!data) return;
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escena || typeof reproducirEfectoMeteoro !== 'function') return;
@@ -17754,7 +17942,7 @@ socket.on('meteoroVisualRemoto', (data) => {
 });
 
 // ═══ NUEVO: ver la Explosión de otros jugadores ═══
-socket.on('explosionVisualRemoto', (data) => {
+socketOnFx('explosionVisualRemoto', (data) => {
     if (!data) return;
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escena || typeof reproducirEfectoExplosion !== 'function') return;
@@ -17766,14 +17954,23 @@ socket.on('explosionVisualRemoto', (data) => {
 });
 
 // ═══ NUEVO: ver los Picos de Tierra de otros jugadores ═══
-socket.on('picosTierraVisualRemoto', (data) => {
+socketOnFx('picosTierraVisualRemoto', (data) => {
     if (!data) return;
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escena || typeof reproducirPicosDeTierra !== 'function') return;
     reproducirPicosDeTierra(data.targetX, data.targetY, data.radio || 70, 0, false, { escena: escena });
 });
 
-socket.on('truenoRemoto', (data) => {
+// ═══ Ver los hechizos OpenVFX de otros jugadores ═══
+socketOnFx('hechizoVfxRemoto', (data) => {
+    if (!data || data.casterId === socket.id) return;
+    const cfg = HECHIZOS_OPENVFX[data.skill] || HECHIZOS_VFX_INSTANTANEOS[data.skill];
+    if (!cfg || !cfg.efectos) return;
+    if (!resolverEscenaEfecto(data.mapa)) return;
+    reproducirHechizoOpenVfx(cfg, data.x, data.y);
+});
+
+socketOnFx('truenoRemoto', (data) => {
     if (!data) return;
     const escena = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escena) return;
@@ -17785,7 +17982,7 @@ socket.on('truenoRemoto', (data) => {
 });
 
 // ─── Photon: explosión + knockback (ya existente, sin cambios) ───
-socket.on('clerigoPhotonEffect', (data) => {
+socketOnFx('clerigoPhotonEffect', (data) => {
     if (!data) return;
     const escenaEfecto = data.mapa ? resolverEscenaEfecto(data.mapa) : escenaCombateActual();
     if (!escenaEfecto) return;
@@ -17833,7 +18030,7 @@ socket.on('buffsActivos', (data) => {
     if (typeof actualizarStatsUI === 'function') actualizarStatsUI();
 });
 
-socket.on('clerigoBuffEffect', (data) => {
+socketOnFx('clerigoBuffEffect', (data) => {
     const mapaBuffSkill = {
         atkFisico: 'clerigo_buff_atkfis',
         atkMagico: 'clerigo_buff_atkmag',
@@ -18035,7 +18232,7 @@ socket.on('maldicionVisual', (data) => {
 
 socket.on('maldicionEnemigo', (data) => {
     const escena = (typeof escenaCombateActual === 'function') ? escenaCombateActual() : currentScene;
-    if (escena && data.x !== undefined) crearTextoDmg(escena, data.x, data.y - 30, '', '#b06cff', '16px');
+    if (escena && data.x !== undefined) crearTextoDmg(escena, data.x, data.y - 30, data.inmune ? 'INMUNE' : '', data.inmune ? '#7fe3ff' : '#b06cff', data.inmune ? '13px' : '16px');
 });
 socket.on('maldicionResistida', (data) => {
     const escena = (data && data.mapa) ? resolverEscenaEfecto(data.mapa) : ((typeof escenaCombateActual === 'function') ? escenaCombateActual() : currentScene);
@@ -19360,7 +19557,7 @@ function crearInvocadorCliente(info) { if (!currentScene) return; const letra = 
     socket.on('rocasIniciales', (data) => { if (!window.rocasGrupo) window.rocasGrupo = this.add.group(); window.rocasGrupo.clear(true, true); data.forEach(r => { if (r.activo !== false) { const img = this.add.image(r.x, r.y, 'roca').setScale(0.8).setDepth(r.y); img.rocaId = r.id; configurarInteraccionRoca(img); window.rocasGrupo.add(img); } }); });
     socket.on('rocaObtenida', () => { agregarItemAlInventario('roca', 'material', 'Roca', 'roca_img', 1, true); });
     socket.on('rocaDesaparece', (data) => { if (window.rocasGrupo) window.rocasGrupo.getChildren().forEach(r => { if (r.rocaId === data.id) r.destroy(); }); });
-    socket.on('truenoVisual', (data) => { if (!currentScene) return; const trueno = currentScene.add.sprite(data.targetX, data.targetY - 20, 'trueno_sprite'); trueno.setScale(1.5); trueno.setDepth(10000); trueno.setOrigin(0.5, 1); if (currentScene.anims.exists('trueno_anim')) trueno.play('trueno_anim'); trueno.once('animationcomplete', () => { if (trueno && trueno.active) trueno.destroy(); }); if (currentScene.sound && currentScene.sound.get('truenosound')) { const s = currentScene.sound.get('truenosound'); s.setVolume(window.volumenFX); s.play(); } currentScene.cameras.main.shake(150, 0.012); setTimeout(() => { if (trueno && trueno.active) trueno.destroy(); }, 1500); });
+    socketOnFx('truenoVisual', (data) => { if (!currentScene) return; const trueno = currentScene.add.sprite(data.targetX, data.targetY - 20, 'trueno_sprite'); trueno.setScale(1.5); trueno.setDepth(10000); trueno.setOrigin(0.5, 1); if (currentScene.anims.exists('trueno_anim')) trueno.play('trueno_anim'); trueno.once('animationcomplete', () => { if (trueno && trueno.active) trueno.destroy(); }); if (currentScene.sound && currentScene.sound.get('truenosound')) { const s = currentScene.sound.get('truenosound'); s.setVolume(window.volumenFX); s.play(); } currentScene.cameras.main.shake(150, 0.012); setTimeout(() => { if (trueno && trueno.active) trueno.destroy(); }, 1500); });
     socket.on('rocaRespawn', (data) => { const img = this.add.image(data.x, data.y, 'roca').setScale(0.8).setDepth(data.y); img.rocaId = data.id; configurarInteraccionRoca(img); if (window.rocasGrupo) window.rocasGrupo.add(img); });
     setInterval(() => { if (!player || !player.isAlive) return; monedasSuelo.forEach(m => { if (m && m.texto) m.texto.setVisible(Phaser.Math.Distance.Between(player.x, player.y, m.x, m.y) < 100); }); dropsSuelo.forEach(d => { if (d && d.texto) d.texto.setVisible(Phaser.Math.Distance.Between(player.x, player.y, d.x, d.y) < 100); }); }, 100);
     setInterval(() => { const ahora = Date.now(); for (let i = dropsSuelo.length - 1; i >= 0; i--) { if (dropsSuelo[i] && !dropsSuelo[i].recogida && ahora - (dropsSuelo[i].timestamp || ahora) > (dropsSuelo[i].duracionMs || 120000)) { if (dropsSuelo[i].texto) dropsSuelo[i].texto.destroy(); dropsSuelo[i].destroy(); dropsSuelo.splice(i, 1); } } for (let i = monedasSuelo.length - 1; i >= 0; i--) { if (monedasSuelo[i] && !monedasSuelo[i].recogida && ahora - (monedasSuelo[i].timestamp || ahora) > 120000) { if (monedasSuelo[i].texto) monedasSuelo[i].texto.destroy(); if (monedasSuelo[i].animInterval) clearInterval(monedasSuelo[i].animInterval); monedasSuelo[i].destroy(); monedasSuelo.splice(i, 1); } } }, 10000);
@@ -19507,7 +19704,7 @@ socket.on('academiaActualizada', (data) => {
         if (!modoApuntarActivo) return;
         if (modoApuntarTipo === 'posicion') {
             const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-            if (skillApuntarPendiente === 'absoluto') { moverCirculoApuntarAbsoluto(worldPoint.x, worldPoint.y); } else { moverCirculoApuntarMeteoro(worldPoint.x, worldPoint.y); }
+            if (skillApuntarPendiente === 'absoluto' || skillApuntarPendiente === 'agujero_negro') { moverCirculoApuntarAbsoluto(worldPoint.x, worldPoint.y); } else { moverCirculoApuntarMeteoro(worldPoint.x, worldPoint.y); }
             return;
         }
         if (apuntarPointerId === 'mouse' || pointer.id === apuntarPointerId) {
@@ -19551,6 +19748,8 @@ socket.on('academiaActualizada', (data) => {
             // Iniciar casteo AHORA (el aura roja se dispara al terminar)
             if (skillApuntarPendiente === 'absoluto') { iniciarCasteoMago('absoluto', () => { lanzarAbsolutoEnPosicion(x, y); }); }
             else if (skillApuntarPendiente === 'explosion') { iniciarCasteoMago('explosion', () => { lanzarExplosionEnPosicion(x, y); }); }
+            else if (skillApuntarPendiente === 'agujero_negro') { iniciarCasteoMago('agujero_negro', () => { lanzarAgujeroNegroEnPosicion(x, y); }); }
+            else if (HECHIZOS_OPENVFX[skillApuntarPendiente]) { const sid = skillApuntarPendiente; iniciarCasteoMago(sid, () => { lanzarHechizoVfxEnPosicion(sid, x, y); }); }
             else { iniciarCasteoMago('meteoro', () => { lanzarMeteoroEnPosicion(x, y); }); }
             return;
         }
@@ -19775,9 +19974,28 @@ function solicitarTiempoMundo() {
 }
 
 setInterval(solicitarTiempoMundo, 30000);
+let pestanaOculta = false;
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) solicitarTiempoMundo();
+    pestanaOculta = document.hidden;
+    if (!pestanaOculta) {
+        solicitarTiempoMundo();
+        // Reanudar el audio al volver (se pausó todo al ocultar la pestaña)
+        if (currentScene && currentScene.sound) currentScene.sound.resumeAll();
+    } else if (currentScene && currentScene.sound) {
+        // Pausar TODO el sonido (música + one-shots) para que no se acumule
+        // ni siga sonando en segundo plano.
+        currentScene.sound.pauseAll();
+    }
 });
+
+// Eventos de efecto puramente visuales (proyectiles, lluvia de fuego, cono,
+// terremoto, impactos, curaciones remotas...): se descartan mientras la
+// pestaña está oculta. Sin esto, los handlers de socket siguen creando
+// sprites/tweens/delayedCalls aunque Phaser no renderice, y al volver todo
+// lo acumulado se dibuja de golpe y el juego se satura.
+function socketOnFx(evento, handler) {
+    socket.on(evento, (...args) => { if (!pestanaOculta) handler(...args); });
+}
 
 // Farol: texturas generadas (hueco de luz + brillo cálido).
 const DN_HALO_TEX = 'dn_halo_noche';
@@ -20404,15 +20622,18 @@ function activarApuntadoExplosion() {
     crearCirculoApuntarMeteoro(pos.x, pos.y);
     mostrarMensaje('Hace click en el suelo para lanzar Explosión. ESC o click derecho para cancelar.', 'info');
 }
-function crearCirculoApuntarMeteoro(x, y) {
+function crearCirculoApuntarMeteoro(x, y, colorBase, colorBorde, colorGlow) {
     const escena = escenaCombateActual();
     if (!escena) return;
     if (circuloApuntarSprite) {
         circuloApuntarSprite.destroy();
         circuloApuntarSprite = null;
     }
-    const circulo = escena.add.circle(x, y, 90, 0xff0000, 0.25);
-    circulo.setStrokeStyle(3, 0xff3333, 1);
+    if (colorBase === undefined) colorBase = 0xff0000;
+    if (colorBorde === undefined) colorBorde = 0xff3333;
+    if (colorGlow === undefined) colorGlow = 0xff4444;
+    const circulo = escena.add.circle(x, y, 90, colorBase, 0.25);
+    circulo.setStrokeStyle(3, colorBorde, 1);
     circulo.setDepth(999998);
     circuloApuntarSprite = circulo;
     escena.tweens.add({
@@ -20423,7 +20644,7 @@ function crearCirculoApuntarMeteoro(x, y) {
         repeat: -1,
         ease: 'Sine.easeInOut'
     });
-    const glowInterno = escena.add.circle(x, y, 40, 0xff4444, 0.15);
+    const glowInterno = escena.add.circle(x, y, 40, colorGlow, 0.15);
     glowInterno.setDepth(999997);
     circuloApuntarSprite.glowInterno = glowInterno;
     escena.tweens.add({
@@ -20547,6 +20768,257 @@ function desactivarApuntadoAbsoluto() {
         circuloApuntarSprite = null;
     }
     if (casteandoActivo) interrumpirCasteoMago();
+}
+
+// ═══════════════════════════════════════════════════════════
+// APUNTADO DE AGUJERO NEGRO (Camino de Oscuridad — círculo violeta)
+// ═══════════════════════════════════════════════════════════
+function activarApuntadoAgujeroNegro() {
+    if (modoApuntarActivo) return;
+    if (!player || !player.isAlive) return;
+    if (playerMana < 150) { mostrarMensaje('Maná insuficiente (150)', 'error'); return; }
+    if (estaSkillEnCooldown('agujero_negro')) {
+        const seg = segundosRestantesCooldown('agujero_negro');
+        mostrarMensaje('Agujero Negro en cooldown (' + seg + 's)', 'error');
+        return;
+    }
+    const pos = posicionCombateActual();
+    modoApuntarActivo = true;
+    modoApuntarTipo = 'posicion';
+    skillApuntarPendiente = 'agujero_negro';
+    posicionApuntarMeteoro = { x: pos.x, y: pos.y };
+    crearCirculoApuntarOscuridad(pos.x, pos.y);
+    mostrarMensaje('Hace click en el suelo para abrir el Agujero Negro. ESC o click derecho para cancelar.', 'info');
+}
+function crearCirculoApuntarOscuridad(x, y) {
+    const escena = escenaCombateActual();
+    if (!escena) return;
+    if (circuloApuntarSprite) { circuloApuntarSprite.destroy(); circuloApuntarSprite = null; }
+    const circulo = escena.add.circle(x, y, 110, 0x5533aa, 0.28);
+    circulo.setStrokeStyle(3, 0x9966ff, 1);
+    circulo.setDepth(999998);
+    circuloApuntarSprite = circulo;
+    escena.tweens.add({ targets: circulo, scale: 1.12, alpha: 0.55, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const glowInterno = escena.add.circle(x, y, 45, 0x4422aa, 0.18);
+    glowInterno.setDepth(999997);
+    circuloApuntarSprite.glowInterno = glowInterno;
+    escena.tweens.add({ targets: glowInterno, alpha: 0.4, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+}
+function lanzarAgujeroNegroEnPosicion(targetX, targetY) {
+    if (!player || !player.isAlive) return;
+    if (playerMana < 150) { mostrarMensaje('Maná insuficiente (150)', 'error'); return; }
+    const escena = escenaCombateActual();
+    if (!escena) return;
+
+    playerMana -= 150;
+    if (socket && socket.connected) socket.emit('sincronizarMana', { mana: playerMana });
+    actualizarStatsUI();
+
+    // Daño base: ataque mágico + Oscuridad + arma, con buffs (igual que Meteoro/Explosión)
+    let ataqueMagico = (classStats['MAGO'].ataqueMagico || 0) + Math.floor(playerStats.inteligencia * 1.5);
+    ataqueMagico += getBonusElementalCliente(playerStats.atqOscuridad) + bonusArmaOscuridad;
+    const buffDanoPilar = obtenerBuffPilarJugadorCliente('daño');
+    const buffAtkMagico = obtenerBuffClerigoCliente('atkMagico');
+    const buffOracion = obtenerBuffClerigoCliente('oracion');
+    const danoBase = Math.floor(ataqueMagico * 2.2 * (1 + buffDanoPilar) * (1 + buffAtkMagico) * (1 + buffOracion));
+    const golpeCrit = calcularDanioConCriticoCliente(danoBase);
+    const danoAgujero = golpeCrit.dano;
+    const critAgujero = golpeCrit.esCritico;
+    if (critAgujero) sonarCriticoCliente(escena);
+
+    mostrarMensaje('¡AGUJERO NEGRO!', 'exito');
+    if (socket && socket.connected) {
+        socket.emit('agujeroNegro', {
+            x: targetX,
+            y: targetY,
+            dano: danoAgujero,
+            esCritico: critAgujero,
+            criticoTexto: critAgujero
+        });
+    }
+    // El VFX (void-orb de OpenVFX) llega por 'elementalInvocadoAgujeroNegro' del server.
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HECHIZOS OPENVFX — skills nuevas con VFX real y daño en área
+// ═══════════════════════════════════════════════════════════════
+const HECHIZOS_OPENVFX = {
+    cometa:         { efectos: ['cosmic.meteor'],                            colores: ['#ffb84d'], radio: 110, elemento: 'fuego',     stat: 'atqFuego',      mana: 200, mult: 2.6, retardo: 900, colorCirculo: [0xffaa44, 0xff7722, 0xffcc66], duracion: 2600 },
+    rayo_orbital:   { efectos: ['beam.sky-beam'],                            colores: ['#7fd4ff'], radio: 110, elemento: 'rayo',      stat: 'atqRayo',       mana: 180, mult: 2.6, retardo: 700, colorCirculo: [0x66ccff, 0x3399ff, 0xaaddff], duracion: 2200 },
+    granizada:      { efectos: ['ice.shard-volley', 'ice.frost-spread'],      colores: ['#bfe8ff'], radio: 130, elemento: 'hielo',     stat: 'atqAgua',       mana: 160, mult: 2.2, retardo: 500, colorCirculo: [0x99ddff, 0x55aaff, 0xccf0ff], duracion: 2800 },
+    lluvia_rocas:   { efectos: ['earth.rockfall'],                           colores: ['#caa46a'], radio: 120, elemento: 'tierra',    stat: 'atqTierra',     mana: 160, mult: 2.4, retardo: 800, colorCirculo: [0xd8b06a, 0xa87f4a, 0xe8d0a0], duracion: 2600 },
+    terreno_igneo:  { efectos: ['fire.burning-ground'],                      colores: ['#ff7733'], radio: 130, elemento: 'fuego',     stat: 'atqFuego',      mana: 180, mult: 1.8, retardo: 400, colorCirculo: [0xff6633, 0xcc3300, 0xffaa55], duracion: 5200 },
+    grieta:         { efectos: ['portal.rift', 'cosmic.star-trails'],        colores: ['#b18cff'], radio: 120, elemento: 'oscuridad', stat: 'atqOscuridad',  mana: 200, mult: 2.4, retardo: 500, colorCirculo: [0x9966ff, 0x6633cc, 0xcc99ff], duracion: 3000 }
+};
+const HECHIZOS_VFX_INSTANTANEOS = {
+    golpe_al_suelo: { efectos: ['impact.ground-slam'], colores: ['#aa7744'], radio: 150, elemento: 'tierra', aguante: 35, mult: 2.4, duracion: 1800 },
+    ola_espadas:    { efectos: ['slash.crescent-wave'], colores: ['#aaccff'], radio: 140, elemento: 'corte', aguante: 20, mult: 2.0, duracion: 1600 },
+    clerigo_barrera:{ efectos: ['shield.ward'], colores: ['#66ff99'], radio: 220, duracion: 3000 },
+    circulo_invocacion: { efectos: ['summon.magic-circle'], colores: ['#cc88ff'], radio: 90, duracion: 2200 }
+};
+
+// Reproduce uno o varios efectos OpenVFX en coordenadas de mundo.
+function reproducirHechizoOpenVfx(cfg, x, y, opts) {
+    opts = opts || {};
+    const host = window._openVfxHost;
+    if (!host || !host.vfx || typeof host.vfx.play !== 'function') return;
+    const handles = [];
+    const lista = cfg.efectos || (cfg.efecto ? [cfg.efecto] : []);
+    lista.forEach((id) => {
+        try {
+            const params = { x, y, colors: cfg.colores, radiusPx: cfg.radio };
+            if (cfg.targetDir && opts.dir) {
+                params.target = [x + opts.dir.x * 130, y + opts.dir.y * 130];
+            }
+            const h = host.vfx.play(id, params);
+            if (h) handles.push(h);
+        } catch (e) { /* efecto no disponible en este bundle */ }
+    });
+    const dur = cfg.duracion || 2500;
+    setTimeout(() => {
+        handles.forEach(h => { try { if (h && h.stop) h.stop(); } catch (e) {} });
+    }, dur);
+}
+
+// Apuntado genérico por posición para los hechizos OpenVFX del mago.
+function activarApuntadoHechizoVfx(skillId) {
+    if (modoApuntarActivo) return;
+    if (!player || !player.isAlive) return;
+    const cfg = HECHIZOS_OPENVFX[skillId];
+    if (!cfg) return;
+    if (playerMana < cfg.mana) { mostrarMensaje('Maná insuficiente (' + cfg.mana + ')', 'error'); return; }
+    if (estaSkillEnCooldown(skillId)) {
+        const seg = segundosRestantesCooldown(skillId);
+        mostrarMensaje(SKILLS_DATA[skillId].nombre + ' en cooldown (' + seg + 's)', 'error');
+        return;
+    }
+    const pos = posicionCombateActual();
+    modoApuntarActivo = true;
+    modoApuntarTipo = 'posicion';
+    skillApuntarPendiente = skillId;
+    posicionApuntarMeteoro = { x: pos.x, y: pos.y };
+    crearCirculoApuntarMeteoro(pos.x, pos.y, cfg.colorCirculo ? cfg.colorCirculo[0] : 0xff0000, cfg.colorCirculo ? cfg.colorCirculo[1] : 0xff3333, cfg.colorCirculo ? cfg.colorCirculo[2] : 0xff4444);
+    mostrarMensaje('Hace click en el suelo para lanzar ' + SKILLS_DATA[skillId].nombre + '. ESC o click derecho para cancelar.', 'info');
+}
+
+// Lanza un hechizo OpenVFX en la posición apuntada: VFX local + daño diferido al servidor.
+function lanzarHechizoVfxEnPosicion(skillId, x, y) {
+    const cfg = HECHIZOS_OPENVFX[skillId];
+    if (!cfg || !player || !player.isAlive) return;
+    if (playerMana < cfg.mana) { mostrarMensaje('Maná insuficiente (' + cfg.mana + ')', 'error'); return; }
+    const escena = escenaCombateActual();
+    if (!escena) return;
+
+    playerMana -= cfg.mana;
+    if (socket && socket.connected) socket.emit('sincronizarMana', { mana: playerMana });
+    actualizarStatsUI();
+
+    let ataqueMagico = (classStats['MAGO'].ataqueMagico || 0) + Math.floor(playerStats.inteligencia * 1.5);
+    ataqueMagico += getBonusElementalCliente(playerStats[cfg.stat] || 0);
+    const bonusArmaVfx = { atqFuego: bonusArmaFuego, atqLuz: bonusArmaLuz, atqOscuridad: bonusArmaOscuridad }[cfg.stat] || 0;
+    ataqueMagico += bonusArmaVfx;
+    const buffDanoPilar = obtenerBuffPilarJugadorCliente('daño');
+    const buffAtkMagico = obtenerBuffClerigoCliente('atkMagico');
+    const buffOracion = obtenerBuffClerigoCliente('oracion');
+    const danoBase = Math.floor(ataqueMagico * cfg.mult * (1 + buffDanoPilar) * (1 + buffAtkMagico) * (1 + buffOracion));
+    const golpeCrit = calcularDanioConCriticoCliente(danoBase);
+    const danoHechizo = golpeCrit.dano;
+    const critHechizo = golpeCrit.esCritico;
+    if (critHechizo) sonarCriticoCliente(escena);
+
+    reproducirHechizoOpenVfx(cfg, x, y);
+    mostrarMensaje('¡' + SKILLS_DATA[skillId].nombre.toUpperCase() + '!', 'exito');
+
+    const emitir = () => {
+        if (socket && socket.connected) {
+            socket.emit('hechizoVfx', {
+                skill: skillId, x: x, y: y,
+                dano: danoHechizo, esCritico: critHechizo, criticoTexto: critHechizo
+            });
+        }
+    };
+    if (cfg.retardo && cfg.retardo > 0) escena.time.delayedCall(cfg.retardo, emitir);
+    else emitir();
+    iniciarCooldownSkill(skillId, COOLDOWNDS_SKILLS[skillId]);
+}
+
+// ═══ Skills instantáneas OpenVFX (sin apuntado) ═══
+function direccionVectorJugador() {
+    const d = player ? player.lastDir : 'Abajo';
+    switch (d) {
+        case 'Derecha': return { x: 1, y: 0 };
+        case 'Izquierda': return { x: -1, y: 0 };
+        case 'Arriba': return { x: 0, y: -1 };
+        default: return { x: 0, y: 1 };
+    }
+}
+function usarGolpeAlSuelo() {
+    if (pClassName !== 'BARBARO') { mostrarMensaje('[!] Solo los Barbaros', 'error'); return; }
+    if (!player || !player.isAlive) return;
+    if (playerAguante < 35) { mostrarMensaje('[!] Aguante insuficiente (35)', 'error'); return; }
+    if (estaSkillEnCooldown('golpe_al_suelo')) { const seg = segundosRestantesCooldown('golpe_al_suelo'); mostrarMensaje('Golpe al Suelo en cooldown (' + seg + 's)', 'error'); return; }
+    playerAguante -= 35; actualizarStatsUI();
+    const pos = posicionCombateActual();
+    reproducirHechizoOpenVfx(HECHIZOS_VFX_INSTANTANEOS.golpe_al_suelo, pos.x, pos.y + 10);
+    if (currentScene) currentScene.cameras.main.shake(150, 0.008);
+    let atk = (classStats[pClassName].ataqueFisico || 0) + (playerStats.fuerza || 0);
+    const ai = equipamiento.arma ? encontrarItemPorId(equipamiento.arma) : null;
+    if (ai && ai.ataqueFisico) atk += ai.ataqueFisico;
+    const buffDano = obtenerBuffPilarJugadorCliente('daño');
+    const danoBase = Math.floor(atk * HECHIZOS_VFX_INSTANTANEOS.golpe_al_suelo.mult * multiplicadorDanoFisicoActual() * (1 + buffDano));
+    const golpeCrit = calcularDanioConCriticoCliente(danoBase);
+    if (golpeCrit.esCritico) sonarCriticoCliente(currentScene);
+    if (socket && socket.connected) {
+        socket.emit('hechizoVfx', { skill: 'golpe_al_suelo', x: pos.x, y: pos.y, dano: golpeCrit.dano, esCritico: golpeCrit.esCritico, criticoTexto: golpeCrit.esCritico });
+    }
+    mostrarMensaje('¡GOLPE AL SUELO!', 'exito');
+    iniciarCooldownSkill('golpe_al_suelo', COOLDOWNDS_SKILLS['golpe_al_suelo']);
+}
+function usarOlaEspadas() {
+    if (pClassName !== 'CABALLERO') { mostrarMensaje('[!] Solo el Caballero', 'error'); return; }
+    if (!player || !player.isAlive) return;
+    if (playerAguante < 20) { mostrarMensaje('[!] Aguante insuficiente (20)', 'error'); return; }
+    if (estaSkillEnCooldown('ola_espadas')) { const seg = segundosRestantesCooldown('ola_espadas'); mostrarMensaje('Ola de Espadas en cooldown (' + seg + 's)', 'error'); return; }
+    playerAguante -= 20; actualizarStatsUI();
+    const pos = posicionCombateActual();
+    const dir = direccionVectorJugador();
+    const cfg = HECHIZOS_VFX_INSTANTANEOS.ola_espadas;
+    cfg.targetDir = true;
+    reproducirHechizoOpenVfx(cfg, pos.x, pos.y, { dir: dir });
+    cfg.targetDir = false;
+    let atk = (classStats[pClassName].ataqueFisico || 0) + (playerStats.fuerza || 0);
+    const ai = equipamiento.arma ? encontrarItemPorId(equipamiento.arma) : null;
+    if (ai && ai.ataqueFisico) atk += ai.ataqueFisico;
+    const buffDano = obtenerBuffPilarJugadorCliente('daño');
+    const danoBase = Math.floor(atk * cfg.mult * multiplicadorDanoFisicoActual() * (1 + buffDano));
+    const golpeCrit = calcularDanioConCriticoCliente(danoBase);
+    if (golpeCrit.esCritico) sonarCriticoCliente(currentScene);
+    // El servidor aplica el área centrada en el jugador; mandamos la posición corrida hacia el frente.
+    if (socket && socket.connected) {
+        socket.emit('hechizoVfx', { skill: 'ola_espadas', x: pos.x + dir.x * 70, y: pos.y + dir.y * 70, dano: golpeCrit.dano, esCritico: golpeCrit.esCritico, criticoTexto: golpeCrit.esCritico });
+    }
+    mostrarMensaje('¡OLA DE ESPADAS!', 'exito');
+    iniciarCooldownSkill('ola_espadas', COOLDOWNDS_SKILLS['ola_espadas']);
+}
+function usarClerigoBarreira() {
+    if (pClassName !== 'CLERIGO') { mostrarMensaje('[!] Solo Clerigo', 'error'); return; }
+    if (playerMana < 50) { mostrarMensaje('Maná insuficiente (50)', 'error'); return; }
+    if (estaSkillEnCooldown('clerigo_barrera')) { const seg = segundosRestantesCooldown('clerigo_barrera'); mostrarMensaje('Barrera en cooldown (' + seg + 's)', 'error'); return; }
+    const pos = posicionCombateActual();
+    reproducirHechizoOpenVfx(HECHIZOS_VFX_INSTANTANEOS.clerigo_barrera, pos.x, pos.y);
+    if (socket && socket.connected) socket.emit('clerigoBarreira');
+    mostrarMensaje('¡BARRERA!', 'exito');
+    iniciarCooldownSkill('clerigo_barrera', COOLDOWNDS_SKILLS['clerigo_barrera']);
+}
+function usarCirculoInvocacion() {
+    if (pClassName !== 'NECROMANCER') { mostrarMensaje('[!] Solo Necromancer', 'error'); return; }
+    if (playerMana < 60) { mostrarMensaje('Maná insuficiente (60)', 'error'); return; }
+    if (estaSkillEnCooldown('circulo_invocacion')) { const seg = segundosRestantesCooldown('circulo_invocacion'); mostrarMensaje('Círculo de Invocación en cooldown (' + seg + 's)', 'error'); return; }
+    const pos = posicionCombateActual();
+    reproducirHechizoOpenVfx(HECHIZOS_VFX_INSTANTANEOS.circulo_invocacion, pos.x, pos.y);
+    if (socket && socket.connected) socket.emit('circuloInvocacion');
+    mostrarMensaje('¡CÍRCULO DE INVOCACIÓN!', 'exito');
+    iniciarCooldownSkill('circulo_invocacion', COOLDOWNDS_SKILLS['circulo_invocacion']);
 }
 function lanzarMeteoroEnPosicion(targetX, targetY) {
     if (!player || !player.isAlive) return;
@@ -21196,6 +21668,7 @@ function usarAtaqueDistanciaNevado(skillId) {
     if (playerMana < 10) { mostrarMensaje('[!] Mana insuficiente (10)', 'error'); return; }
     const esNecromancer = skillId === 'ataque_distancia';
     const esEstacaHielo = skillId === 'estaca_hielo';
+    const esSombraMago = skillId === 'bola_sombra';
     const escena = escenaCombateActual();
     const pos = posicionCombateActual();
     let targetX = pos.x, targetY = pos.y;
@@ -21206,7 +21679,7 @@ function usarAtaqueDistanciaNevado(skillId) {
         case 'Arriba': targetY -= 200; offsetY = -45; break;
         default: targetY += 200; offsetY = 15;
     }
-    const bonus = esEstacaHielo ? (playerStats.atqAgua || 0) : ((pClassName === 'MAGO') ? (playerStats.atqFuego || 0) + bonusArmaFuego : (playerStats.atqOscuridad || 0) + bonusArmaOscuridad);
+    const bonus = esEstacaHielo ? (playerStats.atqAgua || 0) : (esSombraMago || pClassName !== 'MAGO') ? ((playerStats.atqOscuridad || 0) + bonusArmaOscuridad) : ((playerStats.atqFuego || 0) + bonusArmaFuego);
     let ataqueMagico = (classStats[pClassName].ataqueMagico || 0) + Math.floor((playerStats.inteligencia || 0) * 1.5);
     const buffDanoPilar = obtenerBuffPilarJugadorCliente('daño');
     const buffAtkMagico = obtenerBuffClerigoCliente('atkMagico');
@@ -21598,7 +22071,7 @@ function usarSkill(skillId, saltarCasteo = false) {
         if (socket && socket.connected) socket.emit('furiaNecrotica');
         iniciarCooldownSkill(skillId, COOLDOWNS_SKILLS[skillId]);
     }
-    else if ((skillId === 'ataque_distancia' || skillId === 'fireball' || skillId === 'estaca_hielo') && (pClassName === 'NECROMANCER' || pClassName === 'MAGO')) {
+    else if ((skillId === 'ataque_distancia' || skillId === 'fireball' || skillId === 'estaca_hielo' || skillId === 'bola_sombra') && (pClassName === 'NECROMANCER' || pClassName === 'MAGO')) {
         if (esCombateNevado()) { usarAtaqueDistanciaNevado(skillId); return; }
         const ahora = Date.now();
         if (ahora - ultimoAtaqueDistancia < 1000) { mostrarMensaje(`[CD] Espera ${Math.ceil((1000 - (ahora - ultimoAtaqueDistancia)) / 1000)}s`, 'error'); return; }
@@ -21622,7 +22095,8 @@ function usarSkill(skillId, saltarCasteo = false) {
         }
         const prefijoProy = (pClassName === 'NECROMANCER') ? 'clerigo' : pClass;
         const esHielo = skillId === 'estaca_hielo';
-        const bonus = esHielo ? (playerStats.atqAgua || 0) : ((pClassName === 'MAGO') ? (playerStats.atqFuego || 0) + bonusArmaFuego : (playerStats.atqOscuridad || 0) + bonusArmaOscuridad);
+        const esSombraMago = skillId === 'bola_sombra';
+        const bonus = esHielo ? (playerStats.atqAgua || 0) : (esSombraMago || pClassName !== 'MAGO') ? ((playerStats.atqOscuridad || 0) + bonusArmaOscuridad) : ((playerStats.atqFuego || 0) + bonusArmaFuego);
         let ataqueMagico = (classStats[pClassName].ataqueMagico || 0) + Math.floor((playerStats.inteligencia) * 1.5);
         const buffDanoPilarMagic = obtenerBuffPilarJugadorCliente('daño');
         const buffAtkMagicoClerigoFB = obtenerBuffClerigoCliente('atkMagico');
@@ -21966,6 +22440,43 @@ function usarSkill(skillId, saltarCasteo = false) {
             return;
         }
         activarApuntadoExplosion();
+    }
+    // AGUJERO NEGRO (skill media del Camino de Oscuridad): vórtice que arrastra enemigos
+    else if (skillId === 'agujero_negro' && pClassName === 'MAGO') {
+        if (magiaElegida !== 'oscuridad') {
+            mostrarMensaje('Necesitas elegir el Camino de Oscuridad (Nv.30 Oscuridad)', 'error');
+            return;
+        }
+        if (playerMana < 150) {
+            mostrarMensaje('Maná insuficiente (150)', 'error');
+            return;
+        }
+        if (estaSkillEnCooldown('agujero_negro')) {
+            const seg = segundosRestantesCooldown('agujero_negro');
+            mostrarMensaje('Agujero Negro en cooldown (' + seg + 's)', 'error');
+            return;
+        }
+        activarApuntadoAgujeroNegro();
+    }
+    // HECHIZOS OPENVFX DEL MAGO (apuntado por posición)
+    else if (HECHIZOS_OPENVFX[skillId] && pClassName === 'MAGO') {
+        activarApuntadoHechizoVfx(skillId);
+    }
+    // GOLPE AL SUELO (Bárbaro): onda de choque en área
+    else if (skillId === 'golpe_al_suelo' && pClassName === 'BARBARO') {
+        usarGolpeAlSuelo();
+    }
+    // OLA DE ESPADAS (Caballero): arco cortante al frente
+    else if (skillId === 'ola_espadas' && pClassName === 'CABALLERO') {
+        usarOlaEspadas();
+    }
+    // BARRERA (Clérigo): círculo de protección en aliados cercanos
+    else if (skillId === 'clerigo_barrera' && pClassName === 'CLERIGO') {
+        usarClerigoBarreira();
+    }
+    // CÍRCULO DE INVOCACIÓN (Necrómancer): esqueleto aliado sin cadáver
+    else if (skillId === 'circulo_invocacion' && pClassName === 'NECROMANCER') {
+        usarCirculoInvocacion();
     }
     // PICOS DE TIERRA (base del mago): brotan sobre el enemigo más cercano, 3 golpes y paraliza
     else if (skillId === 'picosdetierra' && pClassName === 'MAGO') {

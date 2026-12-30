@@ -430,6 +430,9 @@ const elementalesInvocados = new Map();
 let nextElementalInvocadoId = 1;
 let nextElementalId = 1;
 let ultimoAtaqueElemental = new Map();
+// ═══ AGUJEROS NEGROS del elemental de sombra ═══
+let agujerosNegros = [];
+let contadorAgujeroNegro = 0;
 // Flecha Potente (nevado): evita golpear al MISMO enemigo repetidamente, pero
 // permite atravesar y dañar a varios enemigos distintos casi al mismo tiempo.
 let ultimoHitPerforanteNevado = new Map();
@@ -4053,6 +4056,7 @@ function datosElementalInvocado(el) {
         aguante: el.aguante || 100, isAlive: el.isAlive,
         mapa: el.mapa, cooldown: el.isAlive ? 0 : Math.max(0, Math.ceil((el.respawnAt - Date.now()) / 1000)),
         congeladoHasta: el.congeladoHasta || 0, aturdidoHasta: el.aturdidoHasta || 0, quemaduraHasta: el.quemadura?.fin || 0,
+        cargaSombra: el.affinity === 'oscuridad' ? Math.round(el.cargaSombra || 0) : 0,
         stats: Object.assign({}, el.stats), skills: el.skills.slice(),
         buffs: Object.fromEntries(Object.entries(el.buffs || {}).filter(([, b]) => b.fin > Date.now()).map(([k, b]) => [k, { fin: b.fin, valor: b.valor }]))
     };
@@ -4129,6 +4133,7 @@ function crearElementalInvocado(jugadorId) {
         stats: {}, skills: [], buffs: {}, attackCooldown: 0, respawnAt: 0,
         targetId: null, ultimoAtacanteId: null, _hpEnviada: -1,
         _ultimoEnvio: 0, _skillIndice: 0, siguienteCuracion: 0, siguienteUltimate: 0,
+        cargaSombra: 0, siguienteAgujeroNegro: 0,
         congeladoHasta: 0, aturdidoHasta: 0
     };
     elementalesInvocados.set(jugadorId, el);
@@ -4311,6 +4316,8 @@ function daniarElementalInvocado(elementalId, dano, tipo = 'fisico', elemento = 
             el.targetId = null;
             el.attackCooldown = 0;
             el.siguienteUltimate = 0;
+            el.cargaSombra = 0;
+            el.siguienteAgujeroNegro = 0;
             el.congeladoHasta = 0;
             el.aturdidoHasta = 0;
             delete el.quemadura;
@@ -4360,6 +4367,170 @@ function enemigosParaElemental(el) {
     return enemigos;
 }
 
+// ═══ ELEMENTAL DE SOMBRA: aura maldita + carga de cadáveres + agujero negro ═══
+// Aura oscura bajo el elemental: los enemigos que pisan dentro quedan malditos
+// (misma maldición que los esqueletos infligen a los jugadores: -25% vida total
+// y -25% de daño). Los cadáveres cercanos cargan energía; al 100% el elemental
+// abre un agujero negro que arrastra enemigos al centro y los golpea con daño
+// de oscuridad.
+const SOMBRA_AURA_RADIO = 150;
+const SOMBRA_CARGA_RADIO = 300;
+const SOMBRA_AGUJERO = { RADIO: 380, DURACION: 2400, TICK: 120, VELOCIDAD: 300, RADIO_NUCLEO: 60, COOLDOWN: 40000 };
+
+// Enemigos inmunes a la maldición: los elementales invocados (son jugadores
+// aliados de otro owner) y los elementales del nevado no pueden ser malditos.
+function enemigoInmuneAMaldicion(objetivo) {
+    if (!objetivo) return true;
+    if (objetivo.esElementalInvocado) return true;
+    const oid = String(objetivo.id || '');
+    return oid.startsWith('elemental_invocado_') || oid.startsWith('elemental_');
+}
+
+// El agujero negro del elemental solo aparece si el dueño Mago eligió el
+// Camino de Oscuridad. Las demás clases conservan la habilidad.
+function duenoPermiteAgujeroNegro(el) {
+    const j = players[el.ownerId];
+    if (!j) return false;
+    if (j.className === 'MAGO') return j.magiaElegida === 'oscuridad';
+    return true;
+}
+
+function actualizarAuraSombra(el, ahora, delta) {
+    // Aura: maldice a los enemigos que estén dentro del radio.
+    for (const enemigo of enemigosParaElemental(el)) {
+        if (!enemigo.isAlive) continue;
+        if ((enemigo.mapa || 'principal') !== el.mapa) continue;
+        const pos = posicionObjetivoElemental(enemigo);
+        if (!pos || getDistance(el.x, el.y, pos.x, pos.y) > SOMBRA_AURA_RADIO) continue;
+        if (enemigoInmuneAMaldicion(enemigo) || maldicionActiva(enemigo)) continue;
+        if (aplicarMaldicionAEnemigo(enemigo, el.ownerId)) {
+            const pos2 = posicionObjetivoElemental(enemigo);
+            io.emit('elementalInvocadoStatus', {
+                id: el.id, targetId: enemigo.id, elemento: 'oscuridad', estado: 'maldicion',
+                duracion: MALDICION_DURACION,
+                x: Math.round(pos2?.x || pos.x), y: Math.round(pos2?.y || pos.y), mapa: el.mapa
+            });
+        }
+    }
+    // Carga: los muertos (esqueletos enemigos caídos) a su alrededor la alimentan.
+    // Sin el Camino de Oscuridad (dueño Mago) la energía no carga ni hay agujero.
+    if (!duenoPermiteAgujeroNegro(el)) {
+        el.cargaSombra = Math.max(0, (el.cargaSombra || 0) - 3 * delta / 1000);
+        return;
+    }
+    let cadaveres = 0;
+    for (const e of esqueletos) {
+        if (e.isAlive || e.isAlly || (e.mapa || 'principal') !== el.mapa) continue;
+        if (getDistance(el.x, el.y, e.x, e.y) <= SOMBRA_CARGA_RADIO) cadaveres++;
+    }
+    if (cadaveres > 0) el.cargaSombra = Math.min(100, (el.cargaSombra || 0) + cadaveres * 9 * delta / 1000);
+    else el.cargaSombra = Math.max(0, (el.cargaSombra || 0) - 3 * delta / 1000);
+    if ((el.cargaSombra || 0) >= 100 && ahora >= (el.siguienteAgujeroNegro || 0)) {
+        lanzarAgujeroNegroSombra(el, ahora);
+    }
+}
+
+function lanzarAgujeroNegroSombra(el, ahora) {
+    el.cargaSombra = 0;
+    el.siguienteAgujeroNegro = ahora + SOMBRA_AGUJERO.COOLDOWN;
+    el.attackCooldown = 1600;
+    const danoBase = Math.max(1, Math.floor(danioElemental(el, true, { nivel: Math.max(1, (el.skills && el.skills[0] && el.skills[0].nivel) || 1) })));
+    const ag = {
+        id: `agujero_${++contadorAgujeroNegro}`, x: el.x, y: el.y, mapa: el.mapa,
+        ownerId: el.ownerId, elementalId: el.id, inicio: ahora,
+        fin: ahora + SOMBRA_AGUJERO.DURACION, proximoTick: 0,
+        danoTick: Math.max(1, Math.floor(danoBase * 0.16)),
+        danoFinal: Math.max(1, Math.floor(danoBase * 1.5))
+    };
+    agujerosNegros.push(ag);
+    io.emit('elementalInvocadoAgujeroNegro', {
+        id: ag.id, ownerId: el.ownerId, elementalId: el.id,
+        x: Math.round(ag.x), y: Math.round(ag.y), mapa: ag.mapa,
+        radio: SOMBRA_AGUJERO.RADIO, duracion: SOMBRA_AGUJERO.DURACION
+    });
+    io.to(el.ownerId).emit('mensaje', `${el.name} desgarra la sombra: ¡agujero negro!`);
+}
+
+function enemigosParaAgujeroNegro(ag, el) {
+    if (el && el.isAlive && el.mapa === ag.mapa) return enemigosParaElemental(el);
+    const lista = [];
+    if (ag.mapa === 'principal') {
+        esqueletos.forEach(e => { if (e.isAlive && !e.isAlly && e.id !== 'demonlord' && (e.mapa || 'principal') === 'principal') lista.push(e); });
+        invocadores.forEach(i => { if (i.isAlive) lista.push(i); });
+        elementalesInvocados.forEach(e => { if (e.isAlive && e.mapa === 'principal' && e.ownerId !== ag.ownerId) lista.push(e); });
+    } else {
+        elementales.forEach(e => { if (e.isAlive) lista.push(e); });
+        elementalesInvocados.forEach(e => { if (e.isAlive && e.mapa === ag.mapa && e.ownerId !== ag.ownerId) lista.push(e); });
+    }
+    return lista;
+}
+
+function moverEnemigoPorAgujeroNegro(enemigo, x, y) {
+    const dx = x - enemigo.x, dy = y - enemigo.y;
+    const maxY = enemigo.mapa === 'nevado' ? CONFIG.MAPAS.NEVADO.height - 45 : 2955;
+    enemigo.x = Math.min(Math.max(x, 45), 2955);
+    enemigo.y = Math.min(Math.max(y, 45), maxY);
+    enemigo.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'Derecha' : 'Izquierda') : (dy > 0 ? 'Abajo' : 'Arriba');
+    enemigo.isMoving = true;
+    const oid = String(enemigo.id || '');
+    if (enemigo.esElementalInvocado || oid.startsWith('elemental_invocado_')) emitirMovimientoElementalInvocado(enemigo, true);
+    else if (elementales.some(e => e.id === enemigo.id)) emitirMovElemental(enemigo, true);
+    else if (invocadores.some(i => i.id === enemigo.id)) io.emit('invocadorMoved', { id: enemigo.id, x: Math.round(enemigo.x), y: Math.round(enemigo.y), dir: enemigo.dir, isMoving: true, estado: 'idle' });
+    else emitirMovEsqueleto(enemigo, true);
+}
+
+function referenciaAgujeroNegro(ag, el) {
+    return (el && el.isAlive && el.mapa === ag.mapa) ? el : { id: ag.elementalId, ownerId: ag.ownerId, mapa: ag.mapa, skills: [] };
+}
+
+function impactoFinalAgujeroNegro(ag, el) {
+    io.emit('elementalInvocadoAgujeroNegroFin', { id: ag.id, x: Math.round(ag.x), y: Math.round(ag.y), mapa: ag.mapa, radio: 110 });
+    const ref = referenciaAgujeroNegro(ag, el);
+    for (const enemigo of enemigosParaAgujeroNegro(ag, el)) {
+        if (!enemigo.isAlive) continue;
+        const pos = posicionObjetivoElemental(enemigo);
+        if (!pos || getDistance(ag.x, ag.y, pos.x, pos.y) > SOMBRA_AGUJERO.RADIO + 60) continue;
+        // Implosión: el enemigo sale despedido hacia el núcleo del agujero.
+        const d = Math.max(1, getDistance(ag.x, ag.y, pos.x, pos.y));
+        const nx = ag.x + (pos.x - ag.x) / d * SOMBRA_AGUJERO.RADIO_NUCLEO;
+        const ny = ag.y + (pos.y - ag.y) / d * SOMBRA_AGUJERO.RADIO_NUCLEO;
+        moverEnemigoPorAgujeroNegro(enemigo, nx, ny);
+        aplicarDanioElementalAEnemigo(enemigo, ag.danoFinal, 'oscuridad', ref, 10, true);
+        if (enemigo.isAlive && !enemigoInmuneAMaldicion(enemigo) && !maldicionActiva(enemigo)) {
+            aplicarMaldicionAEnemigo(enemigo, ag.ownerId);
+        }
+    }
+}
+
+function actualizarAgujerosNegros() {
+    const ahora = Date.now();
+    for (let i = agujerosNegros.length - 1; i >= 0; i--) {
+        const ag = agujerosNegros[i];
+        const el = encontrarElementalInvocadoPorId(ag.elementalId);
+        if (ahora >= ag.fin) {
+            agujerosNegros.splice(i, 1);
+            impactoFinalAgujeroNegro(ag, el);
+            continue;
+        }
+        if (ahora < ag.proximoTick) continue;
+        ag.proximoTick = ahora + SOMBRA_AGUJERO.TICK;
+        const ref = referenciaAgujeroNegro(ag, el);
+        for (const enemigo of enemigosParaAgujeroNegro(ag, el)) {
+            if (!enemigo.isAlive) continue;
+            const pos = posicionObjetivoElemental(enemigo);
+            if (!pos) continue;
+            const dist = getDistance(ag.x, ag.y, pos.x, pos.y);
+            if (dist > SOMBRA_AGUJERO.RADIO) continue;
+            if (dist > SOMBRA_AGUJERO.RADIO_NUCLEO) {
+                const paso = Math.min(dist - SOMBRA_AGUJERO.RADIO_NUCLEO, SOMBRA_AGUJERO.VELOCIDAD * SOMBRA_AGUJERO.TICK / 1000);
+                moverEnemigoPorAgujeroNegro(enemigo, pos.x + (ag.x - pos.x) / dist * paso, pos.y + (ag.y - pos.y) / dist * paso);
+            }
+            aplicarDanioElementalAEnemigo(enemigo, ag.danoTick, 'oscuridad', ref, 5, true);
+        }
+    }
+}
+setInterval(actualizarAgujerosNegros, SOMBRA_AGUJERO.TICK);
+
 function moverElementalInvocado(el, destinoX, destinoY, velocidad, delta) {
     const dx = destinoX - el.x, dy = destinoY - el.y;
     const dist = Math.hypot(dx, dy);
@@ -4394,8 +4565,9 @@ function danioElemental(el, ranged, skill) {
     return Math.max(1, Math.floor(dano * (1 + (buff?.valor || 0)) * (1 + (oracion?.danoBonus || 0)) * factorDanioPorMaldicion(el)));
 }
 
-function aplicarDanioElementalAEnemigo(objetivo, dano, elemento, el, nivel = 0) {
+function aplicarDanioElementalAEnemigo(objetivo, dano, elemento, el, nivel = 0, agujero = false) {
     if (!objetivo?.isAlive) return 0;
+    const extraHit = agujero ? { agujero: true } : {};
     let danoAplicado = 0;
     if (String(objetivo.id).startsWith('elemental_invocado_')) {
         danoAplicado = daniarElementalInvocado(objetivo.id, dano, 'magico', elemento, el.ownerId);
@@ -4407,12 +4579,12 @@ function aplicarDanioElementalAEnemigo(objetivo, dano, elemento, el, nivel = 0) 
     } else if (invocadores.some(i => i.id === objetivo.id)) {
         daniarInvocador(objetivo.id, dano, el.ownerId);
         danoAplicado = dano;
-        io.emit('elementalInvocadoHit', { id: el.id, targetId: objetivo.id, x: Math.round(objetivo.x), y: Math.round(objetivo.y), damage: dano, elemento, mapa: el.mapa });
+        io.emit('elementalInvocadoHit', { id: el.id, targetId: objetivo.id, x: Math.round(objetivo.x), y: Math.round(objetivo.y), damage: dano, elemento, mapa: el.mapa, ...extraHit });
     } else {
         if (objetivo.isAlly) return 0;
         daniarEsqueleto(objetivo, el.ownerId, dano, elemento);
         danoAplicado = dano;
-        io.emit('elementalInvocadoHit', { id: el.id, targetId: objetivo.id, x: Math.round(objetivo.x), y: Math.round(objetivo.y), damage: dano, elemento, mapa: el.mapa });
+        io.emit('elementalInvocadoHit', { id: el.id, targetId: objetivo.id, x: Math.round(objetivo.x), y: Math.round(objetivo.y), damage: dano, elemento, mapa: el.mapa, ...extraHit });
     }
     aplicarEstadoElemental(objetivo, elemento, nivel, el);
     return danoAplicado;
@@ -4527,6 +4699,12 @@ function intentarMaldicionDesdeEnemigo(jugadorId, tipoEnemigo) {
 // -25% de dano saliente (se lee al atacar) y -25% de vida total como golpe instantaneo.
 function aplicarMaldicionAEnemigo(objetivo, ownerId) {
     if (!objetivo || !objetivo.isAlive) return false;
+    // Inmunes a la maldición: elementales invocados (de cualquier jugador) y
+    // elementales del nevado no pueden ser malditos.
+    if (enemigoInmuneAMaldicion(objetivo)) {
+        io.emit('maldicionEnemigo', { id: objetivo.id, x: Math.round(objetivo.x || 0), y: Math.round(objetivo.y || 0), duracion: 0, inmune: true });
+        return false;
+    }
     if (!objetivo.buffs) objetivo.buffs = {};
     objetivo.buffs.maldicion = { fin: Date.now() + MALDICION_DURACION, valor: MALDICION_VALOR };
     io.emit('maldicionEnemigo', { id: objetivo.id, x: Math.round(objetivo.x || 0), y: Math.round(objetivo.y || 0), duracion: MALDICION_DURACION });
@@ -4729,6 +4907,7 @@ function actualizarElementalesInvocados(delta) {
         el.mapa = mapaDeJugador(el.ownerId);
         actualizarEstadosElemental(el, ahora);
         if (!el.isAlive) continue;
+        if (el.affinity === 'oscuridad') actualizarAuraSombra(el, ahora, delta);
         el.mana = Math.min(el.maxMana, (el.mana || 0) + el.maxMana * 0.015 * delta / 1000);
         el.aguante = Math.min(100, (el.aguante || 0) + 5 * delta / 1000);
         if (el.attackCooldown > 0) el.attackCooldown -= delta;
@@ -4794,7 +4973,15 @@ function actualizarElementalesInvocados(delta) {
                     let skill = null;
                     if (el.skills.length && el.mana >= 6 && (ataqueInstantaneo || dist > CONFIG.ELEMENTAL_ALIADO.CUERPO_A_CUERPO + 20)) {
                         const afines = el.skills.filter(s => s.elemento === el.affinity);
-                        const pool = (afines.length ? afines : el.skills).filter(s => !s.esUltimate);
+                        let pool = (afines.length ? afines : el.skills).filter(s => !s.esUltimate);
+                        if (el.affinity === 'oscuridad') {
+                            // El elemental de sombra ya no depende de la Bola de Sombra:
+                            // su kit es el aura maldita y el agujero negro. La bola solo
+                            // sale de forma esporádica cuando no tiene otra habilidad.
+                            const sinSombra = pool.filter(s => s.elemento !== 'oscuridad');
+                            if (sinSombra.length) pool = sinSombra;
+                            else if (Math.random() >= 0.2) pool = [];
+                        }
                         if (pool.length) {
                             skill = pool[el._skillIndice++ % pool.length];
                             el.mana -= 6;
@@ -4803,6 +4990,9 @@ function actualizarElementalesInvocados(delta) {
                     if (skill || (!ataqueInstantaneo && dist <= CONFIG.ELEMENTAL_ALIADO.CUERPO_A_CUERPO + 20)) {
                         el.attackCooldown = CONFIG.ELEMENTAL_ALIADO.COOLDOWN;
                         atacarConElementalInvocado(el, objetivo, skill);
+                    } else if (el.affinity === 'oscuridad' && dist > CONFIG.ELEMENTAL_ALIADO.CUERPO_A_CUERPO + 20) {
+                        // Ciclo sin proyectil: consume el cooldown para que la bola no salga en rafaga.
+                        el.attackCooldown = CONFIG.ELEMENTAL_ALIADO.COOLDOWN;
                     }
                 }
             }
@@ -11206,23 +11396,24 @@ socket.on('elegirMagia', (data) => {
     if (!j || !j.isAlive) return;
     if (j.className !== 'MAGO') { socket.emit('mensaje', 'Solo Mago'); return; }
     if (j.magiaElegida) {
-        const nombreActual = j.magiaElegida === 'fuego' ? 'Meteoro (Fuego)' : 'Absoluto (Agua)';
-        socket.emit('mensaje', `Ya elegiste tu camino: ${nombreActual}`);
+        const nombresCamino = { fuego: 'Meteoro (Fuego)', agua: 'Absoluto (Agua)', oscuridad: 'Oscuridad' };
+        socket.emit('mensaje', `Ya elegiste tu camino: ${nombresCamino[j.magiaElegida] || j.magiaElegida}`);
         return;
     }
     const camino = data.camino;
-    if (camino !== 'fuego' && camino !== 'agua') { socket.emit('mensaje', 'Camino invalido'); return; }
-    const nivelFuego = j.stats?.atqFuego || 0;
-    const nivelAgua = j.stats?.atqAgua || 0;
-    if (camino === 'fuego' && nivelFuego < 30) { socket.emit('mensaje', `Necesitas Nv.30 de Fuego (tenes ${nivelFuego})`); return; }
-    if (camino === 'agua' && nivelAgua < 30) { socket.emit('mensaje', `Necesitas Nv.30 de Agua (tenes ${nivelAgua})`); return; }
+    if (camino !== 'fuego' && camino !== 'agua' && camino !== 'oscuridad') { socket.emit('mensaje', 'Camino invalido'); return; }
+    const statsCamino = { fuego: 'atqFuego', agua: 'atqAgua', oscuridad: 'atqOscuridad' };
+    const nombresEstadistica = { fuego: 'Fuego', agua: 'Agua', oscuridad: 'Oscuridad' };
+    const nivelCamino = j.stats?.[statsCamino[camino]] || 0;
+    if (nivelCamino < 30) { socket.emit('mensaje', `Necesitas Nv.30 de ${nombresEstadistica[camino]} (tenes ${nivelCamino})`); return; }
     j.magiaElegida = camino;
     academiaPersistencia[j.name] = academiaPersistencia[j.name] || {};
     academiaPersistencia[j.name].magiaElegida = camino;
-    const skillDesbloqueada = camino === 'fuego' ? 'Meteoro' : 'Absoluto';
+    const skillDesbloqueada = camino === 'fuego' ? 'Meteoro' : camino === 'agua' ? 'Absoluto' : 'Bola de Sombra';
     socket.emit('magiaElegidaExito', { camino, skillDesbloqueada });
-    socket.emit('mensaje', `!Camino de ${camino === 'fuego' ? 'Fuego ' : 'Agua '} elegido! Desbloqueaste ${skillDesbloqueada}`);
-    io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${j.name} eligio el camino de ${camino === 'fuego' ? 'Fuego (Meteoro)' : 'Agua (Absoluto)'}` });
+    socket.emit('mensaje', `!Camino de ${nombresEstadistica[camino]} elegido! Desbloqueaste ${skillDesbloqueada}`);
+    const nombresPublicos = { fuego: 'Fuego (Meteoro)', agua: 'Agua (Absoluto)', oscuridad: 'Oscuridad' };
+    io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${j.name} eligio el camino de ${nombresPublicos[camino]}` });
 });
 
     // ═══════════════════════════════════════════════════════════════
@@ -11676,6 +11867,171 @@ socket.on('explosionHit', (data) => {
         radio: RADIO,
         mapa: 'principal'
     });
+});
+
+// ═══ AGUJERO NEGRO (skill del Mago — Camino de Oscuridad) ═══
+// Reutiliza el sistema de vórtices del elemental de sombra: arrastra enemigos
+// al centro y los hiere con oscuridad durante ~2.4s + implosión final.
+socket.on('agujeroNegro', (data) => {
+    const j = players[socket.id];
+    if (!j || !j.isAlive) return;
+    if (j.className !== 'MAGO') return;
+    if (j.magiaElegida !== 'oscuridad') { socket.emit('mensaje', 'Necesitas el Camino de Oscuridad'); return; }
+    if (!data) return;
+    const ahora = Date.now();
+    if (ahora - (j.cdAgujeroNegro || 0) < 15000) { socket.emit('mensaje', 'Agujero Negro en cooldown'); return; }
+    const mapa = mapaDeJugador(socket.id) || 'principal';
+    let px, py;
+    if (mapa === 'nevado') {
+        px = j.nevadoX !== undefined ? j.nevadoX : 1500;
+        py = j.nevadoY !== undefined ? j.nevadoY : 2700;
+    } else {
+        const pos = posicionDeJugador(socket.id);
+        if (!pos) return;
+        px = pos.x; py = pos.y;
+    }
+    const centroX = Number(data.x), centroY = Number(data.y);
+    if (!isFinite(centroX) || !isFinite(centroY)) return;
+    if (getDistance(px, py, centroX, centroY) > 550) return;
+    const danoBase = Math.min(20000, Math.max(1, Math.floor(Number(data.dano) || 100)));
+    const esCritico = !!(data.esCritico || data.criticoTexto);
+    j.cdAgujeroNegro = ahora;
+    const ag = {
+        id: `agujero_jugador_${++contadorAgujeroNegro}`, x: centroX, y: centroY, mapa,
+        ownerId: socket.id, elementalId: null, inicio: ahora,
+        fin: ahora + SOMBRA_AGUJERO.DURACION, proximoTick: 0,
+        danoTick: Math.max(1, Math.floor(danoBase * 0.18)),
+        danoFinal: Math.max(1, Math.floor(danoBase * (esCritico ? 2.4 : 1.6)))
+    };
+    agujerosNegros.push(ag);
+    io.emit('elementalInvocadoAgujeroNegro', {
+        id: ag.id, ownerId: socket.id,
+        x: Math.round(centroX), y: Math.round(centroY), mapa,
+        radio: SOMBRA_AGUJERO.RADIO, duracion: SOMBRA_AGUJERO.DURACION
+    });
+    io.to(socket.id).emit('mensaje', `${j.name} rasga la realidad: ¡agujero negro!`);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// ═══ HECHIZOS OPENVFX — skills nuevas con daño real en área ═══
+// ═══════════════════════════════════════════════════════════════
+const HECHIZOS_VFX_SERVER = {
+    cometa:         { clase: 'MAGO', stat: 'atqFuego',      caminos: ['fuego', 'agua'], mana: 200, cd: 18000, radio: 110, elemento: 'fuego',     nvMin: 20 },
+    rayo_orbital:   { clase: 'MAGO', stat: 'atqRayo',       caminos: null,                mana: 180, cd: 15000, radio: 110, elemento: 'rayo',      nvMin: 20 },
+    granizada:      { clase: 'MAGO', stat: 'atqAgua',       caminos: ['agua'],            mana: 160, cd: 14000, radio: 130, elemento: 'hielo',     nvMin: 20 },
+    lluvia_rocas:   { clase: 'MAGO', stat: 'atqTierra',     caminos: null,                mana: 160, cd: 14000, radio: 120, elemento: 'tierra',    nvMin: 20 },
+    terreno_igneo:  { clase: 'MAGO', stat: 'atqFuego',      caminos: ['fuego'],           mana: 180, cd: 16000, radio: 130, elemento: 'fuego',     nvMin: 20 },
+    grieta:         { clase: 'MAGO', stat: 'atqOscuridad',  caminos: ['oscuridad'],       mana: 200, cd: 20000, radio: 120, elemento: 'oscuridad', nvMin: 20 },
+    golpe_al_suelo: { clase: 'BARBARO', stat: 'fuerza',     caminos: null,                mana: 0,   cd: 18000, radio: 150, elemento: 'tierra',    nvMin: 1 },
+    ola_espadas:    { clase: 'CABALLERO', stat: 'fuerza',   caminos: null,                mana: 0,   cd: 12000, radio: 140, elemento: 'corte',     nvMin: 1 }
+};
+
+socket.on('hechizoVfx', (data) => {
+    const j = players[socket.id];
+    if (!j || !j.isAlive || !data) return;
+    const cfg = HECHIZOS_VFX_SERVER[data.skill];
+    if (!cfg) return;
+    if (j.className !== cfg.clase) { socket.emit('mensaje', `Solo ${cfg.clase} puede lanzar ${data.skill}`); return; }
+    if (cfg.caminos && cfg.caminos.indexOf(j.magiaElegida) === -1) { socket.emit('mensaje', 'Este hechizo pertenece a otro camino de magia'); return; }
+    if (cfg.stat && cfg.nvMin > 1 && (j.stats?.[cfg.stat] || 0) < cfg.nvMin) { socket.emit('mensaje', `Requiere ${cfg.stat} Nv.${cfg.nvMin}`); return; }
+    const ahora = Date.now();
+    const campoCd = 'cdHechizo_' + data.skill;
+    if (ahora - (j[campoCd] || 0) < cfg.cd) { socket.emit('mensaje', 'Hechizo en cooldown'); return; }
+    j[campoCd] = ahora;
+    const pos = posicionDeJugador(socket.id);
+    if (!pos) return;
+    let cx = Number(data.x), cy = Number(data.y);
+    if (!isFinite(cx) || !isFinite(cy)) {
+        cx = pos.x; cy = pos.y;
+    } else {
+        if (getDistance(pos.x, pos.y, cx, cy) > 550) { cx = pos.x; cy = pos.y; }
+        cx = Math.min(Math.max(cx, 50), 2950);
+        cy = Math.min(Math.max(cy, 50), 2950);
+    }
+    const mapa = mapaDeJugador(socket.id) || 'principal';
+    const danoBase = Math.min(20000, Math.max(1, Math.floor(Number(data.dano) || 50)));
+    const esCritico = !!(data.esCritico || data.criticoTexto);
+
+    io.emit('hechizoVfxRemoto', { skill: data.skill, casterId: socket.id, x: Math.round(cx), y: Math.round(cy), mapa });
+
+    if (mapa === 'nevado') {
+        elementales.forEach(el => {
+            if (!el.isAlive || getDistance(cx, cy, el.x, el.y) > cfg.radio) return;
+            aplicarDanioElemental(el, socket.id, danoBase, esCritico);
+        });
+        return;
+    }
+    const afectados = [];
+    esqueletos.forEach(e => { if (e.isAlive && !e.isAlly && getDistance(cx, cy, e.x, e.y) <= cfg.radio) afectados.push({ tipo: 'esqueleto', obj: e }); });
+    if (demonlord.isAlive && demonlord.hp > 0 && getDistance(cx, cy, demonlord.x, demonlord.y) <= cfg.radio + 30) afectados.push({ tipo: 'demonlord', obj: demonlord });
+    invocadores.forEach(i2 => { if (i2.isAlive && getDistance(cx, cy, i2.x, i2.y) <= cfg.radio) afectados.push({ tipo: 'invocador', obj: i2 }); });
+    afectados.forEach(a => {
+        if (a.tipo === 'esqueleto') daniarEsqueleto(a.obj, socket.id, danoBase, cfg.elemento, null, esCritico);
+        else if (a.tipo === 'demonlord') {
+            demonlord.hp = Math.max(0, demonlord.hp - danoBase);
+            if (!demonlord.attackers) demonlord.attackers = [];
+            if (!demonlord.attackers.includes(socket.id)) demonlord.attackers.push(socket.id);
+            io.emit('enemyDamaged', { id: 'demonlord', x: demonlord.x, y: demonlord.y, dmg: danoBase, hp: demonlord.hp, tipo: cfg.elemento, esCritico: esCritico });
+            morirDemonlord(socket.id);
+        } else if (a.tipo === 'invocador') daniarInvocador(a.obj.id, danoBase, socket.id, null, esCritico);
+    });
+});
+
+// ═══ CLÉRIGO — Barrera (círculo de protección en aliados cercanos) ═══
+socket.on('clerigoBarreira', () => {
+    const j = players[socket.id];
+    if (!j || !j.isAlive) return;
+    if (j.className !== 'CLERIGO') { socket.emit('mensaje', 'Solo Clerigo'); return; }
+    if (j.mana < 50) { socket.emit('mensaje', 'Mana insuficiente (50)'); return; }
+    const ahora = Date.now();
+    if (ahora - (j.cdClerigoBarreira || 0) < 25000) { socket.emit('mensaje', 'Barrera en cooldown'); return; }
+    j.cdClerigoBarreira = ahora;
+    j.mana -= 50;
+    emitirStatsJugador(socket.id);
+    const mapa = mapaDeJugador(socket.id) || 'principal';
+    const pos = posicionDeJugador(socket.id);
+    const RADIO = 220;
+    io.emit('hechizoVfxRemoto', { skill: 'clerigo_barrera', casterId: socket.id, x: Math.round(pos.x), y: Math.round(pos.y), mapa });
+    const buff = { fin: ahora + 8000, valor: 0.30 };
+    const aplicar = (target) => { if (!target.buffs) target.buffs = {}; target.buffs.defFisica = Object.assign({}, buff); target.buffs.defMagica = Object.assign({}, buff); };
+    aplicar(j);
+    for (const id in players) {
+        if (id === socket.id) continue;
+        const p = players[id];
+        if (!p || !p.isAlive) continue;
+        if ((mapaDeJugador(id) || 'principal') !== mapa) continue;
+        const pp = posicionDeJugador(id);
+        if (getDistance(pos.x, pos.y, pp.x, pp.y) > RADIO) continue;
+        if (!mismoEquipoClerigo(j.id, id)) continue;
+        aplicar(p);
+        emitirStatsJugador(id);
+    }
+    io.to(socket.id).emit('mensaje', `¡Barrera! +30% defensa por 8s`);
+});
+
+// ═══ NECRÓMANCER — Círculo de Invocación (esqueleto aliado sin cadáver) ═══
+socket.on('circuloInvocacion', () => {
+    const j = players[socket.id];
+    if (!j || !j.isAlive) return;
+    if (j.className !== 'NECROMANCER') { socket.emit('mensaje', 'Solo Necromancer'); return; }
+    if (mapaDeJugador(socket.id) !== 'principal') { socket.emit('mensaje', 'No disponible en Nevada'); return; }
+    if (j.mana < 60) { socket.emit('mensaje', 'Mana insuficiente (60)'); return; }
+    const ahora = Date.now();
+    if (ahora - (j.cdCirculoInvocacion || 0) < 30000) { socket.emit('mensaje', 'Círculo de Invocación en cooldown'); return; }
+    const aliadosActuales = esqueletos.filter(e => e.isAlive && e.isAlly && e.ownerId === socket.id).length;
+    if (aliadosActuales >= 15) { socket.emit('mensaje', 'Ya tenes el maximo de esqueletos aliados (15)'); return; }
+    j.cdCirculoInvocacion = ahora;
+    j.mana -= 60;
+    emitirStatsJugador(socket.id);
+    const id = 'esqueleto_' + (nextSkeletonId++);
+    let x = j.x + (Math.random() * 80 - 40), y = j.y + (Math.random() * 80 - 40);
+    x = Math.min(Math.max(x, 50), 2950); y = Math.min(Math.max(y, 50), 2950);
+    const esq = { id: id, x: x, y: y, hp: CONFIG.SKELETON.MAX_HP, maxHp: CONFIG.SKELETON.MAX_HP, isAlive: true, isAlly: true, ownerId: socket.id, targetId: null, targetType: null, dir: 'Abajo', attackCooldown: 0, damageBonus: 0, baseDamage: CONFIG.SKELETON.ATTACK_DAMAGE, attackers: [], aturdido: false, mapa: 'principal', ultimoAtacante: 0, ultimoAtacanteId: null, reviviendoHasta: Date.now() + 1000 };
+    refrescarStatsEsbirro(esq); esq.hp = esq.maxHp;
+    esqueletos.push(esq);
+    io.emit('hechizoVfxRemoto', { skill: 'circulo_invocacion', casterId: socket.id, x: Math.round(j.x), y: Math.round(j.y), mapa: 'principal' });
+    io.emit('esqueletoRevive', { id: id, x: x, y: y, ownerId: socket.id });
+    io.to(socket.id).emit('mensaje', '¡El círculo invoca un esqueleto aliado!');
 });
 
 // ═══ PICOS DE TIERRA (skill base del Mago) ═══
