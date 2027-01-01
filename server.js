@@ -1,4 +1,4 @@
-// ═══════════════════════════════════════════════════════════════
+﻿// ═══════════════════════════════════════════════════════════════
 // ═══ PARTE 1/3 — SERVIDOR: CONFIG, ESTRUCTURAS, FUNCIONES BASE ═══
 // ═══════════════════════════════════════════════════════════════
 
@@ -371,6 +371,21 @@ function multZonaDificultad(x, y, mapa = 'principal') {
         if (Math.hypot(x - z.x, y - z.y) <= z.radio && z.mult > mult) mult = z.mult;
     }
     return mult;
+}
+
+// Obtener el tipo de zona en una posición (para Furia Necrotica)
+function tipoZonaDificultad(x, y, mapa = 'principal') {
+    if (!isFinite(x) || !isFinite(y)) return null;
+    const zonas = zonasDificultad[mapa] || zonasDificultad.principal;
+    let zonaActual = null;
+    let maxMult = 1;
+    for (const z of zonas) {
+        if (Math.hypot(x - z.x, y - z.y) <= z.radio && z.mult > maxMult) {
+            maxMult = z.mult;
+            zonaActual = z;
+        }
+    }
+    return zonaActual;
 }
 function moverZonasDificultad(deltaMs) {
     const ahora = Date.now();
@@ -1438,6 +1453,7 @@ function generarCofresNavidad() {
 }
 generarCofresNavidad();
 let sacrificioActivoServer = {};
+let cubrirseEscudoActivoServer = {}; // playerId -> true cuando está cubriéndose con escudo
 let invocadores = [];
 let nextInvocadorId = 1;
 
@@ -1639,7 +1655,8 @@ let aurasFrioNecro = [];           // auras de Alimento de Pila activas {x, y}
 function estadoPasivas(id) {
     if (!setsPasivasEstado[id]) setsPasivasEstado[id] = {
         frenesiFin: 0, frenesiCd: 0, manosFin: 0, manosCd: 0,
-        reflectCarga: 0, jardinFin: 0, jardinCurados: null,
+        reflectCarga: 0, reflectFin: 0, reflectCd: 0, reflectUltimoHechizo: null,
+        jardinFin: 0, jardinCurados: null,
         alimentoFin: 0, alimentoCd: 0
     };
     return setsPasivasEstado[id];
@@ -1700,11 +1717,13 @@ const PROB_EXPLOSION_MUERTE_SERVER = 0.35;
 function emitirPlayerDeath(jugadorId, jugador, opciones = {}) {
     const esLetalOCritica = opciones.esCritico || opciones.letal || false;
     const esExplosion = esLetalOCritica && Math.random() < PROB_EXPLOSION_MUERTE_SERVER;
-    io.emit('playerDeath', { 
-        id: jugadorId, 
-        name: jugador.name, 
+    const modoMuerte = opciones.modoMuerte || null; // 'incinerado', 'explotar', 'arrastrar'
+    io.emit('playerDeath', {
+        id: jugadorId,
+        name: jugador.name,
         esLetalOCritica: esLetalOCritica,
         esExplosion: esExplosion,
+        modoMuerte: modoMuerte,
         asesinoId: opciones.asesinoId || null,
         asesinoDemonlord: opciones.asesinoDemonlord || false,
         nevado: opciones.nevado || false,
@@ -1824,10 +1843,37 @@ function aplicarPasivasDefensivasSet(jugadorId, atacanteId, dano, tipo) {
     if (!j || dano <= 0) return dano;
     const est = estadoPasivas(jugadorId);
     const ahora = Date.now();
-    // Bárbaro — Reflect Momentum: acumula parte del daño mágico absorbido.
-    if (tipo === 'magico' && pasivaSetActiva(jugadorId, 'reflectMomentum')) {
-        est.reflectCarga += Math.floor(dano * 0.5);
-        io.to(jugadorId).emit('pasivaReflectCarga', { carga: est.reflectCarga });
+    // Bárbaro/Caballero — Reflect Momentum: absorbe hechizos y los devuelve.
+    if (tipo === 'magico' && (j.className === 'BARBARO' || j.className === 'CABALLERO') && pasivaSetActiva(jugadorId, 'reflectMomentum')) {
+        // Activar el estado de Reflect Momentum si no está activo y cooldown terminó
+        if (ahora >= est.reflectFin && ahora >= est.reflectCd) {
+            est.reflectFin = ahora + 10000; // 10 segundos de duración
+            est.reflectCd = ahora + 25000; // 15 segundos de cooldown (10s activo + 15s espera)
+            est.reflectUltimoHechizo = null;
+            anunciarPasiva(jugadorId, 'reflectMomentum', 10000);
+            io.emit('reflectMomentumActivado', { jugadorId: jugadorId, x: j.x, y: j.y, mapa: mapaDeJugador(jugadorId) });
+        }
+        // Si está activo, absorber el hechizo y devolverlo
+        if (ahora < est.reflectFin) {
+            // Guardar información del hechizo para devolverlo
+            est.reflectUltimoHechizo = {
+                dano: dano,
+                atacanteId: atacanteId,
+                elemento: 'magico' // Por defecto, se podría expandir con más info del hechizo
+            };
+            // Absorber todo el daño
+            dano = 0;
+            // Efecto visual de absorción
+            io.emit('reflectMomentumAbsorber', { jugadorId: jugadorId, atacanteId: atacanteId });
+            // Devolver el hechizo inmediatamente al atacante
+            if (atacanteId) {
+                // Efecto visual de expulsión
+                io.emit('reflectMomentumExpulsar', { jugadorId: jugadorId, atacanteId: atacanteId, dano: est.reflectUltimoHechizo.dano });
+                // Aplicar daño al atacante
+                aplicarDanoReflejado(atacanteId, est.reflectUltimoHechizo.dano, jugadorId);
+                anunciarPasiva(jugadorId, 'reflectMomentum', 0, { devuelto: est.reflectUltimoHechizo.dano });
+            }
+        }
     }
     // Mago — Aliento Demoníaco: 10% prob. absorbe parte y devuelve fuego al atacante.
     if (pasivaSetActiva(jugadorId, 'alientoDemoniaco') && Math.random() < 0.10) {
@@ -1872,10 +1918,7 @@ function aplicarPasivasOfensivasSet(atacanteId, dano) {
     if (j.className === 'CAZADOR' && pasivaSetActiva(atacanteId, 'manosLigeras')) {
         if (ahora >= est.manosFin && ahora >= est.manosCd) { est.manosFin = ahora + 10000; est.manosCd = ahora + 20000; anunciarPasiva(atacanteId, 'manosLigeras', 10000); }
     }
-    // Bárbaro — Reflect Momentum: 10% prob. de devolver el daño mágico acumulado.
-    if (j.className === 'BARBARO' && pasivaSetActiva(atacanteId, 'reflectMomentum')) {
-        if (est.reflectCarga > 0 && Math.random() < 0.10) { dano += est.reflectCarga; anunciarPasiva(atacanteId, 'reflectMomentum', 0, { devuelto: est.reflectCarga }); est.reflectCarga = 0; }
-    }
+    // Reflect Momentum ya no usa la parte ofensiva (se absorbe y devuelve al recibir daño)
     return dano;
 }
 // Clérigo — Jardín del Inocente: activa el área de luz 10s.
@@ -1899,7 +1942,8 @@ function activarJardinDelInocente(jugadorId) {
             if (getDistance(pos.x, pos.y, ppos.x, ppos.y) <= radio) {
                 const cura = Math.floor((pm.maxHp || 500) * 0.15);
                 pm.hp = Math.min(pm.maxHp, pm.hp + cura); emitirStatsJugador(m);
-                io.to(m).emit('mostrarTextoCuracion', { x: ppos.x, y: ppos.y - 50, texto: `+${cura}`, color: '#ffe680', size: '22px' });
+                // Emitir a todos para que todos vean el texto de curación del Jardín del Inocente
+                io.emit('mostrarTextoCuracion', { x: ppos.x, y: ppos.y - 50, texto: `+${cura}`, color: '#ffe680', size: '22px' });
             }
         });
         io.emit('jardinInocenteFin', { jugadorId: jugadorId });
@@ -1943,6 +1987,13 @@ function tickPasivasSet() {
             if (getDistance(pos.x, pos.y, ppos.x, ppos.y) <= 180) {
                 est.jardinCurados.add(m);
                 pm.isAlive = true; pm.hp = Math.max(1, Math.floor((pm.maxHp || 500) * 0.5)); emitirStatsJugador(m);
+
+                // FIX: Cancelar sacrificio al revivir por Jardin del Inocente
+                if (sacrificioActivoServer[m]) {
+                    sacrificioActivoServer[m] = false;
+                    io.emit('auraCaballeroUpdate', { id: m, visible: false, x: ppos.x, y: ppos.y, scale: 1.5, alpha: 0.7, mapa: mapaDeJugador(m) });
+                }
+
                 io.emit('jardinRevive', { jugadorId: pid, reviveId: m, x: ppos.x, y: ppos.y, mapa: mapaDeJugador(m) });
 // [SPAM-ELIMINADO]                 /* [SPAM] io.to(m).emit('chatMessage', { type: 'system', name: 'Set', msg: 'Jardín del Inocente: reviviste dentro del área' }); */
             }
@@ -3380,38 +3431,59 @@ function calcularDanoFinal(objetivoId, danoBase, tipo = 'fisico', elemento = nul
     if (atacanteId !== objetivoId && intentarBloqueoEspejoMuro(objetivoId)) return 0;
     intentarRupturaDefensa(j);
     let dano = Math.floor(danoBase);
+    // CUBRIRSE CON ESCUDO/ARMA: reducir daño físico (escudo 50%, arma 30%) - NO protege contra magia
+    const cubrirseInfo = cubrirseEscudoActivoServer[objetivoId];
+    if (cubrirseInfo && tipo === 'fisico') {
+        const reduccion = cubrirseInfo.esEscudo ? 0.5 : 0.3; // Caballero 50%, Warrior 30%
+        dano = Math.floor(dano * (1 - reduccion));
+    }
+    // Daño mágico NO se reduce por cubrirse con escudo/arma
     if (objetivoId && players[objetivoId] && (players[objetivoId].className || '').toUpperCase() === 'CABALLERO' && sacrificioActivoServer[objetivoId] && (players[objetivoId].stats?.sacrificio || 0) > 0 && !playerTeam[objetivoId]) {
         const absorbido = Math.floor(dano * 0.15);
         if (absorbido > 0) dano = Math.max(0, dano - absorbido);
     }
-    const tid = playerTeam[objetivoId];
-    if (tid && teams[tid]) {
-        const team = teams[tid];
-        let caballeroCercano = null;
-        let menorDistancia = Infinity;
-        team.miembros.forEach(m => {
-            if (m !== objetivoId && players[m] && players[m].className === 'CABALLERO' && players[m].isAlive && mapaDeJugador(m) === mapaDeJugador(objetivoId)) {
-                const cab = players[m];
-                if (cab.stats && cab.stats.sacrificio > 0 && sacrificioActivoServer[cab.id]) {
-                    const rango = 50 + ((cab.stats.sacrificio || 0) * 2);
-                    const posObjetivo = posicionDeJugador(objetivoId);
-                    const posCaballero = posicionDeJugador(cab.id);
-                    const dist = getDistance(posObjetivo.x, posObjetivo.y, posCaballero.x, posCaballero.y);
-                    if (dist < rango && dist < menorDistancia) { menorDistancia = dist; caballeroCercano = cab; }
-                }
-            }
-        });
-        if (caballeroCercano) {
-            const porcentajeAbsorcion = 0.15 + ((caballeroCercano.stats.sacrificio || 0) * 0.005);
-            const danoAbsorbido = Math.floor(dano * porcentajeAbsorcion);
-            if (danoAbsorbido > 0) {
-caballeroCercano.hp = Math.max(0, caballeroCercano.hp - danoAbsorbido);
-dano = Math.max(0, dano - danoAbsorbido);
-if (caballeroCercano.hp <= 0 && mapaDeJugador(caballeroCercano.id) === 'nevado') matarJugadorEnNevado(caballeroCercano.id);
-else emitirStatsJugador(caballeroCercano.id);
-// [SPAM-ELIMINADO]                 io.to(caballeroCercano.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Sacrificio: absorbiste ${danoAbsorbido} de dano` });
-                io.to(objetivoId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${caballeroCercano.name} absorbio ${danoAbsorbido} de dano por ti` });
-            }
+    // SACRIFICIO: El caballero absorbe daño de sus aliados en rango (team + lobos + dragones)
+    // No funciona para jugadores enemigos (PVP) ni para el propio caballero.
+    const mapaObjetivo = mapaDeJugador(objetivoId);
+    let caballeroCercano = null;
+    let menorDistancia = Infinity;
+
+    // Buscar caballero con sacrificio activo en el mismo mapa
+    for (const [pid, pj] of Object.entries(players)) {
+        if (!pj || !pj.isAlive || pj.className !== 'CABALLERO' || pid === objetivoId) continue;
+        if (pj.stats?.sacrificio <= 0 || !sacrificioActivoServer[pid]) continue;
+        if (mapaDeJugador(pid) !== mapaObjetivo) continue;
+        
+        // Si el objetivo es un jugador, solo funciona si están en el mismo team
+        if (players[objetivoId]) {
+            const tidObj = playerTeam[objetivoId];
+            const tidCab = playerTeam[pid];
+            if (!tidObj || !tidCab || tidObj !== tidCab) continue; // No aplica para enemigos PvP
+        }
+
+        const rango = 50 + ((pj.stats.sacrificio || 0) * 2);
+        const posObjetivo = posicionDeJugador(objetivoId);
+        const posCaballero = posicionDeJugador(pid);
+        if (!posObjetivo || !posCaballero) continue;
+        const dist = getDistance(posObjetivo.x, posObjetivo.y, posCaballero.x, posCaballero.y);
+        if (dist < rango && dist < menorDistancia) {
+            menorDistancia = dist;
+            caballeroCercano = pj;
+        }
+    }
+
+    if (caballeroCercano) {
+        const porcentajeAbsorcion = 0.15 + ((caballeroCercano.stats.sacrificio || 0) * 0.005);
+        const danoAbsorbido = Math.floor(dano * porcentajeAbsorcion);
+        if (danoAbsorbido > 0) {
+            caballeroCercano.hp = Math.max(0, caballeroCercano.hp - danoAbsorbido);
+            dano = Math.max(0, dano - danoAbsorbido);
+            if (caballeroCercano.hp <= 0 && mapaDeJugador(caballeroCercano.id) === 'nevado') matarJugadorEnNevado(caballeroCercano.id);
+            else emitirStatsJugador(caballeroCercano.id);
+            io.to(objetivoId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${caballeroCercano.name} absorbio ${danoAbsorbido} de dano por ti` });
+            io.to(caballeroCercano.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Sacrificio: absorbiste ${danoAbsorbido} de dano` });
+            // Efecto visual de absorción
+            io.emit('sacrificioAbsorbEffect', { caballeroId: caballeroCercano.id, objetivoId: objetivoId, danoAbsorbido });
         }
     }
     let defensa = 0;
@@ -3518,6 +3590,13 @@ function revivirJugador(socketId) {
     j._respawnTimerActivo = false;
     j.defensaRotaFin = 0;
     j.defensaRotaInicio = 0;
+
+    // FIX: Cancelar sacrificio al revivir
+    if (sacrificioActivoServer[socketId]) {
+        sacrificioActivoServer[socketId] = false;
+        const pos = posicionDeJugador(socketId);
+        io.emit('auraCaballeroUpdate', { id: socketId, visible: false, x: pos ? pos.x : 857, y: pos ? pos.y : 1197, scale: 1.5, alpha: 0.7, mapa: 'principal' });
+    }
 
     // FIX: recalcular maxHp/maxMana con TODOS los bonus antes de llenar
     recalcularMaxHp(socketId);
@@ -5192,6 +5271,46 @@ function aplicarBuffLobo(id, tipo, datosBuff) {
 function daniarLobo(id, dano, tipo = 'fisico', elemento = null, atacanteId = null, esCritico = false) {
     const l = lobosAliados.get(id);
     if (!l || !l.isAlive) return 0;
+    
+    // SACRIFICIO: Buscar caballero con sacrificio activo del mismo owner cercano
+    const mapaLobo = l.mapa;
+    let caballeroCercano = null;
+    let menorDistancia = Infinity;
+    
+    for (const [pid, pj] of Object.entries(players)) {
+        if (!pj || !pj.isAlive || pj.className !== 'CABALLERO') continue;
+        if (pj.stats?.sacrificio <= 0 || !sacrificioActivoServer[pid]) continue;
+        if (mapaDeJugador(pid) !== mapaLobo) continue;
+        // Solo si el caballero es del mismo team o es el owner del lobo
+        const tidLobo = playerTeam[l.ownerId];
+        const tidCab = playerTeam[pid];
+        if (l.ownerId !== pid && (!tidLobo || !tidCab || tidLobo !== tidCab)) continue;
+        
+        const rango = 50 + ((pj.stats.sacrificio || 0) * 2);
+        const posCaballero = posicionDeJugador(pid);
+        if (!posCaballero) continue;
+        const dist = getDistance(l.x, l.y, posCaballero.x, posCaballero.y);
+        if (dist < rango && dist < menorDistancia) {
+            menorDistancia = dist;
+            caballeroCercano = pj;
+        }
+    }
+    
+    if (caballeroCercano) {
+        const porcentajeAbsorcion = 0.15 + ((caballeroCercano.stats.sacrificio || 0) * 0.005);
+        const danoAbsorbido = Math.floor(dano * porcentajeAbsorcion);
+        if (danoAbsorbido > 0) {
+            caballeroCercano.hp = Math.max(0, caballeroCercano.hp - danoAbsorbido);
+            dano = Math.max(0, dano - danoAbsorbido);
+            if (caballeroCercano.hp <= 0 && mapaDeJugador(caballeroCercano.id) === 'nevado') matarJugadorEnNevado(caballeroCercano.id);
+            else emitirStatsJugador(caballeroCercano.id);
+            io.to(l.ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${caballeroCercano.name} absorbio ${danoAbsorbido} de dano de tu lobo` });
+            io.to(caballeroCercano.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Sacrificio: absorbiste ${danoAbsorbido} de dano (lobo)` });
+            // Efecto visual de absorción
+            io.emit('sacrificioAbsorbEffect', { caballeroId: caballeroCercano.id, objetivoId: l.id, objetivoX: l.x, objetivoY: l.y, danoAbsorbido, tipo: 'lobo' });
+        }
+    }
+    
     let real = Math.max(0, Math.floor(dano - (l.stats.defensaFisica || 0)));
     const bdef = buffActivo(l, 'defFisica');
     if (bdef) real = Math.floor(real * (1 - bdef.valor));
@@ -6255,15 +6374,28 @@ function estaCongelado(objetivoId) {
 }
 
 
-function aplicarQuemadura(objetivoId, danoFuegoTotal, duracionSegundos = 5, atacanteId = null) {
+function aplicarQuemadura(objetivoId, danoFuegoTotal, duracionSegundos = 5, atacanteId = null, incinero = false) {
     const elemental = encontrarElementalInvocadoPorId(objetivoId) || elementales.find(e => e.id === objetivoId && e.isAlive);
     if (elemental) {
         aplicarQuemaduraElemental(elemental, Math.max(1, Math.floor(danoFuegoTotal * 0.1)), duracionSegundos, atacanteId);
+        if (incinero && elemental.quemadura) elemental.quemadura.incinero = true;
+        return;
+    }
+    // PvP: aplicar quemadura a jugador rival en duelo
+    if (players[objetivoId] && esRivalEnDuelo(atacanteId, objetivoId)) {
+        const target = players[objetivoId];
+        if (!target.quemaduraHasta || Date.now() >= target.quemaduraHasta) {
+            target.quemaduraHasta = Date.now() + (duracionSegundos * 1000);
+            target.quemaduraDanio = Math.floor(danoFuegoTotal * 0.1);
+            target.quemaduraAtacante = atacanteId;
+            target.quemaduraIncinero = incinero;
+            io.emit('quemaduraPlayer', { playerId: objetivoId, duracion: duracionSegundos * 1000, danoPorTick: target.quemaduraDanio, incinero: incinero });
+        }
         return;
     }
     if (!estadosAlterados[objetivoId]) estadosAlterados[objetivoId] = {};
     const danioPorTick = Math.floor(danoFuegoTotal * 0.1);
-    estadosAlterados[objetivoId].quemadura = { danio: danioPorTick, fin: Date.now() + (duracionSegundos * 1000), atacanteId };
+    estadosAlterados[objetivoId].quemadura = { danio: danioPorTick, fin: Date.now() + (duracionSegundos * 1000), atacanteId, incinero: incinero };
     let ox = 0, oy = 0;
     const obj = esqueletos.find(e => e.id === objetivoId);
     if (obj) { ox = obj.x; oy = obj.y; }
@@ -6870,7 +7002,7 @@ function expulsarDeDuelo(jugadorId) {
     verificarFinDuelo(dId);
 }
 // Aplica daño de duelo entre jugadores. Devuelve el daño realmente recibido.
-function aplicarDanoDueloJugador(atacanteId, objetivoId, danoBruto, tipo = 'fisico', elemento = null, esCritico = false) {
+function aplicarDanoDueloJugador(atacanteId, objetivoId, danoBruto, tipo = 'fisico', elemento = null, esCritico = false, esExplosion = false) {
     const atk = players[atacanteId], obj = players[objetivoId];
     if (!atk || !obj || !obj.isAlive || !atk.isAlive) return 0;
     if (!esRivalEnDuelo(atacanteId, objetivoId)) return 0;
@@ -6880,11 +7012,12 @@ function aplicarDanoDueloJugador(atacanteId, objetivoId, danoBruto, tipo = 'fisi
     if (recibido <= 0) return 0;
     obj.hp = Math.max(0, obj.hp - recibido);
     emitirStatsJugador(objetivoId);
-    io.emit('playerAttackHit', { playerId: atacanteId, targetId: objetivoId, hitbox: { x: obj.x - 20, y: obj.y - 20, w: 40, h: 40 }, damage: recibido });
+    io.emit('playerAttackHit', { playerId: atacanteId, targetId: objetivoId, hitbox: { x: obj.x - 20, y: obj.y - 20, w: 40, h: 40 }, damage: recibido, esCritico: esCritico === 1, esSuperCritico: esCritico === 2 });
     if (obj.hp <= 0) {
         obj.isAlive = false; obj.hp = 0;
         if (obj.muerteTimestamp === undefined || obj.muerteTimestamp === null) obj.muerteTimestamp = Date.now();
-        emitirPlayerDeath(objetivoId, obj, { asesinoId: atacanteId, esCritico: !!esCritico });
+        const modoMuerte = esExplosion ? 'explotar' : null;
+        emitirPlayerDeath(objetivoId, obj, { asesinoId: atacanteId, esCritico: !!esCritico, modoMuerte: modoMuerte });
         sumarHonorJugador(atacanteId, HONOR_POR_PVP);
         setTimeout(() => revivirJugador(objetivoId), CONFIG.PLAYER.RESPAWN_TIME);
         const dId = jugadorDuelo[atacanteId];
@@ -7437,6 +7570,33 @@ setInterval(() => {
         }
         if (Object.keys(estados).length === 0) {
             delete estadosAlterados[id];
+        }
+    }
+    // PvP: procesar quemadura en jugadores (duelo)
+    for (let socketId in players) {
+        const p = players[socketId];
+        if (!p || !p.quemaduraHasta || p.quemaduraHasta <= ahora) {
+            if (p) { p.quemaduraHasta = 0; p.quemaduraDanio = 0; p.quemaduraAtacante = null; p.quemaduraIncinero = false; }
+            continue;
+        }
+        if (!p.isAlive) { p.quemaduraHasta = 0; continue; }
+        const danoTick = p.quemaduraDanio || 5;
+        const recibido = recibirDanoPlayer(socketId, p.quemaduraAtacante, danoTick);
+        if (recibido > 0) {
+            p.hp = Math.max(0, p.hp - recibido);
+            emitirStatsJugador(socketId);
+            io.emit('playerAttackHit', { playerId: p.quemaduraAtacante, targetId: socketId, hitbox: { x: p.x - 20, y: p.y - 20, w: 40, h: 40 }, damage: recibido, esCritico: false, esSuperCritico: false });
+            if (p.hp <= 0) {
+                p.isAlive = false; p.hp = 0;
+                if (p.muerteTimestamp === undefined || p.muerteTimestamp === null) p.muerteTimestamp = Date.now();
+                const fueIncinero = p.quemaduraIncinero;
+                emitirPlayerDeath(socketId, p, { asesinoId: p.quemaduraAtacante, esCritico: false });
+                if (fueIncinero) io.emit('demonlordIncinerado', { x: p.x, y: p.y, id: socketId, tipo: 'jugador' });
+                const dId = jugadorDuelo[p.quemaduraAtacante];
+                if (dId) verificarFinDuelo(dId);
+                p.quemaduraHasta = 0;
+                p.quemaduraIncinero = false;
+            }
         }
     }
 }, 1000);
@@ -8080,7 +8240,7 @@ setInterval(() => {
                 demonlord.casteandoHechizo = true;
                 demonlord._corriendoHasta = 0;
                 demonlord._introActivo = true;
-                demonlord._introInmuneHasta = Date.now() + 2100; // reversa (~900ms) + margen
+                demonlord._introInmuneHasta = Date.now() + 2200; // 1s delay + intro normal (~1000ms) + margen
                 iniciarQuemaduraIntroDemonlord();
                 io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false, corriendo: false });
                 io.emit('demonlordTeleportMark', { x: tx, y: ty, dir: demonlord.dir });
@@ -8096,7 +8256,7 @@ setInterval(() => {
                     io.emit('demonlordMoved', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, isMoving: false });
                     io.emit('demonlordTeleport', { x: demonlord.x, y: demonlord.y, dir: demonlord.dir, ox: oxTP, oy: oyTP });
                     setTimeout(() => { demonlord._atacandoServer = false; demonlord.casteandoHechizo = false; demonlord._introActivo = false; }, 850);
-                }, 900);
+                }, 1000); // 1 segundo de delay bajo el infierno antes de aparecer
                 if (demonlord.attackCooldown > 0) demonlord.attackCooldown -= 100;
                 if (demonlord.hechizoCooldown > 0) demonlord.hechizoCooldown -= 100;
                 return;
@@ -10596,18 +10756,19 @@ socket.on('playerMovement', (data) => {
     }
     
     // broadcast: NO re-enviar al que se movio
-    socket.broadcast.emit('playerMoved', { 
-        id: socket.id, 
-        x: p.x, 
-        y: p.y, 
-        dir: p.dir || data.dir, 
-        isMoving: bloqueado ? false : data.isMoving, 
-        hp: p.hp, 
+    socket.broadcast.emit('playerMoved', {
+        id: socket.id,
+        x: p.x,
+        y: p.y,
+        dir: p.dir || data.dir,
+        isMoving: bloqueado ? false : data.isMoving,
+        hp: p.hp,
         maxHp: p.maxHp,
         mana: p.mana,
         maxMana: p.maxMana,
-        timestamp: data.timestamp, 
+        timestamp: data.timestamp,
         auraVisible: data.auraVisible || false,
+        poseSacrificio: data.poseSacrificio || false,
         armadura: (p.equipamiento && p.equipamiento.armadura) || null,
         farol: jugadorTieneFarolServer(socket.id),
         bloqueado: bloqueado
@@ -10698,7 +10859,8 @@ socket.on('playerMovement', (data) => {
             esSuperCritico: !!data.esSuperCritico,
             mapa: 'nevado'
         });
-        let dano = Math.max(1, Math.floor(Number(data.damageBonus) || j.ataqueFisico || 50));
+        const stats = statsTotalesJugador(socket.id);
+        let dano = Math.max(1, Math.floor(Number(data.damageBonus) || stats.ataqueFisico || 50));
         if (data.esSuperCritico) dano = Math.floor(dano * 3);
         else if (data.esCritico) dano = Math.floor(dano * 1.5);
         if (j.contraGolpeCargado && j.contraGolpeBonus > 0) {
@@ -10746,7 +10908,8 @@ socket.on('playerMovement', (data) => {
             esSuperCritico: false,
             mapa: 'nevado'
         });
-        let dano = Math.max(1, Math.floor(Number(data.damageBonus) || j.ataqueFisico || 50));
+        const stats = statsTotalesJugador(socket.id);
+        let dano = Math.max(1, Math.floor(Number(data.damageBonus) || stats.ataqueFisico || 50));
         dano = aplicarDanoArtemisa(socket.id, dano);   // pasiva del Cazador
         aplicarDanioElemental(el, socket.id, dano, !!(data.criticoTexto || data.esCritico) ? 1 : false);
         // Efectos de las flechas del Cazador sobre el elemental (independientes del mapa principal).
@@ -10786,7 +10949,8 @@ socket.on('playerMovement', (data) => {
         if (ultimoAtaque.get(socket.id) && ahora - ultimoAtaque.get(socket.id) < 100) return;
         ultimoAtaque.set(socket.id, ahora);
         socket.broadcast.emit('playerAttacked', { id: socket.id, dir: j.dir, class: j.class });
-let danoTotal = data.damageBonus || j.ataqueFisico;
+const stats = statsTotalesJugador(socket.id);
+let danoTotal = data.damageBonus || stats.ataqueFisico;
 
 // ═══ NUEVO: ACADEMIA (ataque) ═══
 const bonusAcademiaAtk = aplicarBonusAcademia(socket.id);
@@ -10882,7 +11046,10 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
                     const rival = players[rid];
                     if (!rival || !rival.isAlive || mapaDeJugador(rid) !== 'principal') continue;
                     const rivalBody = { x: rival.x - 20, y: rival.y - 20, w: 40, h: 40 };
-                    if (rectanguloColisiona(hitbox, rivalBody)) {
+                    const centroHitbox = { x: hitbox.x + hitbox.w/2, y: hitbox.y + hitbox.h/2 };
+                    const centroRival = { x: rival.x, y: rival.y };
+                    const dist = Math.hypot(centroHitbox.x - centroRival.x, centroHitbox.y - centroRival.y);
+                    if (rectanguloColisiona(hitbox, rivalBody) || dist < 60) {
                         let dmgMelee = Math.floor(Math.max(1, danoTotal));
                         const esCritMelee = data.esSuperCritico ? 2 : (!!(data.esCritico || data.criticoTexto));
                         if (j.className === 'ILUSIONISTA' && (j.corteVeladoActivo || jugadorEnSigilo(j))) { dmgMelee = Math.floor(dmgMelee * 2.5); j.corteVeladoActivo = false; j.sigiloHasta = 0; io.emit('jugadorSigilo', { id: socket.id, activo: false }); io.emit('ilusionistaTexto', { x: rival.x, y: rival.y - 50, texto: '¡CORTE VELADO!', color: '#ff66ff', mapa: 'principal' }); }
@@ -10942,7 +11109,8 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
                     if (curacion > 0) {
                         j.hp = Math.min(j.maxHp, j.hp + curacion);
                         emitirStatsJugador(socket.id);
-                        io.to(socket.id).emit('mostrarTextoCuracion', { x: j.x, y: j.y - 50, texto: `+${curacion}`, color: '#88ff88', size: '20px' });
+                        // Emitir a todos para que todos vean el texto de curación del anillo
+                        io.emit('mostrarTextoCuracion', { x: j.x, y: j.y - 50, texto: `+${curacion}`, color: '#88ff88', size: '20px' });
                     }
                 }
             }
@@ -11062,13 +11230,27 @@ socket.on('playerMurio', (data) => {
         });
     });
 
+    socket.on('danarJugadorPvp', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || !data || !data.targetId) return;
+        const objetivoId = data.targetId;
+        if (!esRivalEnDuelo(socket.id, objetivoId)) return;
+        if (mapaDeJugador(socket.id) !== 'principal' || mapaDeJugador(objetivoId) !== 'principal') return;
+        const dano = Math.max(1, Math.floor(data.dano || 0));
+        const tipo = data.tipo || 'fisico';
+        const elemento = data.elemento || null;
+        const esCritico = data.esCritico ? 1 : (data.esSuperCritico ? 2 : 0);
+        aplicarDanoDueloJugador(socket.id, objetivoId, dano, tipo, elemento, esCritico);
+    });
+
     socket.on('demonlordHit', (data) => {
         if (!demonlord.isAlive) { demonlord.casteandoHechizo = false; demonlord._atacandoServer = false; demonlord._estaRiendoServer = false; return; }
         const j = players[socket.id];
         if (!j || !j.isAlive || mapaDeJugador(socket.id) !== 'principal') return;
         if (!demonlord.attackers) demonlord.attackers = [];
         if (!demonlord.attackers.includes(socket.id)) demonlord.attackers.push(socket.id);
-        let dmg = Math.floor(Number(data.damageBonus) || Number(j.ataqueFisico) || 1);
+        const stats = statsTotalesJugador(socket.id);
+        let dmg = Math.floor(Number(data.damageBonus) || Number(stats.ataqueFisico) || 1);
         if (!Number.isFinite(dmg) || dmg < 1) dmg = 1;
         // CAZADOR - Artemisa: +1% dano fisico por nivel
         dmg = aplicarDanoArtemisa(socket.id, dmg);
@@ -11846,6 +12028,13 @@ socket.on('clerigoPurificar', (data) => {
             t.isAlive = true;
             t.muerteTimestamp = null;
             t._respawnTimerActivo = false;
+
+            // FIX: Cancelar sacrificio al revivir por clerigo
+            if (sacrificioActivoServer[targetId]) {
+                sacrificioActivoServer[targetId] = false;
+                io.emit('auraCaballeroUpdate', { id: targetId, visible: false, x: cadaverX, y: cadaverY, scale: 1.5, alpha: 0.7, mapa: sigueEnNevado ? 'nevado' : 'principal' });
+            }
+
             if (sigueEnNevado) {
                 t.nevadoX = cadaverX;
                 t.nevadoY = cadaverY;
@@ -11999,6 +12188,18 @@ socket.on('meteoroHit', (data) => {
     esqueletos.forEach(e => { if (e.isAlive && !e.isAlly && getDistance(centroX, centroY, e.x, e.y) <= RADIO) afectados.push({ tipo: 'esqueleto', obj: e, dist: getDistance(centroX, centroY, e.x, e.y) }); });
     if (demonlord.isAlive && demonlord.hp > 0 && getDistance(centroX, centroY, demonlord.x, demonlord.y) <= RADIO + 30) afectados.push({ tipo: 'demonlord', obj: demonlord, dist: getDistance(centroX, centroY, demonlord.x, demonlord.y) });
     invocadores.forEach(i2 => { if (i2.isAlive && getDistance(centroX, centroY, i2.x, i2.y) <= RADIO) afectados.push({ tipo: 'invocador', obj: i2, dist: getDistance(centroX, centroY, i2.x, i2.y) }); });
+    // PvP: duelo activo - jugadores rivales en el área
+    const dIdAtk = jugadorDuelo[socket.id];
+    if (dIdAtk && duelosActivos[dIdAtk]) {
+        const duelo = duelosActivos[dIdAtk];
+        const rivales = duelo.a.has(socket.id) ? [...duelo.b] : [...duelo.a];
+        rivales.forEach(rid => {
+            const rival = players[rid];
+            if (rival && rival.isAlive && mapaDeJugador(rid) === 'principal' && getDistance(centroX, centroY, rival.x, rival.y) <= RADIO) {
+                afectados.push({ tipo: 'jugador', obj: rival, dist: getDistance(centroX, centroY, rival.x, rival.y), id: rid });
+            }
+        });
+    }
     afectados.forEach(a => {
         const danoFinal = Math.floor(danoBase * (1 - (a.dist / RADIO) * 0.3));
         if (a.tipo === 'esqueleto') { daniarEsqueleto(a.obj, socket.id, danoFinal, 'fuego', null, esCriticoMeteoro); aplicarQuemadura(a.obj.id, quemaduraBase, 3); }
@@ -12011,6 +12212,7 @@ socket.on('meteoroHit', (data) => {
             morirDemonlord(socket.id);
         }
         else if (a.tipo === 'invocador') { daniarInvocador(a.obj.id, danoFinal, socket.id, null, esCriticoMeteoro); aplicarQuemadura(a.obj.id, quemaduraBase, 3); }
+        else if (a.tipo === 'jugador') { aplicarDanoDueloJugador(socket.id, a.id, danoFinal, 'magico', 'fuego', esCriticoMeteoro ? 1 : 0); }
     });
     // Avisar a los DEMÁS jugadores que cayo un meteoro (para que vean el efecto)
     socket.broadcast.emit('meteoroVisualRemoto', {
@@ -12054,6 +12256,18 @@ socket.on('cometaHieloHit', (data) => {
     esqueletos.forEach(e => { if (e.isAlive && !e.isAlly && getDistance(centroX, centroY, e.x, e.y) <= RADIO) afectados.push({ tipo: 'esqueleto', obj: e, dist: getDistance(centroX, centroY, e.x, e.y) }); });
     if (demonlord.isAlive && demonlord.hp > 0 && getDistance(centroX, centroY, demonlord.x, demonlord.y) <= RADIO + 30) afectados.push({ tipo: 'demonlord', obj: demonlord, dist: getDistance(centroX, centroY, demonlord.x, demonlord.y) });
     invocadores.forEach(i2 => { if (i2.isAlive && getDistance(centroX, centroY, i2.x, i2.y) <= RADIO) afectados.push({ tipo: 'invocador', obj: i2, dist: getDistance(centroX, centroY, i2.x, i2.y) }); });
+    // PvP: duelo activo - jugadores rivales en el área
+    const dIdAtk = jugadorDuelo[socket.id];
+    if (dIdAtk && duelosActivos[dIdAtk]) {
+        const duelo = duelosActivos[dIdAtk];
+        const rivales = duelo.a.has(socket.id) ? [...duelo.b] : [...duelo.a];
+        rivales.forEach(rid => {
+            const rival = players[rid];
+            if (rival && rival.isAlive && mapaDeJugador(rid) === 'principal' && getDistance(centroX, centroY, rival.x, rival.y) <= RADIO) {
+                afectados.push({ tipo: 'jugador', obj: rival, dist: getDistance(centroX, centroY, rival.x, rival.y), id: rid });
+            }
+        });
+    }
     afectados.forEach(a => {
         const danoFinal = Math.floor(danoBase * (1 - (a.dist / RADIO) * 0.3));
         if (a.tipo === 'esqueleto') { daniarEsqueleto(a.obj, socket.id, danoFinal, 'hielo', null, esCriticoCometa); aplicarCongelamiento(a.obj.id, 3000, socket.id, 'cometa_hielo'); }
@@ -12067,6 +12281,7 @@ socket.on('cometaHieloHit', (data) => {
             morirDemonlord(socket.id);
         }
         else if (a.tipo === 'invocador') { daniarInvocador(a.obj.id, danoFinal, socket.id, null, esCriticoCometa); aplicarCongelamiento(a.obj.id, 3000, socket.id, 'cometa_hielo'); }
+        else if (a.tipo === 'jugador') { aplicarDanoDueloJugador(socket.id, a.id, danoFinal, 'magico', 'hielo', esCriticoCometa ? 1 : 0); }
     });
     // Avisar a los DEMÁS jugadores que cayo el cometa de hielo
     socket.broadcast.emit('cometaHieloVisualRemoto', {
@@ -12123,6 +12338,18 @@ socket.on('explosionHit', (data) => {
     esqueletos.forEach(e => { if (e.isAlive && !e.isAlly && getDistance(centroX, centroY, e.x, e.y) <= RADIO) afectados.push({ tipo: 'esqueleto', obj: e, dist: getDistance(centroX, centroY, e.x, e.y) }); });
     if (demonlord.isAlive && demonlord.hp > 0 && getDistance(centroX, centroY, demonlord.x, demonlord.y) <= RADIO + 30) afectados.push({ tipo: 'demonlord', obj: demonlord, dist: getDistance(centroX, centroY, demonlord.x, demonlord.y) });
     invocadores.forEach(i2 => { if (i2.isAlive && getDistance(centroX, centroY, i2.x, i2.y) <= RADIO) afectados.push({ tipo: 'invocador', obj: i2, dist: getDistance(centroX, centroY, i2.x, i2.y) }); });
+    // PvP: duelo activo - jugadores rivales en el área
+    const dIdAtk = jugadorDuelo[socket.id];
+    if (dIdAtk && duelosActivos[dIdAtk]) {
+        const duelo = duelosActivos[dIdAtk];
+        const rivales = duelo.a.has(socket.id) ? [...duelo.b] : [...duelo.a];
+        rivales.forEach(rid => {
+            const rival = players[rid];
+            if (rival && rival.isAlive && mapaDeJugador(rid) === 'principal' && getDistance(centroX, centroY, rival.x, rival.y) <= RADIO) {
+                afectados.push({ tipo: 'jugador', obj: rival, dist: getDistance(centroX, centroY, rival.x, rival.y), id: rid });
+            }
+        });
+    }
     afectados.forEach(a => {
         const danoFinal = Math.floor(danoBase * (1 - (a.dist / RADIO) * 0.3));
         if (a.tipo === 'esqueleto') { daniarEsqueleto(a.obj, socket.id, danoFinal, 'fuego', null, esCriticoExplosion); aplicarQuemadura(a.obj.id, quemaduraBase, 5); }
@@ -12135,6 +12362,7 @@ socket.on('explosionHit', (data) => {
             morirDemonlord(socket.id);
         }
         else if (a.tipo === 'invocador') { daniarInvocador(a.obj.id, danoFinal, socket.id, null, esCriticoExplosion); aplicarQuemadura(a.obj.id, quemaduraBase, 5); }
+        else if (a.tipo === 'jugador') { aplicarDanoDueloJugador(socket.id, a.id, danoFinal, 'magico', 'fuego', esCriticoExplosion ? 1 : 0); }
     });
     // Avisar a los DEMÁS jugadores que detonó una explosión (para que vean el efecto)
     socket.broadcast.emit('explosionVisualRemoto', {
@@ -12200,7 +12428,7 @@ const HECHIZOS_VFX_SERVER = {
     gran_bola_fuego:{ clase: 'MAGO', stat: 'atqFuego',      caminos: ['fuego'],           mana: 300, cd: 25000, radio: 150, elemento: 'fuego',     nvMin: 30 },
     grieta:         { clase: 'MAGO', stat: 'atqOscuridad',  caminos: ['oscuridad'],       mana: 200, cd: 20000, radio: 120, elemento: 'oscuridad', nvMin: 20 },
     golpe_al_suelo: { clase: 'BARBARO', stat: 'fuerza',     caminos: null,                mana: 0,   cd: 18000, radio: 150, elemento: 'tierra',    nvMin: 1 },
-    ola_espadas:    { clase: 'CABALLERO', stat: 'fuerza',   caminos: null,                mana: 0,   cd: 12000, radio: 140, elemento: 'corte',     nvMin: 1 }
+    escudo:    { clase: 'CABALLERO', stat: 'fuerza',   caminos: null,                mana: 0,   cd: 12000, radio: 140, elemento: 'corte',     nvMin: 1 }
 };
 
 socket.on('hechizoVfx', (data) => {
@@ -12730,6 +12958,28 @@ socket.on('plegariasAyuda', (data) => {
         const aliados = esqueletos.filter(e => e.isAlly === true && e.ownerId === socket.id && e.isAlive === true);
         const cant = aliados.length;
         if (cant === 0) { socket.emit('mensaje', 'Sin esqueletos'); return; }
+        
+        // Obtener la zona de dificultad donde está el jugador
+        const pos = posicionDeJugador(socket.id);
+        const zona = tipoZonaDificultad(pos.x, pos.y, 'principal');
+        
+        // Calcular bonus según la zona
+        let bonusVelocidad = CONFIG.NECROMANCER.FURIA_MULTIPLIER - 1; // base
+        let esqueletosExtra = 0;
+        
+        if (zona) {
+            if (zona.tipo === 'rojo') {
+                bonusVelocidad = 2.0; // velocidad x3
+                esqueletosExtra = 3; // invocar 3 esqueletos extra
+            } else if (zona.tipo === 'naranja') {
+                bonusVelocidad = 1.0; // velocidad x2
+                esqueletosExtra = 2; // invocar 2 esqueletos extra
+            } else if (zona.tipo === 'amarillo') {
+                bonusVelocidad = 0.5; // velocidad x1.5
+                esqueletosExtra = 1; // invocar 1 esqueleto extra
+            }
+        }
+        
         const cost = cant * 10;
         if (j.hp <= cost) { socket.emit('mensaje', `Necesitas más de ${cost} de vida`); return; }
         j.hp = j.hp - cost;
@@ -12739,16 +12989,63 @@ socket.on('plegariasAyuda', (data) => {
         const ids = [];
         aliados.forEach(e => {
             e.damageBonus = bonusDamage;
-            e.speedBonus = bonus;
+            e.speedBonus = bonusVelocidad;
             ids.push(e.id);
         });
+        
+        // Invocar esqueletos extra en zonas peligrosas
+        if (esqueletosExtra > 0) {
+            for (let i = 0; i < esqueletosExtra; i++) {
+                const posSpawn = posicionSpawnEnemigo();
+                // Spawnear cerca del jugador, no en random spawn
+                const angulo = Math.random() * Math.PI * 2;
+                const dist = 80 + Math.random() * 60;
+                const sx = pos.x + Math.cos(angulo) * dist;
+                const sy = pos.y + Math.sin(angulo) * dist;
+                
+                const nuevoEsqueleto = {
+                    id: 'esqueleto_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    x: sx, y: sy,
+                    hp: CONFIG.SKELETON.MAX_HP,
+                    maxHp: CONFIG.SKELETON.MAX_HP,
+                    isAlive: true,
+                    isAlly: true,
+                    ownerId: socket.id,
+                    damageBonus: bonusDamage,
+                    speedBonus: bonusVelocidad,
+                    dir: 'Abajo',
+                    targetId: null,
+                    targetType: null,
+                    attackCooldown: 0,
+                    ultimoAtacante: 0,
+                    ultimoAtacanteId: null,
+                    aturdirido: false,
+                    mapa: 'principal'
+                };
+                esqueletos.push(nuevoEsqueleto);
+                ids.push(nuevoEsqueleto.id);
+                
+                // Emitir nuevo esqueleto a todos
+                io.emit('esqueletoNew', {
+                    id: nuevoEsqueleto.id,
+                    x: nuevoEsqueleto.x,
+                    y: nuevoEsqueleto.y,
+                    isAlly: true,
+                    ownerId: socket.id,
+                    dir: nuevoEsqueleto.dir
+                });
+            }
+        }
+        
         skillCooldowns[socket.id].furiaNecrotica = now;
         io.emit('furiaNecroticaEffect', {
             playerId: socket.id,
             duracion: CONFIG.NECROMANCER.FURIA_DURATION,
             esqueletosIds: ids,
             bonusPorcentaje: bonus,
-            bonusVelocidad: bonus
+            bonusVelocidad: bonusVelocidad,
+            esqueletosExtra: esqueletosExtra,
+            zonaTipo: zona ? zona.tipo : null
         });
         setTimeout(() => {
             esqueletos.forEach(e => {
@@ -12852,8 +13149,30 @@ socket.on('solicitarJugadoresActuales', () => {
             if (yaHayAura) { socket.emit('mensaje', 'Ya hay un aura de sacrificio activa en tu equipo'); return; }
         }
         sacrificioActivoServer[socket.id] = true;
+        // Emitir a todos los jugadores para sincronizar el aura visual
+        const pos = posicionDeJugador(socket.id);
+        const escala = 1 + ((j.stats?.sacrificio || 0) / 25);
+        io.emit('auraCaballeroUpdate', { id: socket.id, visible: true, x: pos.x, y: pos.y, scale: escala, alpha: 0.7, mapa: mapaDeJugador(socket.id) });
     });
     socket.on('desactivarSacrificio', () => { sacrificioActivoServer[socket.id] = false; });
+    socket.on('activarCubrirseEscudo', (data) => {
+        const j = players[socket.id];
+        if (!j || !j.isAlive || (j.className !== 'CABALLERO' && j.className !== 'WARRIOR')) return;
+        const clase = (data && data.clase) || j.className;
+        const skillId = (data && data.skillId) || 'escudo';
+        const esEscudo = (clase === 'CABALLERO' || clase === 'WARRIOR') && skillId === 'escudo';
+        cubrirseEscudoActivoServer[socket.id] = { clase: clase, esEscudo: esEscudo, skillId: skillId };
+        io.emit('cubrirseEscudoUpdate', { id: socket.id, visible: true, clase: clase, skillId: skillId, mapa: mapaDeJugador(socket.id) });
+    });
+    socket.on('desactivarCubrirseEscudo', () => {
+        cubrirseEscudoActivoServer[socket.id] = false;
+        io.emit('cubrirseEscudoUpdate', { id: socket.id, visible: false, mapa: mapaDeJugador(socket.id) });
+    });
+    socket.on('sacrificioAuraCruzar', (data) => {
+        if (!data || !data.targetId) return;
+        // Emitir a todos los jugadores para que todos vean el efecto de cruzar el aura
+        io.emit('sacrificioAuraCruzar', data);
+    });
 
     socket.on('chatMessage', (msg) => {
         const j = players[socket.id];
@@ -14369,6 +14688,10 @@ dragonNPC.init(io, {
   aplicarCongelamiento: aplicarCongelamiento,
   esRivalEnDuelo: esRivalEnDuelo,
   aplicarDanoDueloJugador: aplicarDanoDueloJugador,
+  sacrificioActivoServer: sacrificioActivoServer,
+  playerTeam: playerTeam,
+  emitirStatsJugador: emitirStatsJugador,
+  matarJugadorEnNevado: matarJugadorEnNevado,
   daniarElementalNevado: (id, dano, tipo, elemento, atacanteId) => {
     const el = (elementales || []).find(e => e.id === id) || elementalesInvocados.get(id);
     if (el) aplicarDanioElemental(el, atacanteId, dano, false, false, elemento);
