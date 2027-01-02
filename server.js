@@ -7070,12 +7070,14 @@ function expulsarDeDuelo(jugadorId) {
 }
 // Aplica daño de duelo entre jugadores. Devuelve el daño realmente recibido.
 function aplicarDanoDueloJugador(atacanteId, objetivoId, danoBruto, tipo = 'fisico', elemento = null, esCritico = false, esExplosion = false) {
+    console.log('[PVP SERVER] aplicarDanoDueloJugador - atacante:', atacanteId, 'objetivo:', objetivoId, 'danoBruto:', danoBruto);
     const atk = players[atacanteId], obj = players[objetivoId];
-    if (!atk || !obj || !obj.isAlive || !atk.isAlive) return 0;
-    if (!esRivalEnDuelo(atacanteId, objetivoId)) return 0;
-    if (mapaDeJugador(atacanteId) !== 'principal' || mapaDeJugador(objetivoId) !== 'principal') return 0;
+    if (!atk || !obj || !obj.isAlive || !atk.isAlive) { console.log('[PVP SERVER] RECHAZADO: atacante u objetivo inválido'); return 0; }
+    if (!esRivalEnDuelo(atacanteId, objetivoId)) { console.log('[PVP SERVER] RECHAZADO: no son rivales en duelo'); return 0; }
+    if (mapaDeJugador(atacanteId) !== 'principal' || mapaDeJugador(objetivoId) !== 'principal') { console.log('[PVP SERVER] RECHAZADO: no están en mapa principal'); return 0; }
     const danoCalc = calcularDanoFinal(objetivoId, danoBruto, tipo, elemento, atacanteId);
     const recibido = recibirDanoPlayer(objetivoId, atacanteId, danoCalc);
+    console.log('[PVP SERVER] danoCalc:', danoCalc, 'recibido:', recibido);
     if (recibido <= 0) return 0;
     obj.hp = Math.max(0, obj.hp - recibido);
     emitirStatsJugador(objetivoId);
@@ -11325,15 +11327,20 @@ socket.on('playerMurio', (data) => {
     });
 
     socket.on('danarJugadorPvp', (data) => {
+        console.log('[PVP SERVER] danarJugadorPvp recibido de:', socket.id, 'data:', data);
         const j = players[socket.id];
-        if (!j || !j.isAlive || !data || !data.targetId) return;
+        if (!j || !j.isAlive || !data || !data.targetId) { console.log('[PVP SERVER] RECHAZADO: jugador inválido o data inválida'); return; }
         const objetivoId = data.targetId;
-        if (!esRivalEnDuelo(socket.id, objetivoId)) return;
-        if (mapaDeJugador(socket.id) !== 'principal' || mapaDeJugador(objetivoId) !== 'principal') return;
+        console.log('[PVP SERVER] Atacante:', socket.id, 'Objetivo:', objetivoId);
+        console.log('[PVP SERVER] esRivalEnDuelo:', esRivalEnDuelo(socket.id, objetivoId));
+        console.log('[PVP SERVER] jugadorDuelo[atacante]:', jugadorDuelo[socket.id], 'jugadorDuelo[objetivo]:', jugadorDuelo[objetivoId]);
+        if (!esRivalEnDuelo(socket.id, objetivoId)) { console.log('[PVP SERVER] RECHAZADO: no son rivales en duelo'); return; }
+        if (mapaDeJugador(socket.id) !== 'principal' || mapaDeJugador(objetivoId) !== 'principal') { console.log('[PVP SERVER] RECHAZADO: no están en mapa principal'); return; }
         const dano = Math.max(1, Math.floor(data.dano || 0));
         const tipo = data.tipo || 'fisico';
         const elemento = data.elemento || null;
         const esCritico = data.esCritico ? 1 : (data.esSuperCritico ? 2 : 0);
+        console.log('[PVP SERVER] Aplicando daño:', dano, 'tipo:', tipo, 'critico:', esCritico);
         aplicarDanoDueloJugador(socket.id, objetivoId, dano, tipo, elemento, esCritico);
     });
 
