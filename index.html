@@ -15971,7 +15971,7 @@ const clerigoAnimsConfig = {
     // Terremoto (dragón de tierra): fila superior, ida lenta y reversa rápida
     // sin la onda expansiva (frames 4→0).
     this.anims.create({ key: 'terremoto', frames: this.anims.generateFrameNumbers('terremoto', { start: 0, end: 5 }), frameRate: 9, repeat: 0 });
-    this.anims.create({ key: 'terremoto_rev', frames: [{ key: 'terremoto', frame: 'terremoto_4' }, { key: 'terremoto', frame: 'terremoto_3' }, { key: 'terremoto', frame: 'terremoto_2' }, { key: 'terremoto', frame: 'terremoto_1' }, { key: 'terremoto', frame: 'terremoto_0' }], frameRate: 16, repeat: 0 });
+    this.anims.create({ key: 'terremoto_rev', frames: [{ key: 'terremoto', frame: 4 }, { key: 'terremoto', frame: 3 }, { key: 'terremoto', frame: 2 }, { key: 'terremoto', frame: 1 }, { key: 'terremoto', frame: 0 }], frameRate: 16, repeat: 0 });
     // Freeze del dragón de agua: 3 tiers (filas 0/1/2 de la hoja, 4 frames c/u).
     // tier 0 = dragón chico, tier 1 = dragón crecido, tier 2 = nivel 30+ (más potente).
     [0, 1, 2].forEach(tier => {
