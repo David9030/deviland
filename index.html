@@ -15660,7 +15660,7 @@ function create() {
     }
     initControlesVolumen();
 // ═══ DELEGACIÓN DE EVENTOS (nunca se pierde, aunque se mueva el DOM) ═══
-const INPUTS_BLOQUEADOS = ['chat-input', 'team-invitar-input', 'liga-chat-input', 'liga-invitar-input', 'liga-nombre-input'];
+const INPUTS_BLOQUEADOS = ['chat-input', 'team-invitar-input', 'duelo-invitar-input', 'tvt-invitar-input', 'liga-chat-input', 'liga-invitar-input', 'liga-nombre-input'];
 
 document.addEventListener('keydown', (e) => {
     if (e.target && INPUTS_BLOQUEADOS.includes(e.target.id)) {
@@ -15679,6 +15679,14 @@ document.addEventListener('keypress', (e) => {
     if (e.target && e.target.id === 'liga-chat-input' && e.key === 'Enter') {
         e.preventDefault();
         enviarMensajeLigaUI();
+    }
+    if (e.target && e.target.id === 'duelo-invitar-input' && e.key === 'Enter') {
+        e.preventDefault();
+        invitarDueloPorNombre();
+    }
+    if (e.target && e.target.id === 'tvt-invitar-input' && e.key === 'Enter') {
+        e.preventDefault();
+        invitarTVTPorNombre();
     }
 }, true);
     if (pClassName === 'CABALLERO' || pClassName === 'MAGO' || pClassName === 'NECROMANCER' || pClassName === 'CLERIGO' || pClassName === 'ILUSIONISTA') { document.getElementById('aguante-fill-vertical').style.display = 'block'; document.getElementById('mana-text-inline').style.display = 'none'; } else { document.getElementById('mana-fill-vertical').style.backgroundColor = 'green'; document.getElementById('mana-fill-vertical').style.width = '100%'; document.getElementById('aguante-fill-vertical').style.display = 'none'; }
