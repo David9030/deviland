@@ -3125,8 +3125,8 @@ function rechazarInvitacionUI() { if (socket) { socket.emit('rechazarInvitacion'
 
 // ═══ DUELOS PVP ═══
 let dueloInvitacionPendiente = null;
-let dueloActivo = false;
-let dueloRivalesIds = {};
+var dueloActivo = false;
+var dueloRivalesIds = {};
 function aceptarDueloUI() { if (dueloInvitacionPendiente !== null && socket) socket.emit('responderDuelo', { aceptar: true }); ocultarDueloUI(); }
 function rechazarDueloUI() { if (socket) socket.emit('responderDuelo', { aceptar: false }); ocultarDueloUI(); }
 function ocultarDueloUI() { const u = document.getElementById('duelo-ui'); if (u) u.style.display = 'none'; dueloInvitacionPendiente = null; document.getElementById('team-dot').style.display = 'none'; }
