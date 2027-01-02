@@ -18932,13 +18932,15 @@ socketOnFx('skillFxRemoto', (data) => {
         const flama = escena.add.sprite(cx, cy - 20, 'flama_1');
         flama.setScale(2.5); flama.setDepth(99999);
         if (escena.anims.exists('fuego_demonlord_anim')) flama.play('fuego_demonlord_anim');
+        agregarGlowProyectil(escena, flama, 2.5, 0.35, 0xff8833);
         if (typeof reproducirSonidoPosicional === 'function') reproducirSonidoPosicional('flame2', cx, cy - 20, window.volumenFX * 1.0);
         escena.tweens.add({ targets: flama, x: tx, y: ty, duration: 600, ease: 'Quad.easeIn', onComplete: () => {
-            if (flama && flama.active) flama.destroy();
+            if (flama && flama.active) { if (flama._glowFuego?.active) flama._glowFuego.destroy(); flama.destroy(); }
             const impacto = escena.add.circle(tx, ty, 20, 0xff6600, 0.8); impacto.setDepth(ty + 100);
+            pulsoLuzImpactoFuego(escena, tx, ty, 1.5, 0.5, 0xff8833);
             escena.tweens.add({ targets: impacto, radius: 60, alpha: 0, duration: 400, onComplete: () => { if (impacto && impacto.active) impacto.destroy(); } });
         }});
-        escena.time.delayedCall(1500, () => { if (flama && flama.active) flama.destroy(); });
+        escena.time.delayedCall(1500, () => { if (flama && flama.active) { if (flama._glowFuego?.active) flama._glowFuego.destroy(); flama.destroy(); } });
     }
     else if (data.skill === 'hellintheearth' && Array.isArray(data.puntos)) {
         const radio = 80;
@@ -18955,10 +18957,12 @@ socketOnFx('skillFxRemoto', (data) => {
                 const fuego = escena.add.sprite(fx, fy, 'flama_1');
                 fuego.setScale(3); fuego.setDepth(999999);
                 if (escena.anims.exists('fuego_demonlord_anim')) fuego.play('fuego_demonlord_anim');
+                agregarGlowProyectil(escena, fuego, 3.5, 0.4, 0xff8833);
                 const explosion = escena.add.circle(fx, fy, radio, 0xff5500, 0.5); explosion.setDepth(999998);
+                pulsoLuzImpactoFuego(escena, fx, fy, 2.0, 0.6, 0xff8833);
                 escena.tweens.add({ targets: explosion, alpha: 0, scale: 1.5, duration: 400, onComplete: () => { if (explosion && explosion.active) explosion.destroy(); } });
                 if (i % 5 === 0 && typeof reproducirSonidoPosicional === 'function') reproducirSonidoPosicional('flame2', fx, fy, window.volumenFX * 1.0);
-                escena.time.delayedCall(600, () => { if (fuego && fuego.active) fuego.destroy(); });
+                escena.time.delayedCall(600, () => { if (fuego && fuego.active) { if (fuego._glowFuego?.active) fuego._glowFuego.destroy(); fuego.destroy(); } });
             });
         });
         escena.time.delayedCall(1200 + puntos.length * 150 + 500, () => {
@@ -19775,9 +19779,10 @@ socket.on('demonlordAtkVisual', (d) => {
         flama.setScale(2.5);
         flama.setDepth(99999);
         if (currentScene.anims.exists('fuego_demonlord_anim')) { flama.play('fuego_demonlord_anim'); }
+        agregarGlowProyectil(currentScene, flama, 2.5, 0.35, 0xff8833);
         reproducirSonidoPosicional('flame2', data.origenX, data.origenY, window.volumenFX * 1.0);
-        currentScene.tweens.add({ targets: flama, x: data.targetX, y: data.targetY, duration: 600, ease: 'Quad.easeIn', onComplete: () => { if (!flama || !flama.active) return; flama.destroy(); const impacto = currentScene.add.circle(data.targetX, data.targetY, 20, 0xff6600, 0.8); impacto.setDepth(data.targetY + 100); currentScene.tweens.add({ targets: impacto, radius: 60, alpha: 0, duration: 400, onComplete: () => { if (impacto && impacto.active) impacto.destroy(); } }); if (data.targetId === socket.id && player && player.isAlive) { crearTextoDmg(currentScene, player.x, player.y - 40, '' + data.dano, '#ff6600', '22px', undefined, true); } } });
-        currentScene.time.delayedCall(1500, () => { if (flama && flama.active) flama.destroy(); });
+        currentScene.tweens.add({ targets: flama, x: data.targetX, y: data.targetY, duration: 600, ease: 'Quad.easeIn', onComplete: () => { if (!flama || !flama.active) return; if (flama._glowFuego?.active) flama._glowFuego.destroy(); flama.destroy(); const impacto = currentScene.add.circle(data.targetX, data.targetY, 20, 0xff6600, 0.8); impacto.setDepth(data.targetY + 100); pulsoLuzImpactoFuego(currentScene, data.targetX, data.targetY, 1.5, 0.5, 0xff8833); currentScene.tweens.add({ targets: impacto, radius: 60, alpha: 0, duration: 400, onComplete: () => { if (impacto && impacto.active) impacto.destroy(); } }); if (data.targetId === socket.id && player && player.isAlive) { crearTextoDmg(currentScene, player.x, player.y - 40, '' + data.dano, '#ff6600', '22px', undefined, true); } } });
+        currentScene.time.delayedCall(1500, () => { if (flama && flama.active) { if (flama._glowFuego?.active) flama._glowFuego.destroy(); flama.destroy(); } });
     });
 
 

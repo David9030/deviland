@@ -13302,7 +13302,8 @@ socket.on('solicitarJugadoresActuales', () => {
         if (msg === '/ranking' || msg === '/top') { const ranking = obtenerTop10(); socket.emit('rankingTop10', { ranking: ranking }); return; }
         if (msg === '/poder' || msg === '/power') { const poder = calcularPoderJugador(socket.id); socket.emit('mensaje', `Tu poder de combate: ${poder}`); return; }
         if (msg.startsWith('/poder ')) { const nombre = msg.split(' ')[1]; for (let id in players) { if (players[id].name.toLowerCase() === nombre.toLowerCase()) { const poder = calcularPoderJugador(id); socket.emit('mensaje', `Poder de ${players[id].name}: ${poder}`); return; } } socket.emit('mensaje', 'Jugador no encontrado'); return; }
-        if (msg.startsWith('/invitar ')) { const nombre = msg.split(' ').slice(1).join(' '); for (let id in players) { if (players[id].name.toLowerCase() === nombre.toLowerCase() && id !== socket.id) { invitacionesPendientes[id] = { de: socket.id, nombre: j.name, timestamp: Date.now() }; io.to(id).emit('chatMessage', { type: 'invitacion', name: j.name, msg: `${j.name} te invita a su team. Escribe /aceptar para unirte` }); socket.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Invitacion enviada a ${players[id].name}` }); return; } } socket.emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Jugador no encontrado' }); return; }
+        if (msg.startsWith('/invitar ')) { const nombre = msg.split(' ').slice(1).join(' '); for (let id in players) { if (players[id].name.toLowerCase() === nombre.toLowerCase() && id !== socket.id) { invitacionesPendientes[id] = { de: socket.id, nombre: j.name, timestamp: Date.now() }; io.to(id).emit('chatMessage', { type: 'invitacion', name: j.name, msg: `${j.name} te invita a su team. Escribe /aceptar para unirte` }); io.to(id).emit('invitacionRecibida', { de: socket.id, nombre: j.name }); socket.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Invitacion enviada a ${players[id].name}` }); return; } } socket.emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Jugador no encontrado' }); return; }
+        if (msg.startsWith('/equipo ')) { const nombre = msg.slice(8).trim().toLowerCase(); for (let id in players) { if (id !== socket.id && players[id].name.toLowerCase() === nombre) { invitacionesPendientes[id] = { de: socket.id, nombre: j.name, timestamp: Date.now() }; io.to(id).emit('chatMessage', { type: 'invitacion', name: j.name, msg: `${j.name} te invita a su team. Escribe /aceptar para unirte` }); io.to(id).emit('invitacionRecibida', { de: socket.id, nombre: j.name }); socket.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Invitacion enviada a ${players[id].name}` }); return; } } socket.emit('chatMessage', { type: 'system', name: 'Sistema', msg: 'Jugador no encontrado' }); return; }
         if (msg === '/duelo') {
             const lista = Object.keys(players).filter(id => id !== socket.id && players[id].isAlive && mapaDeJugador(id) === 'principal');
             if (!lista.length) { socket.emit('mensaje', 'No hay otros jugadores vivos en el mapa principal'); return; }
@@ -13373,11 +13374,22 @@ socket.on('solicitarJugadoresActuales', () => {
 
     socket.on('invitarJugador', (data) => {
         const j = players[socket.id];
-        const objetivo = players[data.playerId];
+        let objetivoId = data.playerId;
+        let objetivo = players[objetivoId];
+        // Si playerId es un nombre en lugar de socket.id, buscar por nombre
+        if (!objetivo && typeof objetivoId === 'string') {
+            for (let id in players) {
+                if (players[id].name.toLowerCase() === objetivoId.toLowerCase()) {
+                    objetivoId = id;
+                    objetivo = players[id];
+                    break;
+                }
+            }
+        }
         if (!j || !objetivo) { socket.emit('mensaje', 'Jugador no encontrado'); return; }
         if (!objetivo.isAlive) { socket.emit('mensaje', 'El jugador esta muerto'); return; }
-        invitacionesPendientes[data.playerId] = { de: socket.id, nombre: j.name, timestamp: Date.now() };
-        io.to(data.playerId).emit('invitacionRecibida', { de: socket.id, nombre: j.name });
+        invitacionesPendientes[objetivoId] = { de: socket.id, nombre: j.name, timestamp: Date.now() };
+        io.to(objetivoId).emit('invitacionRecibida', { de: socket.id, nombre: j.name });
         socket.emit('mensaje', `Invitacion enviada a ${objetivo.name}`);
     });
 
