@@ -512,10 +512,25 @@ body.modo-movil #btn-fullscreen-movil { font-size: 20px !important; }
         <button onclick="cycleTeamMode()" style="padding:4px 10px; cursor:pointer; background:#000; color:#fff; border:1px solid #fff; font-family:monospace; font-size:14px;">&gt;</button>
     </div>
     <div id="team-info" style="color:#fff; font-size:11px; text-align:center;"><div style="color:#666;">No estas en un equipo</div></div>
+    
+    <!-- Sección EQUIPO -->
     <div id="team-invitar-section" style="margin-top:10px; text-align:center;">
         <input type="text" id="team-invitar-input" placeholder="Nombre del jugador" style="padding:5px; width:180px; background:#000; border:1px solid #fff; color:#fff; text-align:center; font-family:monospace; font-size:11px;">
-        <button onclick="invitarPorNombre()" style="margin-top:5px; padding:5px 15px; cursor:pointer; background:#000; color:#88ff88; border:1px solid #88ff88; font-family:monospace; width:100%;">INVITAR</button>
+        <button onclick="invitarPorNombre()" style="margin-top:5px; padding:5px 15px; cursor:pointer; background:#000; color:#88ff88; border:1px solid #88ff88; font-family:monospace; width:100%;">INVITAR AL EQUIPO</button>
     </div>
+    
+    <!-- Sección DUELO -->
+    <div id="duelo-invitar-section" style="margin-top:10px; text-align:center; display:none;">
+        <input type="text" id="duelo-invitar-input" placeholder="Nombre del rival" style="padding:5px; width:180px; background:#000; border:1px solid #ff4444; color:#fff; text-align:center; font-family:monospace; font-size:11px;">
+        <button onclick="invitarDueloPorNombre()" style="margin-top:5px; padding:5px 15px; cursor:pointer; background:#000; color:#ff6666; border:1px solid #ff4444; font-family:monospace; width:100%;">RETAR A DUELO</button>
+    </div>
+    
+    <!-- Sección TVT -->
+    <div id="tvt-invitar-section" style="margin-top:10px; text-align:center; display:none;">
+        <input type="text" id="tvt-invitar-input" placeholder="Nombre del team rival" style="padding:5px; width:180px; background:#000; border:1px solid #ffaa00; color:#fff; text-align:center; font-family:monospace; font-size:11px;">
+        <button onclick="invitarTVTPorNombre()" style="margin-top:5px; padding:5px 15px; cursor:pointer; background:#000; color:#ffaa00; border:1px solid #ffaa00; font-family:monospace; width:100%;">RETAR TEAM VS TEAM</button>
+    </div>
+    
     <div id="team-invitacion-recibida" style="display:none; margin-top:10px; text-align:center; border:1px solid #ffaa00; padding:10px;">
         <div id="team-invitacion-texto" style="color:#ffaa00; font-size:12px; margin-bottom:8px;">X te invita a su equipo</div>
         <button onclick="aceptarInvitacionUI()" style="padding:5px 15px; background:#000; color:#88ff88; border:1px solid #88ff88; cursor:pointer; font-family:monospace; margin-right:5px;">ACEPTAR</button>
@@ -3053,29 +3068,38 @@ function actualizarTeamUIPorModo() {
     if (header) header.textContent = teamUIMode;
     if (!ui) return;
     const invitarSection = document.getElementById('team-invitar-section');
+    const dueloSection = document.getElementById('duelo-invitar-section');
+    const tvtSection = document.getElementById('tvt-invitar-section');
     const infoSection = document.getElementById('team-info');
     const salirBtn = document.getElementById('btn-salir-team');
     const invitacionRecibida = document.getElementById('team-invitacion-recibida');
+    
     if (teamUIMode === 'EQUIPO') {
         if (invitarSection) invitarSection.style.display = 'block';
+        if (dueloSection) dueloSection.style.display = 'none';
+        if (tvtSection) tvtSection.style.display = 'none';
         if (salirBtn) salirBtn.style.display = (window.teamInfo && window.teamInfo.enTeam) ? 'block' : 'none';
         if (invitacionRecibida) invitacionRecibida.style.display = (invitacionPendienteDe) ? 'block' : 'none';
         if (infoSection) infoSection.style.display = 'block';
     } else if (teamUIMode === 'DUELO') {
         if (invitarSection) invitarSection.style.display = 'none';
+        if (dueloSection) dueloSection.style.display = 'block';
+        if (tvtSection) tvtSection.style.display = 'none';
         if (salirBtn) salirBtn.style.display = 'none';
         if (invitacionRecibida) invitacionRecibida.style.display = 'none';
         if (infoSection) {
-            infoSection.innerHTML = '<div style="color:#fff; font-size:11px; line-height:1.6;">Duelo 1v1 o Team vs Team<br>Usa /duelo &lt;nombre&gt; en el chat</div>';
+            infoSection.innerHTML = '<div style="color:#fff; font-size:11px; line-height:1.6;">Duelo 1v1 o Team vs Team<br>Usa el campo de abajo para retar</div>';
         }
     } else if (teamUIMode === 'TVT') {
         if (invitarSection) invitarSection.style.display = 'none';
+        if (dueloSection) dueloSection.style.display = 'none';
+        if (tvtSection) tvtSection.style.display = 'block';
         if (salirBtn) salirBtn.style.display = 'none';
         if (invitacionRecibida) invitacionRecibida.style.display = 'none';
         if (infoSection) {
             const tengoTeam = window.teamInfo && window.teamInfo.enTeam;
             infoSection.innerHTML = tengoTeam
-                ? '<div style="color:#fff; font-size:11px; line-height:1.6;">Tu equipo: ' + (window.teamInfo.miembros || []).join(', ') + '<br><br>Todos los miembros vivos de tu equipo pelean contra todos los del equipo rival.<br><br>Invitar al líder del otro team:</div><input type="text" id="tvt-invitar-input" placeholder="Nombre del rival" style="padding:5px; width:160px; background:#000; border:1px solid #fff; color:#fff; text-align:center; font-family:monospace; font-size:11px; margin-top:5px;"><button onclick="invitarTVT()" style="margin-top:5px; padding:5px 15px; cursor:pointer; background:#000; color:#ff4444; border:1px solid #ff4444; font-family:monospace; width:100%;">RETAR TEAM</button>'
+                ? '<div style="color:#fff; font-size:11px; line-height:1.6;">Tu equipo: ' + (window.teamInfo.miembros || []).join(', ') + '<br><br>Todos los miembros vivos de tu equipo pelean contra todos los del equipo rival.</div>'
                 : '<div style="color:#ff4444; font-size:11px; line-height:1.6;">Necesitas estar en un equipo para TVT</div>';
         }
     }
@@ -3093,6 +3117,8 @@ function invitarTVT() {
     }
 }
 function invitarPorNombre() { const nombre = document.getElementById('team-invitar-input').value.trim(); if (nombre === '') { mostrarMensaje('Escribe un nombre', 'error'); return; } if (nombre === pName) { mostrarMensaje('No puedes invitarte a ti mismo', 'error'); return; } if (socket && socket.connected) { socket.emit('invitarPorNombre', { nombre: nombre }); document.getElementById('team-invitar-input').value = ''; } }
+function invitarDueloPorNombre() { const nombre = document.getElementById('duelo-invitar-input').value.trim(); if (nombre === '') { mostrarMensaje('Escribe un nombre', 'error'); return; } if (nombre === pName) { mostrarMensaje('No puedes retarte a ti mismo', 'error'); return; } if (socket && socket.connected) { socket.emit('chatMessage', { type: 'chat', name: pName, msg: '/duelo ' + nombre }); document.getElementById('duelo-invitar-input').value = ''; mostrarMensaje('Reto de duelo enviado a ' + nombre, 'exito'); } }
+function invitarTVTPorNombre() { const nombre = document.getElementById('tvt-invitar-input').value.trim(); if (nombre === '') { mostrarMensaje('Escribe un nombre', 'error'); return; } if (nombre === pName) { mostrarMensaje('No puedes retarte a ti mismo', 'error'); return; } if (socket && socket.connected) { socket.emit('chatMessage', { type: 'chat', name: pName, msg: '/duelo ' + nombre }); document.getElementById('tvt-invitar-input').value = ''; mostrarMensaje('Reto de TVT enviado a ' + nombre, 'exito'); } }
 function salirDelEquipo() { if (confirm("¿Seguro que querés salir del equipo?")) { socket.emit('salirEquipo'); document.getElementById('team-ui').style.display = 'none'; } }
 function aceptarInvitacionUI() { if (invitacionPendienteDe && socket) { socket.emit('aceptarInvitacion', { de: invitacionPendienteDe }); } document.getElementById('team-invitacion-recibida').style.display = 'none'; document.getElementById('team-dot').style.display = 'none'; invitacionPendienteDe = null; }
 function rechazarInvitacionUI() { if (socket) { socket.emit('rechazarInvitacion'); } document.getElementById('team-invitacion-recibida').style.display = 'none'; document.getElementById('team-dot').style.display = 'none'; invitacionPendienteDe = null; }
