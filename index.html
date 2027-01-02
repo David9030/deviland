@@ -15637,25 +15637,6 @@ function create() {
     const chatInput = document.getElementById('chat-input');
     chatInput.addEventListener('focus', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = false; } });
     chatInput.addEventListener('blur', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = true; } });
-    
-    // Inputs de team - copiado del chat
-    const teamInvitarInput = document.getElementById('team-invitar-input');
-    if (teamInvitarInput) {
-        teamInvitarInput.addEventListener('focus', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = false; } });
-        teamInvitarInput.addEventListener('blur', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = true; } });
-    }
-    
-    const dueloInvitarInput = document.getElementById('duelo-invitar-input');
-    if (dueloInvitarInput) {
-        dueloInvitarInput.addEventListener('focus', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = false; } });
-        dueloInvitarInput.addEventListener('blur', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = true; } });
-    }
-    
-    const tvtInvitarInput = document.getElementById('tvt-invitar-input');
-    if (tvtInvitarInput) {
-        tvtInvitarInput.addEventListener('focus', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = false; } });
-        tvtInvitarInput.addEventListener('blur', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = true; } });
-    }
     const chatSend = document.getElementById('chat-send');
     function enviarMensaje() { const msg = chatInput.value.trim(); if (msg !== "" && socket && socket.connected) { if (canalChatActual === 'liga') { socket.emit('chatLigaMensaje', { msg: msg }); } else if (canalChatActual === 'team') { socket.emit('chatTeamMensaje', { msg: msg }); } else { socket.emit('chatMessage', msg); } chatInput.value = ""; } }
     if (chatSend) chatSend.addEventListener('click', enviarMensaje);
