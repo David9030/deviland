@@ -15638,7 +15638,7 @@ function create() {
     chatInput.addEventListener('focus', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = false; } });
     chatInput.addEventListener('blur', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = true; } });
     
-    // Bloquear teclado para los nuevos inputs de team
+    // Inputs de team - copiado del chat
     const teamInvitarInput = document.getElementById('team-invitar-input');
     if (teamInvitarInput) {
         teamInvitarInput.addEventListener('focus', () => { if (currentScene && currentScene.input && currentScene.input.keyboard) { currentScene.input.keyboard.enabled = false; } });
