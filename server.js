@@ -294,9 +294,9 @@ function zonaDificultadPuntoValido(mapa, x, y, radio) {
     if (x < m || y < m || x > tam - m || y > tam - m) return false;
     if (mapa === 'principal') {
         const b = CIUDAD_SPAWN_BOUNDS;
-        const holgura = radio * 0.55;
+        const holgura = radio * 1.5; // Aumentado de 0.55 a 1.5 para que las zonas se mantengan lejos de la ciudad
         if (x > b.x1 - holgura && x < b.x2 + holgura && y > b.y1 - holgura && y < b.y2 + holgura) return false;
-        if (Math.hypot(x - SAFE_ZONE.x, y - SAFE_ZONE.y) < SAFE_ZONE.radio + 120 + radio * 0.3) return false;
+        if (Math.hypot(x - SAFE_ZONE.x, y - SAFE_ZONE.y) < SAFE_ZONE.radio + 200 + radio * 0.5) return false; // Aumentado el radio seguro
     } else {
         if (Math.hypot(x - 1500, y - 2700) < 520 + radio * 0.8) return false;
     }
@@ -1505,7 +1505,17 @@ function generarCofresNavidad() {
         if (pos) cofres.push(crearCofre('nevado', 'navideno', pos.x, pos.y));
     }
 }
-generarCofresNavidad();
+// Solo generar cofres navideños si el evento está activo al iniciar el servidor
+if (navidadActiva()) {
+    generarCofresNavidad();
+} else {
+    // Eliminar cofres navideños existentes si el evento no está activo
+    const cofresEliminados = cofres.filter(c => c.tipo === 'navideno').length;
+    if (cofresEliminados > 0) {
+        cofres = cofres.filter(c => c.tipo !== 'navideno');
+        console.log(`[NAVIDAD] ${cofresEliminados} cofres navideños eliminados al iniciar servidor (evento inactivo)`);
+    }
+}
 let sacrificioActivoServer = {};
 let cubrirseEscudoActivoServer = {}; // playerId -> true cuando está cubriéndose con escudo
 let invocadores = [];
@@ -13488,7 +13498,16 @@ socket.on('solicitarJugadoresActuales', () => {
             socket.emit('navidadCofreAbierto', { caramelos: gane.caramelos, piezas: gane.piezas, x: cf.x, y: cf.y });
             socket.emit('navidadEstado', estadoNavidadSocket(socket.id));
             setTimeout(() => {
-                if (navidadActiva() && cf.abierto) { cf.abierto = false; reubicarCofre(cf); io.emit('cofreNuevo', datosCofre(cf)); }
+                if (navidadActiva() && cf.abierto) { 
+                    cf.abierto = false; 
+                    reubicarCofre(cf); 
+                    io.emit('cofreNuevo', datosCofre(cf)); 
+                } else if (!navidadActiva()) {
+                    // Si el evento terminó, eliminar el cofre
+                    const idx = cofres.indexOf(cf);
+                    if (idx !== -1) cofres.splice(idx, 1);
+                    io.emit('cofreDesaparece', { id: cf.id, x: cf.x, y: cf.y });
+                }
             }, NAVIDAD_CONFIG.RESPAWN_MS);
             return;
         }
