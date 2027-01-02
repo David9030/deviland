@@ -24512,8 +24512,10 @@ function usarSkill(skillId, saltarCasteo = false) {
                     });
                 }
                 // PvP: duelo activo - detectar rivales en el mapa principal
+                console.log('[PVP DEBUG] dueloActivo:', window.dueloActivo, 'dueloRivalesIds:', window.dueloRivalesIds, 'otherPlayers count:', window.otherPlayers ? window.otherPlayers.getChildren().length : 'null');
                 if (window.dueloActivo && window.dueloRivalesIds && window.otherPlayers) {
                     window.otherPlayers.getChildren().forEach(function(other) {
+                        console.log('[PVP DEBUG] Checking other:', other.id, 'active:', other.active, 'isRival:', window.dueloRivalesIds[other.id], 'dist:', Phaser.Math.Distance.Between(filoX, filoY, other.x, other.y));
                         if (!other.active || !other.id || !window.dueloRivalesIds[other.id]) return;
                         if (Phaser.Math.Distance.Between(filoX, filoY, other.x, other.y) < 30) {
                             if (!other.ultimoGolpeFilo || ahora - other.ultimoGolpeFilo > 300) {
@@ -24522,6 +24524,7 @@ function usarSkill(skillId, saltarCasteo = false) {
                                 const danioFilo = Math.floor((50 + (playerStats.fuerza || 0)) * (1 + buffDanoFilo));
                                 const golpeCritFilo = calcularDanioConCriticoCliente(danioFilo);
                                 if (golpeCritFilo.esCritico) sonarCriticoCliente(currentScene);
+                                console.log('[PVP DEBUG] EMITIR DANO PVP a:', other.id, 'dano:', golpeCritFilo.dano);
                                 emitirDanoPvp(other.id, golpeCritFilo.dano, 'fisico', 'corte', golpeCritFilo.esCritico, false);
                             }
                         }
