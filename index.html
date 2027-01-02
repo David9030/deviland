@@ -19449,6 +19449,7 @@ otherPlayers.getChildren().forEach(other => {
         dueloRivalesIds = {};
         (data.rivalesIds || []).forEach(id => { dueloRivalesIds[id] = true; });
         mostrarMensaje('¡DUELO INICIADO! Tus rivales: ' + (data.rivales || []).join(', '), 'info');
+        console.log('[PVP] Duelo iniciado. Rivales IDs:', data.rivalesIds, 'Rivales nombres:', data.rivales);
     });
     socket.on('dueloTerminado', (data) => {
         dueloActivo = false;

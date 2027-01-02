@@ -7015,9 +7015,12 @@ function equipoActualDeJugador(jugadorId) {
 }
 // ¿objetivoId es rival de duelo de atacanteId?
 function esRivalEnDuelo(atacanteId, objetivoId) {
-    const dId = jugadorDuelo[atacanteId];
-    if (!dId || !duelosActivos[dId]) return false;
-    const d = duelosActivos[dId];
+    const dIdAtk = jugadorDuelo[atacanteId];
+    const dIdObj = jugadorDuelo[objetivoId];
+    // Ambos deben estar en el mismo duelo
+    if (!dIdAtk || !dIdObj || dIdAtk !== dIdObj) return false;
+    if (!duelosActivos[dIdAtk]) return false;
+    const d = duelosActivos[dIdAtk];
     return (d.a.has(atacanteId) && d.b.has(objetivoId)) || (d.b.has(atacanteId) && d.a.has(objetivoId));
 }
 // ¿Está este jugador dentro de un duelo PvP activo? Los milagros del clérigo
@@ -11180,6 +11183,28 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
             }
         }
         if (!golpeo) { io.emit('playerAttackHit', { playerId: socket.id, targetId: null, hitbox: hitbox, damage: 0 }); }
+        
+        // ═══ PVP: duelo activo — el ataque melee también puede dañar a un jugador rival ═══
+        if (!golpeo) {
+            const dIdAtk = jugadorDuelo[socket.id];
+            if (dIdAtk && duelosActivos[dIdAtk]) {
+                const duelo = duelosActivos[dIdAtk];
+                const rivales = duelo.a.has(socket.id) ? [...duelo.b] : [...duelo.a];
+                for (const rivId of rivales) {
+                    const riv = players[rivId];
+                    if (!riv || !riv.isAlive) continue;
+                    if (mapaDeJugador(rivId) !== 'principal') continue;
+                    const rivBody = { x: riv.x - 20, y: riv.y - 20, w: 40, h: 40 };
+                    if (rectanguloColisiona(hitbox, rivBody)) {
+                        const esMag = ['MAGO', 'NECROMANCER', 'CLERIGO', 'ILUSIONISTA'].includes(j.className);
+                        const critPvP = data.esSuperCritico ? 2 : (!!(data.esCritico || data.criticoTexto));
+                        aplicarDanoDueloJugador(socket.id, rivId, danoTotal, esMag ? 'magico' : 'fisico', null, critPvP >= 1);
+                        golpeo = true;
+                        break;
+                    }
+                }
+            }
+        }
     });
 
     socket.on('esqueletoHit', (data) => {
