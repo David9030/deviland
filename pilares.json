@@ -9,21 +9,14 @@
     "nivelVida": 0,
     "nivelDefFisica": 0,
     "nivelDefMagica": 0,
-    "nivelBuff": 5,
-    "dueñoId": null,
-    "dueñoLigaId": null,
-    "dueñoOriginalId": null,
-    "conquistadoEn": 1798506707972,
-    "ventanaRecuperacion": null,
-    "recursosInvertidos": {
-      "buff": 5
-    },
-    "ultimoAtaque": 1798561590221,
+    "nivelBuff": 0,
     "duenoId": null,
-    "duenoNombre": null,
     "duenoLigaId": null,
     "duenoOriginalId": null,
-    "duenoOriginalNombre": null
+    "conquistadoEn": null,
+    "ventanaRecuperacion": null,
+    "recursosInvertidos": {},
+    "ultimoAtaque": 0
   },
   {
     "id": "pilar_azul",
@@ -35,21 +28,14 @@
     "nivelVida": 0,
     "nivelDefFisica": 0,
     "nivelDefMagica": 0,
-    "nivelBuff": 1,
-    "dueñoId": null,
-    "dueñoLigaId": null,
-    "dueñoOriginalId": null,
-    "conquistadoEn": 1797532579182,
-    "ventanaRecuperacion": null,
-    "recursosInvertidos": {
-      "buff": 1
-    },
-    "ultimoAtaque": 1798508207303,
+    "nivelBuff": 0,
     "duenoId": null,
-    "duenoNombre": null,
     "duenoLigaId": null,
     "duenoOriginalId": null,
-    "duenoOriginalNombre": null
+    "conquistadoEn": null,
+    "ventanaRecuperacion": null,
+    "recursosInvertidos": {},
+    "ultimoAtaque": 0
   },
   {
     "id": "pilar_verde",
@@ -61,21 +47,14 @@
     "nivelVida": 0,
     "nivelDefFisica": 0,
     "nivelDefMagica": 0,
-    "nivelBuff": 2,
-    "dueñoId": null,
-    "dueñoLigaId": null,
-    "dueñoOriginalId": null,
-    "conquistadoEn": 1797526037871,
-    "ventanaRecuperacion": null,
-    "recursosInvertidos": {
-      "buff": 2
-    },
-    "ultimoAtaque": 1798491265501,
+    "nivelBuff": 0,
     "duenoId": null,
-    "duenoNombre": null,
     "duenoLigaId": null,
     "duenoOriginalId": null,
-    "duenoOriginalNombre": null
+    "conquistadoEn": null,
+    "ventanaRecuperacion": null,
+    "recursosInvertidos": {},
+    "ultimoAtaque": 0
   },
   {
     "id": "pilar_amarillo",
@@ -88,17 +67,12 @@
     "nivelDefFisica": 0,
     "nivelDefMagica": 0,
     "nivelBuff": 0,
-    "dueñoId": null,
-    "dueñoLigaId": null,
-    "dueñoOriginalId": null,
-    "conquistadoEn": 1797565409624,
-    "ventanaRecuperacion": null,
-    "recursosInvertidos": {},
-    "ultimoAtaque": 1798507088861,
     "duenoId": null,
-    "duenoNombre": null,
     "duenoLigaId": null,
     "duenoOriginalId": null,
-    "duenoOriginalNombre": null
+    "conquistadoEn": null,
+    "ventanaRecuperacion": null,
+    "recursosInvertidos": {},
+    "ultimoAtaque": 0
   }
 ]

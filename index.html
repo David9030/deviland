@@ -1003,10 +1003,11 @@ function actualizarAudioCiudadYArbol(inmediato = false) {
     }
 
     // Música del árbol de Navidad: más fuerte cuanto más cerca esté el jugador
+    // Solo si el evento está activo
     if (!musicaArbol && currentScene.cache && currentScene.cache.audio && currentScene.cache.audio.exists('musicaArbolNavidad')) {
         try { musicaArbol = sm.add('musicaArbolNavidad', { loop: true, volume: 0 }); } catch (e) {}
     }
-    if (musicaArbol) {
+    if (musicaArbol && window._navidadActiva) {
         const volArbol = volBase * window._factorMusicaArbolActual;
         try {
             if (volArbol > 0.002) {
@@ -1018,6 +1019,9 @@ function actualizarAudioCiudadYArbol(inmediato = false) {
                 if (musicaArbol.isPlaying) musicaArbol.pause();
             }
         } catch (e) {}
+    } else if (musicaArbol && musicaArbol.isPlaying) {
+        // Detener música si el evento no está activo
+        try { musicaArbol.stop(); } catch (e) {}
     }
 }
 
@@ -14309,6 +14313,31 @@ socket.on('oroPilarGenerado', (data) => {
     window.comprarRegalo = comprarRegalo;
     window.canjearCaramelos = canjearCaramelos;
     socket.on('navidadEstado', (data) => { renderizarNavidadUI(data); });
+    socket.on('navidadTerminado', (data) => {
+        window._navidadActiva = false;
+        actualizarBotonNavidad();
+        const nu = document.getElementById('navidad-ui');
+        if (nu) nu.style.display = 'none';
+        // Ocultar árbol de navidad
+        if (window.arbolNavidadCiudad) window.arbolNavidadCiudad.setVisible(false);
+        if (window.arbolNavidadHit) window.arbolNavidadHit.setVisible(false);
+        // Detener música de navidad
+        if (currentScene && currentScene.sound) {
+            const musicaArbol = currentScene.sound.get('musicaArbolNavidad');
+            if (musicaArbol && musicaArbol.isPlaying) {
+                musicaArbol.stop();
+            }
+        }
+        mostrarMensaje('El evento de Navidad ha terminado', 'info');
+    });
+    socket.on('navidadIniciado', (data) => {
+        window._navidadActiva = true;
+        actualizarBotonNavidad();
+        // Mostrar árbol de navidad
+        if (window.arbolNavidadCiudad) window.arbolNavidadCiudad.setVisible(true);
+        if (window.arbolNavidadHit) window.arbolNavidadHit.setVisible(true);
+        mostrarMensaje('¡El evento de Navidad ha comenzado!', 'exito');
+    });
     socket.on('navidadCofreAbierto', (data) => {
         if (!data) return;
         const partes = [`+${data.caramelos || 0} `];
@@ -16676,6 +16705,11 @@ if (pClassName === 'CLERIGO' || pClassName === 'NECROMANCER' || pClassName === '
         this.physics.add.existing(hitArbol, true);
         if (player) this.physics.add.collider(player, hitArbol);
         window.arbolNavidadHit = hitArbol;
+        // Ocultar árbol si el evento no está activo
+        if (!window._navidadActiva) {
+            arbolNavidad.setVisible(false);
+            hitArbol.setVisible(false);
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════════

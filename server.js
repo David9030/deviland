@@ -1010,6 +1010,7 @@ const NAVIDAD_CONFIG = {
     CARAMELOS_MIN: 18,
     CARAMELOS_MAX: 40,
     CARAMELOS_POR_PIEZA: 20,   // Canje: 20 caramelos = 1 pieza (gorro, guante o calcetín)
+    CARAMELOS_A_ORO: 100,      // Conversión al terminar evento: 1 caramelo = 100 oro
     PIEZAS: ['gorro', 'guante', 'calcetin'],
     PIEZAS_POR_COFRE_MIN: 1,
     PIEZAS_POR_COFRE_MAX: 2,
@@ -1026,8 +1027,58 @@ const NAVIDAD_CONFIG = {
 
 // El evento de Navidad está activo todo diciembre (hora real de Argentina, UTC-3).
 // Se desactiva el 1 de enero y se reactiva el 1 de diciembre del año siguiente.
+let navidadActivaAnterior = null;
 function navidadActiva() {
     return fechaArgentina().slice(5, 7) === '12';
+}
+
+// Convierte caramelos no usados en oro cuando el evento termina (31 de diciembre -> 1 de enero)
+function procesarFinEventoNavidad() {
+    const activaAhora = navidadActiva();
+    if (navidadActivaAnterior === null) {
+        navidadActivaAnterior = activaAhora;
+        return;
+    }
+    if (navidadActivaAnterior && !activaAhora) {
+        // El evento acaba de terminar (diciembre -> enero)
+        console.log('[NAVIDAD] Evento terminado. Convirtiendo caramelos a oro y eliminando elementos navideños...');
+        let totalCaramelos = 0;
+        let totalOro = 0;
+        for (const nombre in navidadDatos) {
+            const d = navidadDatos[nombre];
+            if (d && d.caramelos > 0) {
+                const caramelos = d.caramelos;
+                const oro = caramelos * NAVIDAD_CONFIG.CARAMELOS_A_ORO;
+                totalCaramelos += caramelos;
+                totalOro += oro;
+                d.caramelos = 0;
+                d.piezas = navidadPiezasVacias();
+                d.regalosAbiertos = 0;
+                // Agregar oro al inventario del jugador
+                if (inventariosJugadores && inventariosJugadores[nombre]) {
+                    if (!inventariosJugadores[nombre].oro) inventariosJugadores[nombre].oro = 0;
+                    inventariosJugadores[nombre].oro += oro;
+                }
+                console.log(`[NAVIDAD] ${nombre}: ${caramelos} caramelos -> ${oro} oro`);
+            }
+        }
+        // Eliminar cofres navideños
+        const cofresEliminados = cofres.filter(c => c.tipo === 'navideno').length;
+        cofres = cofres.filter(c => c.tipo !== 'navideno');
+        console.log(`[NAVIDAD] ${cofresEliminados} cofres navideños eliminados`);
+        
+        guardarNavidad();
+        guardarInventariosAtomico();
+        console.log(`[NAVIDAD] Total convertido: ${totalCaramelos} caramelos -> ${totalOro} oro`);
+        io.emit('chatMessage', { type: 'system', name: 'Sistema', msg: `🎄 El evento de Navidad ha terminado. ${totalCaramelos} caramelos fueron convertidos en ${totalOro} oro.` });
+        io.emit('navidadTerminado', { activo: false });
+    } else if (!navidadActivaAnterior && activaAhora) {
+        // El evento acaba de empezar (enero -> diciembre)
+        console.log('[NAVIDAD] Evento iniciado. Generando cofres navideños...');
+        generarCofresNavidad();
+        io.emit('navidadIniciado', { activo: true });
+    }
+    navidadActivaAnterior = activaAhora;
 }
 function navidadPiezasVacias() {
     return { gorro: 0, guante: 0, calcetin: 0 };
@@ -1246,6 +1297,9 @@ function purgarPersistenciaNombre(nombre, persistir) {
     if (persistir !== false) guardarPersistenciaPorNombre();
     return hubo;
 }
+
+// Verificar fin del evento de navidad (cada hora)
+setInterval(procesarFinEventoNavidad, 3600000);
 
 // Guardar automaticamente cada 30 segundos
 setInterval(() => {

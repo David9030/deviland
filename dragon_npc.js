@@ -572,6 +572,51 @@ function ganarExpDragon(ownerId, exp) {
 function daniarDragon(id, dano, tipo = 'fisico', elemento = null, atacanteId = null, esCritico = false) {
     const d = dragones.get(id);
     if (!d || !d.isAlive) return 0;
+    
+    // SACRIFICIO: Buscar caballero con sacrificio activo del mismo owner o team cercano
+    let caballeroCercano = null;
+    let menorDistancia = Infinity;
+    
+    for (const [pid, pj] of Object.entries(_ctx.players || {})) {
+        if (!pj || !pj.isAlive || pj.className !== 'CABALLERO') continue;
+        if (!pj.stats?.sacrificio || pj.stats.sacrificio <= 0) continue;
+        if (!_ctx.sacrificioActivoServer || !_ctx.sacrificioActivoServer[pid]) continue;
+        const mapaDragon = d.mapa;
+        const mapaCab = _ctx.mapaDeJugador ? _ctx.mapaDeJugador(pid) : 'principal';
+        if (mapaCab !== mapaDragon) continue;
+        // Solo si el caballero es del mismo team o es el owner del dragón
+        const tidDragon = _ctx.playerTeam ? _ctx.playerTeam[d.ownerId] : null;
+        const tidCab = _ctx.playerTeam ? _ctx.playerTeam[pid] : null;
+        if (d.ownerId !== pid && (!tidDragon || !tidCab || tidDragon !== tidCab)) continue;
+        
+        const rango = 50 + ((pj.stats.sacrificio || 0) * 2);
+        const posCaballero = _ctx.posicionDeJugador ? _ctx.posicionDeJugador(pid) : null;
+        if (!posCaballero) continue;
+        const dist = Math.hypot(d.x - posCaballero.x, d.y - posCaballero.y);
+        if (dist < rango && dist < menorDistancia) {
+            menorDistancia = dist;
+            caballeroCercano = pj;
+        }
+    }
+    
+    if (caballeroCercano) {
+        const porcentajeAbsorcion = 0.15 + ((caballeroCercano.stats.sacrificio || 0) * 0.005);
+        const danoAbsorbido = Math.floor(dano * porcentajeAbsorcion);
+        if (danoAbsorbido > 0) {
+            caballeroCercano.hp = Math.max(0, caballeroCercano.hp - danoAbsorbido);
+            dano = Math.max(0, dano - danoAbsorbido);
+            if (caballeroCercano.hp <= 0 && _ctx.mapaDeJugador && _ctx.mapaDeJugador(caballeroCercano.id) === 'nevado') {
+                if (_ctx.matarJugadorEnNevado) _ctx.matarJugadorEnNevado(caballeroCercano.id);
+            } else if (_ctx.emitirStatsJugador) {
+                _ctx.emitirStatsJugador(caballeroCercano.id);
+            }
+            _ctx.io.to(d.ownerId).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `${caballeroCercano.name} absorbio ${danoAbsorbido} de dano de tu dragon` });
+            _ctx.io.to(caballeroCercano.id).emit('chatMessage', { type: 'system', name: 'Sistema', msg: `Sacrificio: absorbiste ${danoAbsorbido} de dano (dragon)` });
+            // Efecto visual de absorción
+            _ctx.io.emit('sacrificioAbsorbEffect', { caballeroId: caballeroCercano.id, objetivoId: d.id, objetivoX: d.x, objetivoY: d.y, danoAbsorbido, tipo: 'dragon' });
+        }
+    }
+    
     // Inmunidad: el dragón es inmune al daño de su propio elemento
     // (dragón de fuego inmune a fuego, de agua a agua/hielo, de tierra a tierra)
     if (elemento && elemento !== 'fisico' && elemento !== 'corte') {

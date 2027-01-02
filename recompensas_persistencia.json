@@ -172,11 +172,56 @@
       "caramelos": 10
     }
   },
+  "Randalf": {
+    "racha": 1,
+    "ultimoLogin": 1798737065720,
+    "ultimoDia": "2026-12-31",
+    "totalReclamos": 1,
+    "pendiente": {
+      "dia": 2,
+      "oro": 1500,
+      "pociones": 2,
+      "cristanite": 0,
+      "caramelos": 15
+    }
+  },
   "Auriel": {
     "racha": 1,
-    "ultimoLogin": 1798654527065,
+    "ultimoLogin": 1798685584281,
     "ultimoDia": "2026-12-30",
     "totalReclamos": 1,
-    "pendiente": null
+    "pendiente": {
+      "dia": 2,
+      "oro": 1500,
+      "pociones": 2,
+      "cristanite": 0,
+      "caramelos": 15
+    }
+  },
+  "Aldrian": {
+    "racha": 0,
+    "ultimoLogin": 0,
+    "ultimoDia": "",
+    "totalReclamos": 0,
+    "pendiente": {
+      "dia": 1,
+      "oro": 1000,
+      "pociones": 2,
+      "cristanite": 0,
+      "caramelos": 10
+    }
+  },
+  "Celciuz": {
+    "racha": 0,
+    "ultimoLogin": 0,
+    "ultimoDia": "",
+    "totalReclamos": 0,
+    "pendiente": {
+      "dia": 1,
+      "oro": 1000,
+      "pociones": 2,
+      "cristanite": 0,
+      "caramelos": 10
+    }
   }
 }
