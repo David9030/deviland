@@ -14467,10 +14467,10 @@ setInterval(() => {
         });
     });
 }, 2000);
-process.on('SIGINT', () => {
+function guardarTodoYSalir(signal) {
+    console.log(`Recibida señal ${signal}, guardando antes de salir...`);
     try { guardarRecompensas(); } catch(e) {}
     try { guardarPremiosSemanales(); } catch(e) {}
-    console.log('Guardando antes de salir...');
     try {
         (() => { const persistirInventariosPorNombre = {}; for (let _sid in inventariosJugadores) { const _inv = inventariosJugadores[_sid]; if (_inv && _inv._nombreJugador) persistirInventariosPorNombre[_inv._nombreJugador] = _inv; } escribirJsonAtomico(INVENTARIOS_FILE, persistirInventariosPorNombre); })();
         escribirJsonAtomico(PILARES_FILE, pilares);
@@ -14481,6 +14481,20 @@ process.on('SIGINT', () => {
         console.log('Error al guardar:', e.message);
     }
     process.exit(0);
+}
+
+process.on('SIGINT', () => guardarTodoYSalir('SIGINT'));
+process.on('SIGTERM', () => guardarTodoYSalir('SIGTERM'));
+
+// Manejo de errores no capturados para evitar que el servidor se caiga
+process.on('uncaughtException', (err) => {
+    console.error('ERROR NO CAPTURADO:', err.message);
+    console.error(err.stack);
+    // No salir, solo loggear el error
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('PROMESA RECHAZADA NO MANEJADA:', reason);
 });
 // ═══ DEBUG + REFRESH AUTOMÁTICO DEL RANKING ═══
 setInterval(() => {
