@@ -11251,7 +11251,12 @@ if (j.buffs && j.buffs.atkMagico && Date.now() < j.buffs.atkMagico.fin) {
             }
         }
         if (!e && data.id && players[data.id] && esRivalEnDuelo(socket.id, data.id)) {
-            // PVP: proyectil/flecha de duelo impacta a un jugador rival
+            // PVP: proyectil/flecha/skill de duelo impacta a un jugador rival
+            const esMag = ['MAGO', 'NECROMANCER', 'CLERIGO', 'ILUSIONISTA'].includes(j.className);
+            const critPvP = data.esSuperCritico ? 2 : (!!(data.esCritico || data.criticoTexto));
+            aplicarDanoDueloJugador(socket.id, data.id, danoAplicar, esMag ? 'magico' : 'fisico', data.elemento || null, critPvP >= 1);
+        } else if (!e && data.id && players[data.id] && jugadorDuelo[data.id]) {
+            // PVP: fallback - si el id es un jugador en duelo pero no es rival directo
             const esMag = ['MAGO', 'NECROMANCER', 'CLERIGO', 'ILUSIONISTA'].includes(j.className);
             const critPvP = data.esSuperCritico ? 2 : (!!(data.esCritico || data.criticoTexto));
             aplicarDanoDueloJugador(socket.id, data.id, danoAplicar, esMag ? 'magico' : 'fisico', data.elemento || null, critPvP >= 1);
