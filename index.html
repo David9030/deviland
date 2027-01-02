@@ -3050,7 +3050,7 @@ function toggleLiga() {
     abrirLigaUI();
 }
 
-function toggleTeam() { if (typeof cerrarBaulUI === 'function') cerrarBaulUI(); const ui = document.getElementById('team-ui'); if (ui.style.display === 'none' || ui.style.display === '') { document.getElementById('inventario-ui').style.display = 'none'; document.getElementById('mercado-ui').style.display = 'none'; document.getElementById('ranking-ui').style.display = 'none'; document.getElementById('pilares-ui').style.display = 'none'; document.getElementById('liga-ui').style.display = 'none'; ui.style.display = 'block'; actualizarTeamUIPorModo(); if (invitacionPendienteDe && teamUIMode === 'EQUIPO') { document.getElementById('team-invitacion-recibida').style.display = 'block'; document.getElementById('team-dot').style.display = 'none'; } else { document.getElementById('team-invitacion-recibida').style.display = 'none'; } if (socket && socket.connected) socket.emit('solicitarInfoTeam'); } else { ui.style.display = 'none'; } }
+function toggleTeam() { if (typeof cerrarBaulUI === 'function') cerrarBaulUI(); const ui = document.getElementById('team-ui'); if (ui.style.display === 'none' || ui.style.display === '') { document.getElementById('inventario-ui').style.display = 'none'; document.getElementById('mercado-ui').style.display = 'none'; document.getElementById('ranking-ui').style.display = 'none'; document.getElementById('pilares-ui').style.display = 'none'; document.getElementById('liga-ui').style.display = 'none'; ui.style.display = 'block'; actualizarTeamUIPorModo(); if (invitacionPendienteDe && teamUIMode === 'EQUIPO') { document.getElementById('team-invitacion-recibida').style.display = 'block'; if (!dueloInvitacionPendiente) document.getElementById('team-dot').style.display = 'none'; } else { document.getElementById('team-invitacion-recibida').style.display = 'none'; } if (socket && socket.connected) socket.emit('solicitarInfoTeam'); } else { ui.style.display = 'none'; } }
 
 function cycleTeamMode() {
     const modos = ['EQUIPO', 'DUELO', 'TVT'];
@@ -3120,8 +3120,8 @@ function invitarPorNombre() { const nombre = document.getElementById('team-invit
 function invitarDueloPorNombre() { const nombre = document.getElementById('duelo-invitar-input').value.trim(); if (nombre === '') { mostrarMensaje('Escribe un nombre', 'error'); return; } if (nombre === pName) { mostrarMensaje('No puedes retarte a ti mismo', 'error'); return; } if (socket && socket.connected) { socket.emit('chatMessage', { type: 'chat', name: pName, msg: '/duelo ' + nombre }); document.getElementById('duelo-invitar-input').value = ''; mostrarMensaje('Reto de duelo enviado a ' + nombre, 'exito'); } }
 function invitarTVTPorNombre() { const nombre = document.getElementById('tvt-invitar-input').value.trim(); if (nombre === '') { mostrarMensaje('Escribe un nombre', 'error'); return; } if (nombre === pName) { mostrarMensaje('No puedes retarte a ti mismo', 'error'); return; } if (socket && socket.connected) { socket.emit('chatMessage', { type: 'chat', name: pName, msg: '/duelo ' + nombre }); document.getElementById('tvt-invitar-input').value = ''; mostrarMensaje('Reto de TVT enviado a ' + nombre, 'exito'); } }
 function salirDelEquipo() { if (confirm("¿Seguro que querés salir del equipo?")) { socket.emit('salirEquipo'); document.getElementById('team-ui').style.display = 'none'; } }
-function aceptarInvitacionUI() { if (invitacionPendienteDe && socket) { socket.emit('aceptarInvitacion', { de: invitacionPendienteDe }); } document.getElementById('team-invitacion-recibida').style.display = 'none'; document.getElementById('team-dot').style.display = 'none'; invitacionPendienteDe = null; }
-function rechazarInvitacionUI() { if (socket) { socket.emit('rechazarInvitacion'); } document.getElementById('team-invitacion-recibida').style.display = 'none'; document.getElementById('team-dot').style.display = 'none'; invitacionPendienteDe = null; }
+function aceptarInvitacionUI() { if (invitacionPendienteDe && socket) { socket.emit('aceptarInvitacion', { de: invitacionPendienteDe }); } document.getElementById('team-invitacion-recibida').style.display = 'none'; if (!dueloInvitacionPendiente) document.getElementById('team-dot').style.display = 'none'; invitacionPendienteDe = null; }
+function rechazarInvitacionUI() { if (socket) { socket.emit('rechazarInvitacion'); } document.getElementById('team-invitacion-recibida').style.display = 'none'; if (!dueloInvitacionPendiente) document.getElementById('team-dot').style.display = 'none'; invitacionPendienteDe = null; }
 
 // ═══ DUELOS PVP ═══
 let dueloInvitacionPendiente = null;
@@ -3129,7 +3129,7 @@ let dueloActivo = false;
 let dueloRivalesIds = {};
 function aceptarDueloUI() { if (dueloInvitacionPendiente !== null && socket) socket.emit('responderDuelo', { aceptar: true }); ocultarDueloUI(); }
 function rechazarDueloUI() { if (socket) socket.emit('responderDuelo', { aceptar: false }); ocultarDueloUI(); }
-function ocultarDueloUI() { const u = document.getElementById('duelo-ui'); if (u) u.style.display = 'none'; dueloInvitacionPendiente = null; }
+function ocultarDueloUI() { const u = document.getElementById('duelo-ui'); if (u) u.style.display = 'none'; dueloInvitacionPendiente = null; document.getElementById('team-dot').style.display = 'none'; }
 window.aceptarDueloUI = aceptarDueloUI;
 window.rechazarDueloUI = rechazarDueloUI;
 function cerrarTeam() { document.getElementById('team-ui').style.display = 'none'; }
@@ -10305,6 +10305,16 @@ function actualizarStatsUI() {
         if (typeof dragonesCliente !== 'undefined' && socket && socket.id) {
             for (const dg of dragonesCliente.values()) { if (dg.ownerId === socket.id) { misDragones.push(dg); if (!miDragon) miDragon = dg; } }
         }
+        // Si no hay dragón en este momento, verificar si el jugador alguna vez tuvo uno (guardado en localStorage)
+        if (!miDragon && typeof misDragones !== 'undefined' && misDragones.length === 0) {
+            try {
+                const savedDragones = JSON.parse(localStorage.getItem('dragones_' + pName) || '[]');
+                if (savedDragones && savedDragones.length > 0) {
+                    // Restaurar el primer dragón del jugador si existe
+                    miDragon = savedDragones[0];
+                }
+            } catch (e) {}
+        }
         if (miDragon) {
             rowExp.style.display = ''; rowLvl.style.display = '';
             document.getElementById('stat-dragon-exp').textContent = `${miDragon.exp || 0}/${miDragon.expNecesaria || 100}`;
@@ -10359,9 +10369,14 @@ function actualizarStatsUI() {
         } else {
             rowExp.style.display = 'none'; rowLvl.style.display = 'none';
             for (const r of rowsStats) { const el = document.getElementById(r); if (el) el.style.display = 'none'; }
-            // Ocultar HUD del dragón si no tiene dragón
+            // Ocultar HUD del dragón solo si el jugador nunca tuvo dragón
             const hudDragon = document.getElementById('dragon-hud-bar');
-            if (hudDragon) hudDragon.style.display = 'none';
+            let tieneDragonGuardado = false;
+            try {
+                const savedDragones = JSON.parse(localStorage.getItem('dragones_' + pName) || '[]');
+                tieneDragonGuardado = savedDragones && savedDragones.length > 0;
+            } catch (e) {}
+            if (hudDragon && !tieneDragonGuardado) hudDragon.style.display = 'none';
             const contExtra = document.getElementById('dragones-hud-extra');
             if (contExtra) { contExtra.style.display = 'none'; Array.from(contExtra.children).forEach(el => el.remove()); }
         }
@@ -19472,6 +19487,8 @@ otherPlayers.getChildren().forEach(other => {
     // ═══ DUELOS PVP ═══
     socket.on('dueloInvitacionRecibida', (data) => {
         dueloInvitacionPendiente = data.de;
+        document.getElementById('team-dot').style.display = 'block';
+        document.getElementById('team-icon').style.display = 'flex';
         const info = document.getElementById('duelo-info');
         if (info) info.innerHTML = `<b style="color:#ff6666;font-size:14px;">${data.nombre}</b> te reta a duelo<br><span style="color:#aaa;font-size:11px;">${data.nombresA} vs ${data.nombresB}</span>`;
         const u = document.getElementById('duelo-ui');
@@ -20522,7 +20539,7 @@ socket.on('demonlordAtkVisual', (d) => {
         }
         if (sprite) aplicarTinteEstadoEnemigo(sprite, data.estado, dur);
     });
-    socket.on('infoTeamRecibida', (data) => { window.teamInfo = data; const info = document.getElementById('team-info'); const btnSalir = document.getElementById('btn-salir-team'); if (data.enTeam) { let html = `<div style="color:#ffaa00; font-size:13px; margin-bottom:5px;">LIDER: ${data.lider}</div>`; html += `<div style="margin-top:8px; text-align:left;">`; data.miembros.forEach(m => { const esLider = m === data.lider; html += `<div style="padding:3px 5px; ${esLider ? 'color:#ffaa00;' : 'color:#fff;'}">${esLider ? '* ' : '- '}${m}</div>`; }); html += `</div>`; info.innerHTML = html; btnSalir.style.display = 'block'; document.getElementById('team-invitar-section').style.display = 'block'; } else { info.innerHTML = '<div style="color:#666;">No estas en un equipo</div>'; btnSalir.style.display = 'none'; document.getElementById('team-invitar-section').style.display = 'block'; } const teamIcon = document.getElementById('team-icon'); if (teamIcon) { if (data.enTeam) { teamIcon.style.display = 'flex'; teamIcon.title = data.miembros.join(', '); } else { teamIcon.style.display = 'none'; } } actualizarTeamUIPorModo(); });
+    socket.on('infoTeamRecibida', (data) => { window.teamInfo = data; const info = document.getElementById('team-info'); const btnSalir = document.getElementById('btn-salir-team'); if (data.enTeam) { let html = `<div style="color:#ffaa00; font-size:13px; margin-bottom:5px;">LIDER: ${data.lider}</div>`; html += `<div style="margin-top:8px; text-align:left;">`; data.miembros.forEach(m => { const esLider = m === data.lider; html += `<div style="padding:3px 5px; ${esLider ? 'color:#ffaa00;' : 'color:#fff;'}">${esLider ? '* ' : '- '}${m}</div>`; }); html += `</div>`; info.innerHTML = html; btnSalir.style.display = 'block'; document.getElementById('team-invitar-section').style.display = 'block'; } else { info.innerHTML = '<div style="color:#666;">No estas en un equipo</div>'; btnSalir.style.display = 'none'; document.getElementById('team-invitar-section').style.display = 'block'; } const teamIcon = document.getElementById('team-icon'); if (teamIcon) { if (data.enTeam || invitacionPendienteDe || dueloInvitacionPendiente !== null) { teamIcon.style.display = 'flex'; if (data.enTeam) teamIcon.title = data.miembros.join(', '); } else { teamIcon.style.display = 'none'; } } actualizarTeamUIPorModo(); });
     socket.on('esqueletosIniciales', (data) => { 
         if (!window.esqueletosGrupo) window.esqueletosGrupo = this.add.group(); 
         window.esqueletosGrupo.clear(true, true);
